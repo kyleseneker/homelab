@@ -12,5 +12,6 @@ mountOptions:
   - vers=3
   - hard
   - intr
+  - nosharecache
 parameters:
   onDelete: delete
