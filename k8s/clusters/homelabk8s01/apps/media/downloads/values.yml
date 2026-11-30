@@ -174,7 +174,7 @@ controllers:
             cpu: 5m
             memory: 8Mi
           limits:
-            cpu: 50m
+            cpu: 500m
             memory: 32Mi
 service:
   main:
