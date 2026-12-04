@@ -17,7 +17,7 @@ Homepage is a dashboard that aggregates all homelab services into a single page 
 
 | Volume | Type | Mount Path | Notes |
 |--------|------|------------|-------|
-| `config` (ConfigMap `homepage-config`) | ConfigMap | `/app/config/` | Contains `services.yaml`, `settings.yaml`, `widgets.yaml`, `bookmarks.yaml` |
+| `config` (ConfigMap `homepage-config`) | ConfigMap | `/app/config/` | Contains `services.yaml`, `settings.yaml`, `kubernetes.yaml`, `widgets.yaml`, `bookmarks.yaml` |
 
 All configuration files are mounted read-only from the `homepage-config` ConfigMap.
 
@@ -31,8 +31,8 @@ All configuration files are mounted read-only from the `homepage-config` ConfigM
 ## Key Configuration
 
 - `HOMEPAGE_ALLOWED_HOSTS`: `home.seneker.io` -- restricts which hostnames the server responds to.
-- API keys for service widgets are injected as environment variables from the `homepage-secrets` Secret. These are referenced in the configuration files as `{{HOMEPAGE_VAR_*}}` placeholders.
-- A `homepage` ServiceAccount is created for Kubernetes widget integration, allowing the dashboard to display cluster resource information.
+- API keys for service widgets are injected as environment variables from the `homepage-secrets` Secret. These are referenced in the configuration files as `{{HOMEPAGE_VAR_*}}` placeholders. The ExternalSecret reads each key from the Vault path the app itself uses (`apps/media`, `apps/jellyfin`, `apps/seerr`, `apps/unpackerr`), so Homepage has no copy of its own to drift.
+- A `homepage` ServiceAccount, with its token mounted, backs the Kubernetes widget. `kubernetes.yaml` sets `mode: cluster` and turns off Ingress discovery, and the network policy allows egress to the API server.
 
 ### Dashboard Layout
 
@@ -49,25 +49,14 @@ All configuration files are mounted read-only from the `homepage-config` ConfigM
 |------|---------|
 | `services.yaml` | Defines service groups and widget configurations |
 | `settings.yaml` | Global settings (title, theme, layout) |
+| `kubernetes.yaml` | Kubernetes connection for the cluster and node widgets |
 | `widgets.yaml` | Top-level info widgets (Kubernetes, search, etc.) |
 | `bookmarks.yaml` | External bookmark links |
 
 ## Post-Deploy Setup
 
-1. Store API keys for each service widget in Vault. The keys should be named with the `HOMEPAGE_VAR_` prefix:
-
-    ```bash
-    vault kv put homelab/apps/homepage \
-      HOMEPAGE_VAR_JELLYFIN_KEY=your_key \
-      HOMEPAGE_VAR_SONARR_KEY=your_key \
-      HOMEPAGE_VAR_RADARR_KEY=your_key \
-      HOMEPAGE_VAR_PROWLARR_KEY=your_key \
-      HOMEPAGE_VAR_QBIT_PASSWORD=your_password
-    # ESO syncs it to K8s automatically via homepage-external-secret.yml
-    ```
-
-2. Open `https://home.seneker.io` and verify all service widgets display correctly.
-3. If any widget shows an error, confirm the corresponding API key is correct and the target service is reachable from the `media` namespace.
+1. Open `https://home.seneker.io` and verify all service widgets display correctly.
+2. If a widget shows an error, check the Homepage logs for the upstream status. A 401 or 403 means the app rejected the key in its Vault path. A timeout means a network policy is blocking the call.
 
 !!! note
     The `homepage-secrets` Secret is marked as `optional: true` in the deployment. Homepage will start without it, but service widgets that require API keys will not function until the secret is created.

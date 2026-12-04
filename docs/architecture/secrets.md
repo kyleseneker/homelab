@@ -44,7 +44,7 @@ All secrets live under the `homelab` KV v2 mount, organized by layer:
 | `apps/media` | `radarr-env` | `media` |
 | `apps/media` | `sonarr-env` | `media` |
 | `apps/media` | `exportarr-secrets` | `media` |
-| `apps/homepage` | `homepage-secrets` | `media` |
+| `apps/media`, `apps/jellyfin`, `apps/seerr`, `apps/unpackerr` | `homepage-secrets` | `media` |
 | `apps/jellyfin` | `jellyfin-credentials` | `media` |
 | `apps/opensubtitles` | `opensubtitles-credentials` | `media` |
 | `apps/qbittorrent`, `apps/unpackerr` | `qbittorrent-credentials` | `media` |

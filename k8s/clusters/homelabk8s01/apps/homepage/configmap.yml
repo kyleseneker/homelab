@@ -24,6 +24,10 @@ data:
         style: row
         columns: 5
 
+  kubernetes.yaml: |
+    mode: cluster
+    ingress: false
+
   widgets.yaml: |
     - kubernetes:
         cluster:
@@ -153,10 +157,6 @@ data:
             icon: uptime-kuma.svg
             href: https://status.home.seneker.io
             description: Status monitoring
-            widget:
-              type: uptimekuma
-              url: http://uptime-kuma.monitoring.svc.cluster.local:3001
-              slug: default
         - Goldilocks:
             icon: goldilocks.svg
             href: https://goldilocks.home.seneker.io

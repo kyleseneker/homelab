@@ -1,4 +1,5 @@
 defaultPodOptions:
+  automountServiceAccountToken: true
   annotations:
     reloader.stakater.com/auto: 'true'
   securityContext:
@@ -87,6 +88,9 @@ persistence:
         readOnly: true
       - path: /app/config/settings.yaml
         subPath: settings.yaml
+        readOnly: true
+      - path: /app/config/kubernetes.yaml
+        subPath: kubernetes.yaml
         readOnly: true
       - path: /app/config/widgets.yaml
         subPath: widgets.yaml
