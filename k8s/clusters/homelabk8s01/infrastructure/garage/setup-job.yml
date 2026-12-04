@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: setup
-          image: amazon/aws-cli:2.42.5
+          image: amazon/aws-cli:2.43.2
           command:
             - python3
             - /scripts/setup.py
