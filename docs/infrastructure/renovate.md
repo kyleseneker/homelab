@@ -22,6 +22,6 @@ The etcd backup image is excluded from independent updates because it follows ku
 
 Run `make k8s-render` and the relevant regression checks before merging. Review upstream migration/compatibility notes for platform changes. After a Renovate configuration change, verify the next extraction/dependency dashboard and generated PRs; local regex tests do not exercise the hosted service.
 
-ArgoCD bootstrap updates require an explicit `make k8s-bootstrap` and subsequent drift check. Application changes require a post-deployment health check; a successful version PR does not prove application API behavior, backup compatibility or recovery.
+ArgoCD updates deploy on merge, because the `argocd` Application syncs the new install manifest. Upgrade one minor version at a time, and rerun `make lab-argocd` to upgrade the restore lab. Application changes require a post-deployment health check; a successful version PR does not prove application API behavior, backup compatibility or recovery.
 
 See [ADR-012](../decisions/012-renovate-dependency-management.md) and [Renovate custom regex managers](https://docs.renovatebot.com/modules/manager/regex/).

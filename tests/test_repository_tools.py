@@ -82,6 +82,21 @@ class BootstrapDependencyTests(unittest.TestCase):
             self.assertTrue(group in builtin_groups or (api, kind) in custom_apis,
                             f"Bootstrap requires {api} {kind} before its controller can be installed")
 
+    def test_argo_cd_manages_its_bootstrap_without_cascading_deletes(self):
+        documents = self.local_resources(ROOT / "k8s/bootstrap/applicationsets")
+        applications = {d["metadata"]["name"]: d for d in documents if d["kind"] == "Application"}
+        self.assertEqual({name: app["spec"]["source"]["path"] for name, app in applications.items()},
+                         {"argocd": "k8s/bootstrap/argocd", "cluster-apps": "k8s/bootstrap/applicationsets"})
+        for app in applications.values():
+            self.assertNotIn("finalizers", app["metadata"])
+            self.assertIn("ServerSideApply=true", app["spec"]["syncPolicy"]["syncOptions"])
+        appset = next(d for d in documents if d["kind"] == "ApplicationSet")
+        self.assertEqual(appset["metadata"]["annotations"]["argocd.argoproj.io/sync-options"], "Delete=false,Prune=false")
+        kustomization = yaml.safe_load((ROOT / "k8s/bootstrap/argocd/kustomization.yml").read_text())
+        protected = {p["target"]["kind"] for p in kustomization["patches"]
+                     if "argocd.argoproj.io/sync-options: Delete=false,Prune=false" in p["patch"]}
+        self.assertEqual(protected, {"CustomResourceDefinition", "Namespace"})
+
     def test_notification_secret_is_reachable_through_the_applicationset(self):
         directory = ROOT / "k8s/clusters/homelabk8s01/infrastructure/argocd-notifications"
         path = directory / "config.yml"

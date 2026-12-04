@@ -1,6 +1,6 @@
 # GitOps with ArgoCD
 
-ArgoCD reconciles discovered cluster infrastructure and applications declaratively. Terraform and Ansible own the VM and Kubernetes bootstrap, while ArgoCD itself and the root ApplicationSet are installed manually by `make k8s-bootstrap`. Every infrastructure component and application is defined as an ArgoCD `Application` custom resource in Git. Changes flow from a `git push` to live cluster state without manual intervention.
+ArgoCD reconciles discovered cluster infrastructure and applications declaratively. Terraform and Ansible own the VM and Kubernetes bootstrap. `make k8s-bootstrap` installs ArgoCD on a new cluster, and from then on ArgoCD manages its own installation and the root ApplicationSet. Every infrastructure component and application is defined as an ArgoCD `Application` custom resource in Git. Changes flow from a `git push` to live cluster state without manual intervention.
 
 ## ApplicationSet Pattern
 
@@ -78,7 +78,20 @@ Two patterns based on whether a namespace is shared:
 - **Chart-created namespaces:** `CreateNamespace=true` ensures namespaces exist. Some Applications additionally own namespace manifests for labels or annotations; check their Kustomize resources. Monitoring is shared by several Applications.
 - **Shared namespace** (media): A dedicated `media/prereqs` Application owns the namespace, shared PV, and shared ConfigMap.
 
-Bootstrap resources are outside this ApplicationSet. After changing `k8s/bootstrap`, use `make k8s-bootstrap-drift` to review drift and explicitly reconcile the bootstrap manifests. Changes there do not deploy through an ordinary application sync. Renovate's Argo CD updates land in `k8s/components/argocd` and also need this step; the `ArgoCDVersionDrift` alert fires when the running version has differed from the pin for a day.
+## Self-Management
+
+Two Applications outside the ApplicationSet keep ArgoCD's own configuration in Git ([ADR-035](../decisions/035-argocd-self-management.md)):
+
+| Application | Source | Manages |
+|-------------|--------|---------|
+| `argocd` | `k8s/bootstrap/argocd` | The pinned upstream install, its patches and the HTTPRoute |
+| `cluster-apps` | `k8s/bootstrap/applicationsets` | The ApplicationSet and both Applications, itself included |
+
+Changes under `k8s/bootstrap` deploy on merge like any other change, and a Renovate bump to the install manifest in `k8s/components/argocd` upgrades ArgoCD the same way. Upgrade one minor version at a time.
+
+Neither Application has the resources finalizer. The ArgoCD CRDs, the `argocd` Namespace and the ApplicationSet are annotated `Delete=false,Prune=false`, so a cascading delete or a render that drops them cannot take every Application with them. If a bad change leaves ArgoCD unable to sync its own fix, run `make k8s-bootstrap` from a fixed commit.
+
+The restore lab is not self-managed. Its overlay drops both Applications, and `make lab-argocd` upgrades its ArgoCD; see [Restore Lab](../runbooks/restore-lab.md).
 
 ## Git Push to Cluster State
 

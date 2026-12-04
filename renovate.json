@@ -50,18 +50,6 @@
     },
     {
       "customType": "regex",
-      "description": "ArgoCD version the drift alert expects; updated with the install manifest",
-      "managerFilePatterns": [
-        "/k8s/clusters/homelabk8s01/infrastructure/kube-prometheus-stack/homelab-rules\\.yml$/"
-      ],
-      "matchStrings": [
-        "quay\\.io/argoproj/argocd:(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\""
-      ],
-      "depNameTemplate": "argoproj/argo-cd",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
       "description": "HTTP Helm charts in ApplicationSet config.yml files",
       "managerFilePatterns": [
         "/k8s/clusters/.+/config\\.yml$/"

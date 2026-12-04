@@ -14,3 +14,13 @@ patches:
       - op: replace
         path: /spec/template/spec/project
         value: restore-lab
+  # make lab-argocd installs the lab's Argo CD, and the lab restore tooling
+  # expects every lab Application to belong to the restore-lab project.
+  - target:
+      kind: Application
+    patch: |
+      $patch: delete
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: production-self-management

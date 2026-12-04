@@ -3,6 +3,8 @@ kind: ApplicationSet
 metadata:
   name: cluster-apps
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
 spec:
   # Keep explicit maintenance pauses until the operator removes them.
   preservedFields:

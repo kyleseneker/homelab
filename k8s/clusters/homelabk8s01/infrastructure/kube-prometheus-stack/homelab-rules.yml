@@ -147,20 +147,6 @@ spec:
             summary: "Cilium has no synced Gateway TLS secret"
             description: "cilium-secrets is empty, so any Cilium agent that restarts gives its Envoy no certificate and resets HTTPS through the gateway on that node. The operator has probably started without its Gateway API controller: restart deployment/cilium-operator in kube-system."
 
-        - alert: ArgoCDVersionDrift
-          expr: |
-            count by (container) (
-              kube_pod_container_info{namespace="argocd", image_spec=~"quay\\.io/argoproj/argocd:.*"}
-              unless
-              kube_pod_container_info{namespace="argocd", image_spec="quay.io/argoproj/argocd:v3.6.4"}
-            ) > 0
-          for: 1d
-          labels:
-            severity: warning
-          annotations:
-            summary: "Argo CD is not running the pinned version"
-            description: "{{ $labels.container }} does not run the Argo CD version pinned in k8s/components/argocd. The bootstrap is applied manually: review `make k8s-bootstrap-drift`, then apply it."
-
     - name: homelab-backup-health
       rules:
         - alert: VeleroBackupFailed

@@ -115,7 +115,7 @@ SECRET_PATH ?=
 KEY ?=
 VAL ?=
 
-.PHONY: k8s-init k8s-plan k8s-infra k8s-configure k8s-deploy k8s-destroy k8s-bootstrap k8s-iot-nic k8s-node-disk cilium-upgrade k8s-backup k8s-backup-status k8s-restore k8s-kubeconfig k8s-ssh-cp k8s-render k8s-crd-schemas k8s-bootstrap-drift k8s-check-alerts vault-init vault-put-secret vault-status media-keys-adopt aws-init aws-plan aws-apply
+.PHONY: k8s-init k8s-plan k8s-infra k8s-configure k8s-deploy k8s-destroy k8s-bootstrap k8s-iot-nic k8s-node-disk cilium-upgrade k8s-backup k8s-backup-status k8s-restore k8s-kubeconfig k8s-ssh-cp k8s-render k8s-crd-schemas k8s-check-alerts vault-init vault-put-secret vault-status media-keys-adopt aws-init aws-plan aws-apply
 
 k8s-init: ## Initialize Terraform for K8s VMs
 	terraform -chdir=$(TF_DIR) init
@@ -139,7 +139,7 @@ k8s-deploy: ## Full deploy: VMs + cluster + kubeconfig + ArgoCD
 k8s-destroy: ## Tear down all K8s VMs
 	terraform -chdir=$(TF_DIR) destroy
 
-k8s-bootstrap: ## Install or update ArgoCD and the ApplicationSet
+k8s-bootstrap: ## Install ArgoCD and its self-managing Applications (new cluster or repair)
 	@test "$(CLUSTER)" != "homelabrestore01" || { echo "Use the dedicated lab targets." >&2; exit 1; }
 	kubectl apply -k k8s/bootstrap/argocd/ --server-side --force-conflicts
 	@echo "Waiting for ArgoCD to be ready..."
@@ -218,9 +218,6 @@ media-keys-adopt: ## Adopt live *arr keys into Vault without replacing sibling k
 
 vault-status: ## Show Vault seal status
 	@./scripts/with-vault.sh vault status
-
-k8s-bootstrap-drift: ## Compare manually managed bootstrap resources with the cluster
-	./scripts/check-bootstrap-drift.sh
 
 # ---------------------------------------------------------------------------
 # AWS  (KMS key + IAM user for Vault auto-unseal)

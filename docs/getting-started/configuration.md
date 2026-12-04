@@ -138,7 +138,7 @@ The following manifest files contain environment-specific values that must be ed
 | `k8s/clusters/homelabk8s01/apps/media/downloads/values.yml` | VPN server region |
 | `k8s/clusters/homelabk8s01/infrastructure/velero/values.yml` | Offsite S3 bucket name and region |
 | `k8s/clusters/homelabk8s01/infrastructure/etcd-backup/cronjob.yml` | Offsite S3 bucket for etcd snapshots |
-| `k8s/bootstrap/applicationsets/cluster-apps.yml` | Git repository URL for ArgoCD (appears three times) |
+| `k8s/bootstrap/applicationsets/` | Git repository URL for ArgoCD, in `cluster-apps.yml` and both Application manifests |
 
 !!! warning "The NAS export path contains a volume UUID"
     `shared-data-pv.yml` hardcodes a UniFi volume UUID that will be different on any replacement NAS. The same path is set independently in `ansible/inventory/<cluster>/group_vars/all.yml` as `nfs_nas_export_path`; both must agree.

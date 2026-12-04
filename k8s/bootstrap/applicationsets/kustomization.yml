@@ -5,3 +5,5 @@ namespace: argocd
 
 resources:
   - cluster-apps.yml
+  - argocd-application.yml
+  - cluster-apps-application.yml

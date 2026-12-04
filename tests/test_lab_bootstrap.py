@@ -87,6 +87,20 @@ class LabBootstrapTests(unittest.TestCase):
             {"https://kubernetes.default.svc"},
         )
 
+    def test_lab_overlay_drops_production_self_management(self):
+        overlay = yaml.safe_load(
+            (
+                ROOT / "k8s/bootstrap/restore-lab/applicationsets/kustomization.yml"
+            ).read_text()
+        )
+        deletes = [
+            p
+            for p in overlay["patches"]
+            if p.get("target") == {"kind": "Application"}
+            and "$patch: delete" in p["patch"]
+        ]
+        self.assertEqual(len(deletes), 1)
+
 
 class LabVolumeBoundaryTests(unittest.TestCase):
     def setUp(self):

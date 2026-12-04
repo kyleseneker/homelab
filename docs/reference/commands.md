@@ -44,7 +44,7 @@ All operational commands are defined as Makefile targets. Proxmox targets (`pve-
 | `make k8s-configure` | Bootstrap K8s cluster via Ansible |
 | `make k8s-deploy` | Ordered deploy: VMs + cluster + kubeconfig + ArgoCD |
 | `make k8s-destroy` | Tear down all K8s VMs |
-| `make k8s-bootstrap` | Install or update ArgoCD and the ApplicationSet |
+| `make k8s-bootstrap` | Install ArgoCD and its self-managing Applications on a new cluster, or repair a broken install |
 | `make k8s-backup` | Trigger an on-demand Velero backup |
 | `make k8s-backup-status` | Show Velero backup and schedule status |
 | `make k8s-restore` | List available Velero backups for restore |
@@ -78,7 +78,6 @@ Use these dedicated targets for `homelabrestore01`; do not pass the lab to the p
 | Command | Description |
 |---------|-------------|
 | `make k8s-render` | Render Helm/Kustomize resources and validate their schemas without contacting the cluster |
-| `make k8s-bootstrap-drift` | Compare manually managed bootstrap resources with the live cluster; differences and API errors fail |
 | `make k8s-crd-schemas` | Generate schemas from the pinned Arrchitect chart, vendored Gateway CRDs and Cilium CRDs at the pinned Cilium version |
 | `make k8s-check-alerts` | Audit current series referenced by local alert and recording rules |
 

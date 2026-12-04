@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Amended 2026-11-07: the shared namespace was renamed from `arr` to `media`, because it also holds Jellyfin, Seerr, Tdarr and other apps that are not *arr apps. Apps in it are named after the app alone, without an `arr-` prefix; resources the whole namespace shares take a `media-` prefix.
+Accepted
 
 ## Context
 
@@ -38,10 +38,10 @@ A single ApplicationSet definition (`k8s/bootstrap/applicationsets/cluster-apps.
 ## Namespace Strategy
 
 - **Single-app namespaces**: `CreateNamespace=true` on the Application. No separate namespace manifest.
-- **Shared namespace (media)**: A dedicated `media/prereqs` Application owns the namespace, shared PV, and shared ConfigMap.
+- **Shared namespace (media)**: A dedicated `media/prereqs` Application owns the namespace, shared PV, and shared ConfigMap. Apps in it are named after the app alone; resources the whole namespace shares take a `media-` prefix.
 
 ## Consequences
 
 - `templatePatch` is required for conditional `sources` vs `source` rendering. If ArgoCD changes templatePatch behavior, the ApplicationSet definition may need updating.
 - Supporting resources applied via kustomize must include CRD-defaulted fields explicitly (e.g., `conversionStrategy`, `decodingStrategy`, `weight` on HTTPRoute backendRefs) because server-side diff does not always account for these in multi-source apps.
-- The ApplicationSet must be bootstrapped manually (`kubectl apply -k k8s/bootstrap/applicationsets/`) during initial cluster setup.
+- The ApplicationSet sits outside its own generator. `make k8s-bootstrap` applies it on a new cluster, and from then on the `cluster-apps` Application keeps it in sync ([ADR-035](035-argocd-self-management.md)).
