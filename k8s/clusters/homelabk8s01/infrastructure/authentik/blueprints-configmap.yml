@@ -308,6 +308,49 @@ data:
           type: service_account
           path: goauthentik.io/service-accounts
           password: !Env JELLYFIN_LDAP_BIND_PASSWORD
+      - model: authentik_stages_password.passwordstage
+        id: ldap-authentication-password
+        identifiers:
+          name: ldap-authentication-password
+        attrs:
+          backends:
+            - authentik.core.auth.InbuiltBackend
+            - authentik.core.auth.TokenBackend
+      - model: authentik_stages_identification.identificationstage
+        id: ldap-authentication-identification
+        identifiers:
+          name: ldap-authentication-identification
+        attrs:
+          user_fields:
+            - username
+            - email
+          password_stage: !KeyOf ldap-authentication-password
+      - model: authentik_stages_user_login.userloginstage
+        id: ldap-authentication-login
+        identifiers:
+          name: ldap-authentication-login
+        attrs:
+          # The outpost caches a bind for the session's lifetime; seconds=0 disables the cache.
+          session_duration: hours=1
+      - model: authentik_flows.flow
+        id: ldap-authentication-flow
+        identifiers:
+          slug: ldap-authentication-flow
+        attrs:
+          name: LDAP authentication
+          title: LDAP authentication
+          designation: authentication
+          authentication: none
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          order: 10
+          stage: !KeyOf ldap-authentication-identification
+          target: !KeyOf ldap-authentication-flow
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          order: 30
+          stage: !KeyOf ldap-authentication-login
+          target: !KeyOf ldap-authentication-flow
       - model: authentik_providers_ldap.ldapprovider
         id: jellyfin-ldap-provider
         identifiers:
@@ -318,8 +361,7 @@ data:
           search_mode: cached
           # Enabled, a password containing ";" is split as password;TOTP.
           mfa_support: false
-          authorization_flow:
-            !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+          authorization_flow: !KeyOf ldap-authentication-flow
           invalidation_flow:
             !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
         permissions:
