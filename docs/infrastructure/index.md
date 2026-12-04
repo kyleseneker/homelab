@@ -22,17 +22,17 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Kyverno | kyverno | helm | kyverno | 3.9.2 |
 | Kyverno Policies | -- | git | (plain manifests) | -- |
 | Network Policies | (multiple) | git | (plain manifests) | -- |
-| Intel GPU Operator | intel-gpu-operator | helm | intel-device-plugins-operator | 0.37.2 |
-| Intel GPU Plugin | intel-gpu-operator | helm | intel-device-plugins-gpu | 0.37.2 |
-| kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 94.4.2 |
-| Loki | monitoring | helm | loki | 21.6.4 |
+| Intel GPU Operator | intel-gpu-operator | helm | intel-device-plugins-operator | 0.37.3 |
+| Intel GPU Plugin | intel-gpu-operator | helm | intel-device-plugins-gpu | 0.37.3 |
+| kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 94.5.0 |
+| Loki | monitoring | helm | loki | 21.6.5 |
 | Alloy | monitoring | helm | alloy | 1.16.0 |
 | Blackbox Exporter | monitoring | helm | prometheus-blackbox-exporter | 12.0.0 |
 | NUT Exporter | monitoring | helm | app-template | 5.3.0 |
 | SNMP Exporter | monitoring | helm | prometheus-snmp-exporter | 9.21.1 |
 | unpoller | monitoring | helm | app-template | 5.3.0 |
 | Pushgateway | monitoring | helm | prometheus-pushgateway | 3.11.2 |
-| Authentik | auth | helm | authentik | 2026.8.7 |
+| Authentik | auth | helm | authentik | 2026.11.0 |
 | Reloader | kube-system | helm | reloader | 2.2.21 |
 | Descheduler | kube-system | helm | descheduler | 0.36.0 |
 | Kured | kube-system | helm | kured | 6.1.0 |

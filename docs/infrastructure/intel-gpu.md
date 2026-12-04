@@ -8,7 +8,7 @@ The Intel GPU stack enables iGPU passthrough for hardware-accelerated video tran
 |-------|-------|
 | Charts | `intel-device-plugins-operator`, `intel-device-plugins-gpu` |
 | Repository | <https://intel.github.io/helm-charts> |
-| Version | 0.37.2 (both) |
+| Version | 0.37.3 (both) |
 | Namespace | `intel-gpu-operator` (CreateNamespace=true) |
 
 ## Key Configuration
@@ -35,7 +35,7 @@ The operator and the plugin DaemonSet run under their own ServiceAccounts (`inte
 
 - **Removed webhook entries:** cert-manager's cainjector co-owns the `caBundle` of every entry in the operator's webhook configurations. When a chart release drops an entry, Argo's server-side apply cannot remove it and the sync fails with `webhooks[N].sideEffects: Required value`. Remove the dropped entries from the live configurations with a JSON patch, then let Argo retry. The 0.37.1 upgrade dropped the DLB and FPGA entries this way.
 - **Removed CRDs:** Argo applies the chart's CRDs without tracking them, so CRDs a release drops are not pruned. Delete them by hand once no custom resources use them, as was done for the FPGA and DLB CRDs dropped in 0.37.1.
-- **Changed plugin volumes:** when the operator updates an existing plugin DaemonSet, it changes the image, args, node selector and tolerations but not the volumes. 0.37.2 added `-prefix=/host` and moved the device mount to the host's `/dev` at `/host/dev`, so the upgraded DaemonSet kept its old mounts, found no GPU and left `gpu.intel.com/i915` allocatable at 0. After an upgrade that changes the plugin's volumes, update the `baseline-intel-gpu-plugin` Kyverno exception to the new host paths, then delete the DaemonSet so the operator recreates it from the new template.
+- **Changed plugin host paths:** the operator updates an existing plugin DaemonSet's volumes and mounts along with its image and args. When a release changes the plugin's host paths, as 0.37.2 did by moving the device mount to the host's `/dev`, update the `baseline-intel-gpu-plugin` Kyverno exception in the same change. Kyverno's `disallow-host-path` policy denies pods with paths the exception does not list, so the rolled plugin never starts and `gpu.intel.com/i915` allocatable drops to 0.
 
 ## Cluster Integration
 
