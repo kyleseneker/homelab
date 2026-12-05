@@ -1,6 +1,6 @@
 # Garage
 
-Garage provides S3-compatible object storage within the cluster, serving as Velero's local backup target ([ADR-025](../decisions/025-garage-velero-local-backups.md)).
+Garage provides S3-compatible object storage within the cluster. It is Velero's local backup target ([ADR-025](../decisions/025-garage-velero-local-backups.md)) and Loki's chunk and index store ([ADR-038](../decisions/038-loki-object-storage.md)).
 
 ## Details
 
@@ -18,7 +18,7 @@ Garage provides S3-compatible object storage within the cluster, serving as Vele
 - **Metadata**: SQLite (`db_engine = "sqlite"`) on the 1Gi `local-path` PVC `garage-meta`
 - **Metadata snapshots**: Every 6 hours to the 1Gi `nfs-client` PVC `garage-snapshots`
 - **Data**: 50Gi PVC `garage-data` using the `nfs-client` StorageClass
-- **Secrets**: ExternalSecret `garage-secrets` from Vault `infrastructure/garage` (keys: `rpcSecret`, `adminToken`, `accessKeyId`, `secretAccessKey`)
+- **Secrets**: ExternalSecret `garage-secrets` from Vault `infrastructure/garage` (keys: `rpcSecret`, `adminToken`, Velero's `accessKeyId` and `secretAccessKey`, Loki's `lokiAccessKeyId` and `lokiSecretAccessKey`)
 - **S3 region**: `garage`
 - **Ports**: S3 API `3900`, admin API and `/metrics` `3903`
 - **Resources**:
@@ -27,13 +27,22 @@ Garage provides S3-compatible object storage within the cluster, serving as Vele
 
 ## Cluster Integration
 
-Velero connects to Garage as its default `local` backup storage location at:
+Velero (its default `local` backup storage location) and Loki both connect to:
 
 ```
 http://garage.backups.svc.cluster.local:3900
 ```
 
-The idempotent `garage-setup` Job runs as an Argo CD `PostSync` hook. Through the admin API it assigns the node's layout, creates the `velero` bucket, imports the Velero key from Vault and grants it read/write access. It then puts, reads and deletes a probe object over S3, using the same CRC32 request checksums as Velero's AWS plugin. Argo CD removes successful Jobs; failed Jobs remain available for inspection.
+Each has its own bucket and access key, and neither key can reach the other's bucket:
+
+| Bucket | Key | Quota |
+|--------|-----|-------|
+| `velero` | `accessKeyId` | None |
+| `loki` | `lokiAccessKeyId` | 20 GiB, so logs cannot crowd out local backups |
+
+The idempotent `garage-setup` Job runs as an Argo CD `PostSync` hook. Through the admin API it assigns the node's layout, then for each bucket creates it, sets its quota, imports its key from Vault and grants that key read/write access. It then puts, reads and deletes a probe object in each bucket over S3, using the same CRC32 request checksums as Velero's AWS plugin. Argo CD removes successful Jobs; failed Jobs remain available for inspection.
+
+Any pod in `backups` may reach Garage. From other namespaces only Prometheus, for metrics, and Loki, on the S3 port, are let in.
 
 Readiness and liveness probes check the S3 and admin listeners. `/health` returns `503` until a layout is applied, so probing it would block the first sync. The `GarageDown` alert fires when the Deployment has no available replica for 5 minutes, and a ServiceMonitor scrapes Garage's metrics.
 

@@ -12,8 +12,7 @@ setup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(setup)
 
 TOKEN = 'admin-token'
-KEY_ID = 'GK' + 'a1' * 12
-SECRET = 'b2' * 32
+KEYS = {'velero': ('GK' + 'a1' * 12, 'b2' * 32), 'loki': ('GK' + 'c3' * 12, 'd4' * 32)}
 
 
 class FakeGarage:
@@ -23,6 +22,8 @@ class FakeGarage:
         self.staged = None
         self.buckets = {}
         self.keys = {}
+        self.key_names = {}
+        self.quotas = {}
         self.grants = []
         self.calls = []
         self.nodes = nodes
@@ -45,19 +46,27 @@ class FakeGarage:
             return 200, {}
         if method == 'GET' and path == '/v2/GetBucketInfo':
             alias = query['globalAlias'][0]
-            return (200, {'id': self.buckets[alias]}) if alias in self.buckets else (404, {})
+            return (200, self.info(self.buckets[alias])) if alias in self.buckets else (404, {})
         if method == 'POST' and path == '/v2/CreateBucket':
             self.buckets[body['globalAlias']] = 'bucket-' + body['globalAlias']
-            return 200, {'id': self.buckets[body['globalAlias']]}
+            return 200, self.info(self.buckets[body['globalAlias']])
+        if method == 'POST' and path == '/v2/UpdateBucket':
+            self.quotas[query['id'][0]] = body['quotas']
+            return 200, self.info(query['id'][0])
         if method == 'GET' and path == '/v2/GetKeyInfo':
             return (200, {'accessKeyId': query['id'][0]}) if query['id'][0] in self.keys else (404, {})
         if method == 'POST' and path == '/v2/ImportKey':
             self.keys[body['accessKeyId']] = body['secretAccessKey']
+            self.key_names[body['accessKeyId']] = body['name']
             return 200, {}
         if method == 'POST' and path == '/v2/AllowBucketKey':
             self.grants.append(body)
             return 200, {}
         return 404, {}
+
+    def info(self, bucket_id):
+        return {'id': bucket_id,
+                'quotas': self.quotas.get(bucket_id, {'maxSize': None, 'maxObjects': None})}
 
 
 class SetupTests(unittest.TestCase):
@@ -97,26 +106,39 @@ class SetupTests(unittest.TestCase):
     def configure(self, token=TOKEN):
         status = setup.wait_for_admin(token, attempts=1, delay=0)
         layout = setup.ensure_layout(token, status)
-        bucket_id, created = setup.ensure_bucket(token)
-        imported = setup.ensure_key(token, KEY_ID, SECRET)
-        setup.allow(token, bucket_id, KEY_ID)
-        return layout, created, imported
+        for tenant in setup.TENANTS:
+            setup.configure_tenant(token, tenant, *KEYS[tenant['bucket']])
+        return layout
 
-    def test_first_run_configures_node_bucket_and_key(self):
-        self.assertEqual(self.configure(), (True, True, True))
+    def test_first_run_configures_node_buckets_and_keys(self):
+        self.assertTrue(self.configure())
         self.assertEqual(self.garage.version, 1)
         self.assertEqual(self.garage.role['zone'], setup.ZONE)
-        self.assertEqual(self.garage.keys, {KEY_ID: SECRET})
-        self.assertEqual(self.garage.grants[-1]['permissions'],
-                         {'read': True, 'write': True, 'owner': False})
+        self.assertEqual(set(self.garage.buckets), {'velero', 'loki'})
+        self.assertEqual(self.garage.keys, dict(KEYS.values()))
+        self.assertEqual(self.garage.key_names, {key_id: name for name, (key_id, _) in KEYS.items()})
+        grants = {(g['bucketId'], g['accessKeyId']) for g in self.garage.grants}
+        self.assertEqual(grants, {('bucket-' + name, key_id) for name, (key_id, _) in KEYS.items()})
+        self.assertTrue(all(g['permissions'] == {'read': True, 'write': True, 'owner': False}
+                            for g in self.garage.grants))
+
+    def test_only_loki_gets_a_quota(self):
+        self.configure()
+        self.assertEqual(self.garage.quotas, {'bucket-loki': {'maxSize': 20 * 2**30, 'maxObjects': None}})
 
     def test_second_run_changes_nothing(self):
         self.configure()
         self.garage.calls.clear()
-        self.assertEqual(self.configure(), (False, False, False))
+        self.assertFalse(self.configure())
         mutations = [c for c in self.garage.calls if c[0] == 'POST' and c[1] != '/v2/AllowBucketKey']
         self.assertEqual(mutations, [])
         self.assertEqual(self.garage.version, 1)
+
+    def test_changed_quota_is_reapplied(self):
+        self.configure()
+        self.garage.quotas['bucket-loki'] = {'maxSize': 1, 'maxObjects': None}
+        self.configure()
+        self.assertEqual(self.garage.quotas['bucket-loki']['maxSize'], 20 * 2**30)
 
     def test_more_than_one_node_is_rejected(self):
         self.garage.nodes = 2

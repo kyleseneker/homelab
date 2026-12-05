@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Configure single-node Garage for Velero; every step is idempotent (ADR-025)."""
+"""Configure single-node Garage for Velero and Loki; every step is idempotent (ADR-025, ADR-038)."""
 
 import json
 import os
@@ -11,9 +11,13 @@ import urllib.request
 
 ADMIN = os.environ.get('GARAGE_ADMIN_URL', 'http://garage.backups.svc.cluster.local:3903')
 S3 = os.environ.get('GARAGE_S3_URL', 'http://garage.backups.svc.cluster.local:3900')
-BUCKET = os.environ.get('GARAGE_BUCKET', 'velero')
 ZONE = os.environ.get('GARAGE_ZONE', 'homelab')
 CAPACITY = int(os.environ.get('GARAGE_CAPACITY_BYTES', str(50 * 10**9)))
+# max_size None leaves a bucket without a quota.
+TENANTS = (
+    {'bucket': 'velero', 'env': 'VELERO', 'max_size': None},
+    {'bucket': 'loki', 'env': 'LOKI', 'max_size': 20 * 2**30},
+)
 
 
 class NotFound(Exception):
@@ -60,20 +64,28 @@ def ensure_layout(token, status):
     return True
 
 
-def ensure_bucket(token):
+def ensure_bucket(token, name):
     try:
-        return call(token, 'GET', '/v2/GetBucketInfo?globalAlias=' + BUCKET)['id'], False
+        return call(token, 'GET', '/v2/GetBucketInfo?globalAlias=' + name), False
     except NotFound:
-        return call(token, 'POST', '/v2/CreateBucket', {'globalAlias': BUCKET})['id'], True
+        return call(token, 'POST', '/v2/CreateBucket', {'globalAlias': name}), True
 
 
-def ensure_key(token, key_id, secret):
+def ensure_quota(token, bucket, max_size):
+    if (bucket.get('quotas') or {}).get('maxSize') == max_size:
+        return False
+    call(token, 'POST', '/v2/UpdateBucket?id=' + bucket['id'],
+         {'quotas': {'maxSize': max_size, 'maxObjects': None}})
+    return True
+
+
+def ensure_key(token, key_id, secret, name):
     try:
         call(token, 'GET', '/v2/GetKeyInfo?id=' + key_id)
         return False
     except NotFound:
         call(token, 'POST', '/v2/ImportKey',
-             {'accessKeyId': key_id, 'secretAccessKey': secret, 'name': 'velero'})
+             {'accessKeyId': key_id, 'secretAccessKey': secret, 'name': name})
         return True
 
 
@@ -83,7 +95,7 @@ def allow(token, bucket_id, key_id):
           'permissions': {'read': True, 'write': True, 'owner': False}})
 
 
-def verify_s3(key_id, secret):
+def verify_s3(bucket, key_id, secret):
     # The AWS CLI sends CRC32 request checksums, like Velero's AWS plugin.
     env = dict(os.environ, AWS_ACCESS_KEY_ID=key_id, AWS_SECRET_ACCESS_KEY=secret,
                AWS_DEFAULT_REGION='garage', HOME='/tmp')
@@ -91,24 +103,32 @@ def verify_s3(key_id, secret):
     base = ['aws', '--endpoint-url', S3, 's3api']
     with open('/tmp/probe', 'w') as handle:
         handle.write('ok\n')
-    for args in (['put-object', '--bucket', BUCKET, '--key', probe, '--body', '/tmp/probe'],
-                 ['get-object', '--bucket', BUCKET, '--key', probe, '/tmp/probe.out'],
-                 ['delete-object', '--bucket', BUCKET, '--key', probe]):
+    for args in (['put-object', '--bucket', bucket, '--key', probe, '--body', '/tmp/probe'],
+                 ['get-object', '--bucket', bucket, '--key', probe, '/tmp/probe.out'],
+                 ['delete-object', '--bucket', bucket, '--key', probe]):
         subprocess.run(base + args, env=env, check=True, stdout=subprocess.DEVNULL)
+
+
+def configure_tenant(token, tenant, key_id, secret):
+    name = tenant['bucket']
+    bucket, created = ensure_bucket(token, name)
+    print(('created' if created else 'found') + f' bucket {name}')
+    if ensure_quota(token, bucket, tenant['max_size']):
+        print(f'set {name} quota to {tenant["max_size"]} bytes')
+    print(f'imported {name} key' if ensure_key(token, key_id, secret, name) else f'{name} key already present')
+    allow(token, bucket['id'], key_id)
 
 
 def main():
     token = os.environ['GARAGE_ADMIN_TOKEN']
-    key_id = os.environ['GARAGE_ACCESS_KEY_ID']
-    secret = os.environ['GARAGE_SECRET_ACCESS_KEY']
     status = wait_for_admin(token)
     print('layout applied' if ensure_layout(token, status) else 'layout already assigned')
-    bucket_id, created = ensure_bucket(token)
-    print(('created' if created else 'found') + f' bucket {BUCKET}')
-    print('imported key' if ensure_key(token, key_id, secret) else 'key already present')
-    allow(token, bucket_id, key_id)
-    verify_s3(key_id, secret)
-    print('S3 put/get/delete verified')
+    for tenant in TENANTS:
+        key_id = os.environ[tenant['env'] + '_ACCESS_KEY_ID']
+        secret = os.environ[tenant['env'] + '_SECRET_ACCESS_KEY']
+        configure_tenant(token, tenant, key_id, secret)
+        verify_s3(tenant['bucket'], key_id, secret)
+        print(f'{tenant["bucket"]}: S3 put/get/delete verified')
     return 0
 
 

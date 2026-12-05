@@ -84,6 +84,9 @@ periods are unchanged.
 - Garage's own Helm chart lives in its source repository rather than a chart
   repository. Deploying with app-template avoids that dependency but makes this
   repository own Garage's configuration file.
+- Loki also keeps its chunks and index in Garage, in its own bucket with a quota
+  ([ADR-038](038-loki-object-storage.md)). While Garage is down, Loki's flushes
+  wait along with local backups.
 - Existing local backups are not migrated. Restore points created before the
   cutover are deleted with MinIO; the weekly offsite backups cover that period for
   the namespaces they include.

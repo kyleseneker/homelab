@@ -57,7 +57,7 @@ All secrets live under the `homelab` KV v2 mount, organized by layer:
 | `infrastructure/authentik-ldap` | `authentik-credentials`, `authentik-ldap-outpost` | `auth` |
 | `apps/home-assistant` | `home-assistant-prometheus` | `home-automation` |
 | `infrastructure/etcd-backup` | `etcd-backup-credentials` | `backups` |
-| `infrastructure/garage` | `garage-secrets`, `velero-local-credentials` | `backups` |
+| `infrastructure/garage` | `garage-secrets`, `velero-local-credentials`, `loki-s3-credentials` | `backups`, `monitoring` |
 | `infrastructure/velero-offsite` | `velero-offsite-credentials` | `backups` |
 | `infrastructure/alertmanager-heartbeat` | `alertmanager-heartbeat` | `monitoring` |
 | `infrastructure/alertmanager-slack` | `alertmanager-slack-webhook` | `monitoring` |

@@ -33,16 +33,26 @@ spec:
                 secretKeyRef:
                   name: garage-secrets
                   key: adminToken
-            - name: GARAGE_ACCESS_KEY_ID
+            - name: VELERO_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
                   name: garage-secrets
                   key: accessKeyId
-            - name: GARAGE_SECRET_ACCESS_KEY
+            - name: VELERO_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
                   name: garage-secrets
                   key: secretAccessKey
+            - name: LOKI_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: garage-secrets
+                  key: lokiAccessKeyId
+            - name: LOKI_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: garage-secrets
+                  key: lokiSecretAccessKey
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
