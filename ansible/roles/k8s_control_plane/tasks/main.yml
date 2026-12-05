@@ -21,6 +21,7 @@
     src: audit-policy.yml.j2
     dest: /etc/kubernetes/audit/audit-policy.yml
     mode: "0644"
+  notify: Restart the API server
 
 - name: Deploy the KMS plugin and Secret encryption configuration (ADR-036)
   ansible.builtin.include_tasks: encryption.yml

@@ -167,19 +167,21 @@ The Kubernetes API server is configured to write structured audit events to a lo
 
 ### Audit Policy
 
-The audit policy (`/etc/kubernetes/audit/audit-policy.yml`) defines what gets logged:
+The audit policy (`/etc/kubernetes/audit/audit-policy.yml`) starts from the upstream reference policy in Kubernetes' [`configure-helper.sh`](https://github.com/kubernetes/kubernetes/blob/master/cluster/gce/gci/configure-helper.sh) and covers the areas CIS Kubernetes Benchmark 3.2.2 lists. The first matching rule wins:
 
 | Event Category | Audit Level | Examples |
 |---------------|-------------|---------|
-| Credential-bearing requests | Metadata | Secrets, service-account tokens and TokenReviews; bodies are excluded |
+| Credential-bearing requests | Metadata | Every verb on Secrets, ConfigMaps, service-account tokens and TokenReviews, including list and watch; bodies are excluded |
+| Remote access | Metadata | `pods/exec`, `pods/attach`, `pods/portforward`, `pods/proxy` and `services/proxy` |
 | RBAC changes | RequestResponse | Changes to roles, clusterroles, and bindings |
-| Certificate requests | RequestResponse | Certificate signing requests |
+| Certificate requests | RequestResponse | Creating, changing and approving certificate signing requests |
 | Infrastructure mutations | RequestResponse | Namespace, node, and PV changes |
-| All other mutations | Metadata | Any create, update, delete, patch |
-| Read operations | Metadata | Remaining get requests |
-| Noise (filtered out) | None | Health checks, watches, lists, lease heartbeats |
+| Everything else | Metadata | Remaining reads, lists and changes |
+| Not logged | None | Health and OpenAPI endpoints, watches, Events, lease renewals, endpoint leader election, and named controller bookkeeping |
 
-The previous policy recorded Secret and TokenReview bodies. Changing the policy prevents future copies but does not remove historical host logs, Loki data or backups. Treat existing copies as credential-bearing and follow the remediation tracked in the roadmap.
+Watches are skipped because informers reconnect every few minutes; the list that seeds each informer is still logged. The bookkeeping rules name the controller's service account, so the same request from anyone else is still logged. They cover the VPA recommender and Goldilocks updating VPA objects, Kyverno's cleanup controller checking its own permissions, and Kyverno's reports controller managing its reports. `omitManagedFields` keeps managed fields out of logged bodies.
+
+The API server reads the policy only at startup. The `k8s_control_plane` role restarts the API server container when the policy changes, then waits for `/readyz`.
 
 ### Log Rotation
 

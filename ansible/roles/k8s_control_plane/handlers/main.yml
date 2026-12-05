@@ -1,0 +1,30 @@
+---
+# The API server reads its audit policy only at startup.
+- name: Find the running API server container
+  ansible.builtin.command: >-
+    crictl --runtime-endpoint unix:///run/containerd/containerd.sock
+    ps --name ^kube-apiserver$ --quiet
+  register: k8s_control_plane_apiserver_container
+  changed_when: false
+  when: k8s_control_plane_init_check.stat.exists
+  listen: Restart the API server
+
+- name: Stop the API server container so the kubelet starts it again
+  ansible.builtin.command: >-
+    crictl --runtime-endpoint unix:///run/containerd/containerd.sock
+    stop --timeout 30 {{ k8s_control_plane_apiserver_container.stdout }}
+  changed_when: true
+  when:
+    - k8s_control_plane_init_check.stat.exists
+    - k8s_control_plane_apiserver_container.stdout | length > 0
+  listen: Restart the API server
+
+- name: Wait for the restarted API server to report ready
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf --request-timeout=5s get --raw=/readyz
+  register: k8s_control_plane_apiserver_restarted
+  changed_when: false
+  retries: 60
+  delay: 5
+  until: k8s_control_plane_apiserver_restarted.rc == 0
+  when: k8s_control_plane_init_check.stat.exists
+  listen: Restart the API server

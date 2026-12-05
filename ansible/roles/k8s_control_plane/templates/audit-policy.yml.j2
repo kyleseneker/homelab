@@ -2,33 +2,52 @@ apiVersion: audit.k8s.io/v1
 kind: Policy
 omitStages:
   - RequestReceived
+omitManagedFields: true
 rules:
-  # Include credential access metadata even for list/watch operations.
+  # Credential-bearing resources: every verb, never a body.
   - level: Metadata
     resources:
       - group: ""
         resources:
           - secrets
+          - configmaps
           - serviceaccounts/token
       - group: authentication.k8s.io
         resources:
           - tokenreviews
 
-  # Don't log requests to the following API endpoints
+  - level: Metadata
+    resources:
+      - group: ""
+        resources:
+          - pods/exec
+          - pods/attach
+          - pods/portforward
+          - pods/proxy
+          - services/proxy
+
   - level: None
     nonResourceURLs:
-      - "/healthz*"
-      - "/version"
-      - "/readyz"
-      - "/livez"
+      - /healthz*
+      - /livez*
+      - /readyz*
+      - /version
+      - /openapi*
 
-  # Don't log watch requests (too noisy)
+  # Informers reconnect every few minutes; the list that seeds them is logged.
   - level: None
     verbs:
       - watch
-      - list
 
-  # Don't log kube-proxy, kubelet, or system:nodes token reviews
+  - level: None
+    resources:
+      - group: ""
+        resources:
+          - events
+      - group: events.k8s.io
+        resources:
+          - events
+
   - level: None
     users:
       - system:kube-proxy
@@ -36,18 +55,69 @@ rules:
     verbs:
       - get
 
-  # Don't log kubelet and node heartbeat/status updates
+  # Heartbeats and leader election.
   - level: None
+    verbs:
+      - get
+      - update
+      - patch
     resources:
-      - group: ""
-        resources:
-          - endpoints
-          - nodes/status
       - group: coordination.k8s.io
         resources:
           - leases
 
-  # Log RBAC changes at RequestResponse level
+  - level: None
+    users:
+      - system:serviceaccount:kube-system:endpoint-controller
+      - system:serviceaccount:nfs-provisioner:nfs-provisioner-nfs-subdir-external-provisioner
+    verbs:
+      - get
+      - update
+    resources:
+      - group: ""
+        resources:
+          - endpoints
+
+  # Controller bookkeeping that changes no workload or permission.
+  - level: None
+    users:
+      - system:serviceaccount:goldilocks:goldilocks-controller
+      - system:serviceaccount:kube-system:vpa-vertical-pod-autoscaler-recommender
+    verbs:
+      - get
+      - list
+      - update
+      - patch
+    resources:
+      - group: autoscaling.k8s.io
+        resources:
+          - verticalpodautoscalers
+          - verticalpodautoscalers/status
+          - verticalpodautoscalercheckpoints
+
+  - level: None
+    users:
+      - system:serviceaccount:kyverno:kyverno-cleanup-controller
+    verbs:
+      - create
+    resources:
+      - group: authorization.k8s.io
+        resources:
+          - selfsubjectaccessreviews
+
+  - level: None
+    users:
+      - system:serviceaccount:kyverno:kyverno-reports-controller
+    resources:
+      - group: wgpolicyk8s.io
+        resources:
+          - policyreports
+          - clusterpolicyreports
+      - group: reports.kyverno.io
+        resources:
+          - ephemeralreports
+          - clusterephemeralreports
+
   - level: RequestResponse
     resources:
       - group: rbac.authorization.k8s.io
@@ -62,14 +132,18 @@ rules:
       - patch
       - update
 
-  # Log certificate requests
   - level: RequestResponse
     resources:
       - group: certificates.k8s.io
         resources:
           - certificatesigningrequests
+          - certificatesigningrequests/approval
+    verbs:
+      - create
+      - delete
+      - patch
+      - update
 
-  # Log changes to namespaces, nodes, and persistent volumes
   - level: RequestResponse
     resources:
       - group: ""
@@ -83,13 +157,4 @@ rules:
       - patch
       - update
 
-  # Log all other mutating actions at Metadata level
-  - level: Metadata
-    verbs:
-      - create
-      - delete
-      - patch
-      - update
-
-  # Log everything else at Metadata level
   - level: Metadata
