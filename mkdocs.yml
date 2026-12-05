@@ -166,6 +166,7 @@ nav:
       - etcd Secret Encryption: decisions/036-etcd-secret-encryption.md
       - Disposable Recovery Drills: decisions/037-disposable-recovery-drills.md
       - Loki Object Storage: decisions/038-loki-object-storage.md
+      - Shared Object Storage: decisions/039-shared-object-storage.md
   - Roadmap:
       - roadmap/index.md
       - Assessment: roadmap/assessment.md
