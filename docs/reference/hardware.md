@@ -15,36 +15,30 @@ Wall-mounted in a network closet. All equipment except the Dream Router 7 is ins
 | Rack units | 15U |
 | Depth | Adjustable 12-20" |
 | Weight capacity | 198 lb (90 kg) |
+| Mounting holes | Square, M6 cage nuts |
 | Material | SPCC cold-rolled steel |
+
+The frame is a top and a bottom bracket screwed to the wall, joined by two L-shaped front posts. Equipment hangs from the front posts only, and the frame has no cable management of its own. Each post's flange leaves a gap beside the equipment that a cable bundle fits in.
 
 ## Rack Layout
 
-The Dream Router 7 sits on the main floor and connects to the closet via a single Gigabit Ethernet uplink.
-
 ```mermaid
-graph TD
-    subgraph main_floor ["Main Floor"]
-        APC["APC Back-UPS 1500"]
-        FIBER["Google Fiber ONT"] --> APC
-        DR7["UniFi Dream Router 7"] --> APC
-    end
-
-    subgraph rack ["Network Closet"]
-        direction TB
-        UPS["CyberPower CP1500PFCRM2U"]
-        PDU["USP PDU Pro"]
-        SW["USW-16-PoE"]
-        NAS["UNAS Pro"]
-        MS01["Minisforum MS-01"]
-        UPS -->|"battery outlet"| PDU
-        PDU --> SW
-        PDU --> NAS
-        PDU --> MS01
-    end
-
-    DR7 -->|"GbE uplink"| SW
-    UPS -->|"USB-B"| MS01
+block-beta
+  columns 1
+  panel["U15: UniFi 24-port blank keystone patch panel"]
+  sw["U14: USW-16-PoE"]
+  free["U10-13: Free"]
+  ms01["U8-9: Minisforum MS-01 on a 2U shelf"]
+  nas["U6-7: UNAS Pro"]
+  brush["U5: UniFi brush panel"]
+  pdu["U3-4: USP PDU Pro"]
+  ups["U1-2: CyberPower CP1500PFCRM2U"]
+  style free stroke-dasharray: 5 5
 ```
+
+The PDU's outlets face the front, so its short cords pass through the brush panel to the equipment behind.
+
+The Dream Router 7 sits on the main floor and connects to the closet via a single Gigabit Ethernet uplink. [Network Infrastructure](../architecture/network-infrastructure.md#physical-topology) covers the network links.
 
 ## Compute
 
@@ -160,15 +154,43 @@ Wi-Fi 6 access points deployed throughout the house. Plug into a standard wall o
 
 | Spec | Detail |
 |------|--------|
-| Drive bays | 4 (3.5" SATA) |
+| Model | UNAS-Pro |
+| Drive bays | 7 (2.5"/3.5" SATA) |
 | Installed | 1x WD80EFPX (WD Red Plus 8 TB, 5640 RPM, 256 MB cache, CMR) |
 | Pool | Single drive |
 | Export | NFS at `192.168.10.10` on the Homelab VLAN using the UniFi volume UUID path recorded in `ansible/inventory/homelabk8s01/group_vars/all.yml` |
-| Network | GbE RJ45 to USW-16-PoE |
+| Network | GbE RJ45 to USW-16-PoE; 10G SFP+ unused |
+| Rack size | 2U |
 
 Serves all NFS-backed PersistentVolumes for the Kubernetes cluster via the `nfs-client` StorageClass.
 
 ## Power
+
+The APC UPS on the main floor carries the internet connection. The CyberPower UPS in the rack carries everything in the closet through the PDU, and reports its status to the Proxmox host over USB.
+
+```mermaid
+graph LR
+    subgraph main_floor ["Main Floor"]
+        APC["APC Back-UPS Pro 1500"]
+        FIBER["Google Fiber ONT"]
+        DR7["UniFi Dream Router 7"]
+        APC --> FIBER
+        APC --> DR7
+    end
+
+    subgraph rack ["Network Closet"]
+        UPS["CyberPower CP1500PFCRM2U"]
+        PDU["USP PDU Pro"]
+        SW["USW-16-PoE"]
+        NAS["UNAS Pro"]
+        MS01["Minisforum MS-01"]
+        UPS -->|"battery outlet"| PDU
+        PDU --> SW
+        PDU --> NAS
+        PDU --> MS01
+        UPS -.->|"USB status"| MS01
+    end
+```
 
 ### CyberPower CP1500PFCRM2U
 
