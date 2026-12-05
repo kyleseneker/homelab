@@ -29,6 +29,22 @@ output "aws_secret_access_key" {
   sensitive   = true
 }
 
+output "etcd_encryption_key_arn" {
+  description = "KMS key ARN for Kubernetes Secret encryption"
+  value       = aws_kms_key.etcd_encryption.arn
+}
+
+output "etcd_encryption_access_key_id" {
+  description = "AWS access key ID for the etcd-encryption IAM user"
+  value       = aws_iam_access_key.etcd_encryption.id
+}
+
+output "etcd_encryption_secret_access_key" {
+  description = "AWS secret access key for the etcd-encryption IAM user"
+  value       = aws_iam_access_key.etcd_encryption.secret
+  sensitive   = true
+}
+
 output "velero_offsite_bucket_name" {
   description = "S3 bucket name for Velero offsite backups"
   value       = aws_s3_bucket.velero_offsite.id

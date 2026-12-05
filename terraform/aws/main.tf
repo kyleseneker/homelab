@@ -84,6 +84,66 @@ resource "aws_iam_user_policy_attachment" "vault_unseal" {
   policy_arn = aws_iam_policy.vault_unseal.arn
 }
 
+# Customer-managed KMS key for Kubernetes Secret encryption in etcd (ADR-036)
+resource "aws_kms_key" "etcd_encryption" {
+  description             = "Kubernetes Secret encryption key for ${var.environment}"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  tags = {
+    Name        = "etcd-encryption-${var.environment}"
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_kms_alias" "etcd_encryption" {
+  name          = "alias/etcd-encryption-${var.environment}"
+  target_key_id = aws_kms_key.etcd_encryption.key_id
+}
+
+resource "aws_iam_user" "etcd_encryption" {
+  name = "etcd-encryption-${var.environment}"
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_iam_access_key" "etcd_encryption" {
+  user = aws_iam_user.etcd_encryption.name
+}
+
+data "aws_iam_policy_document" "etcd_encryption" {
+  statement {
+    sid    = "KubernetesKMSPlugin"
+    effect = "Allow"
+
+    actions = [
+      "kms:Encrypt",
+      "kms:Decrypt",
+    ]
+
+    resources = [aws_kms_key.etcd_encryption.arn]
+  }
+}
+
+resource "aws_iam_policy" "etcd_encryption" {
+  name        = "etcd-encryption-${var.environment}"
+  description = "KMS permissions for the API server's encryption provider"
+  policy      = data.aws_iam_policy_document.etcd_encryption.json
+}
+
+resource "aws_iam_user_policy_attachment" "etcd_encryption" {
+  user       = aws_iam_user.etcd_encryption.name
+  policy_arn = aws_iam_policy.etcd_encryption.arn
+}
+
 # S3 bucket for offsite Velero backups
 resource "aws_s3_bucket" "velero_offsite" {
   bucket = "velero-offsite-${var.environment}"
