@@ -1,0 +1,75 @@
+# ADR-037: Run Recovery Drills on Disposable Clusters Built from Production's Definition
+
+## Status
+
+Proposed
+
+## Context
+
+Recovery is tested at two levels, which Azure's Well-Architected guidance keeps separate: component restores and full drills ([RE:09](https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery)). [ADR-034](034-restore-testing.md) automated the first level. Production restores every backed-up application, each etcd snapshot and the Vault snapshot into a fenced sandbox on a schedule and checks the result. Those tests run inside the cluster they would help recover, so they cannot cover the cluster being gone:
+
+- building machines, `kubeadm init`, Cilium and the Argo CD bootstrap
+- a control plane recovered from an etcd snapshot with the backed-up PKI and configuration
+- decrypting that snapshot's Secrets through the KMS plugin ([ADR-036](036-etcd-secret-encryption.md))
+- rehearsing platform upgrades before production takes them
+
+The [restore lab](../runbooks/restore-lab.md) covers that today. Its machines are already disposable: Terraform builds two VMs from a Packer template on an isolated bridge. It is used as a standing cluster, though, and that has gone wrong in four ways:
+
+- It stays up between drills and drifts from production. It carries its own application definitions, a fraction of production's, and has failed on version mismatches production never had.
+- Its control-plane drills are scripts written for the lab. They pin the component versions they were verified with and call etcd tooling that later releases removed, so none of them can process a current snapshot. Nothing noticed, because nothing runs them. They test themselves rather than the runbook a real recovery would follow.
+- Its network boundary blocks private networks but allows the public internet. The scripts compensate by keeping recovered workloads from running, because a restored production etcd holds working credentials, webhooks and jobs aimed at production's public endpoints, such as the offsite backup bucket.
+- Running it pushes the single Proxmox host past 90% memory.
+
+AWS treats configuration drift at the recovery site as an anti-pattern and expects the recovery environment to come from the same templates as production ([REL13-BP04](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel_planning_for_recovery_config_drift.html)). The research behind ADR-034 puts full rebuild drills at quarterly to annually, and after platform changes. [CNCF guidance](https://www.cncf.io/blog/2026/09/10/kubernetes-disaster-recovery-guidance-from-three-reproducible-failure-scenarios/) adds that a real test restores into a clean target that has never run the application.
+
+## Decision
+
+Retire the standing lab. Each recovery drill builds a fresh cluster from production's own definition inside a fenced network, recovers into it from the offsite copies by the runbooks, records the result and destroys the cluster.
+
+### Cluster
+
+- The drill cluster uses production's Packer template build, Terraform module, Ansible roles and Argo CD ApplicationSet. A drill overlay changes only what has to differ: addresses, credentials, storage classes and VM sizes. The lab's own application definitions go away.
+- Between drills only the host's bridge and firewall, the Terraform workspace, the provisioning identity and the drill credentials kept outside the repository remain. The VMs exist only while a drill runs.
+
+### Boundary
+
+- Drill machines have no route off the bridge. Two services on the Proxmox host are their only way out: a read-only pull-through registry cache, and a forward proxy that allows nothing but the regional AWS KMS endpoint. KMS is needed for the Vault seal key and the etcd encryption key, and their credentials can only encrypt and decrypt with those keys.
+- Offsite backups are copied from S3 onto the drill's own storage with read-only credentials before any restore begins. The drill still recovers from the offsite copy alone, and the production bucket is never reachable from inside.
+- Because the fence sits at the host and does not depend on the cluster's own state, it holds after an etcd restore replaces that state with production's. Recovered workloads run normally inside it, and no drill needs a quarantine step.
+
+### Drills
+
+- **Rebuild**: build the cluster, restore Vault and the Velero backups, and run the ADR-034 checks against the result. Then restore one application in place by the runbook, which is the restore most likely to happen for real.
+- **Control plane**: give a fresh machine production's control-plane identity inside the fence and follow the disaster recovery runbook's etcd restore, with the KMS plugin, its image and its credentials. Pass when Secrets read back through the recovered API.
+- **Upgrade rehearsal**: build the cluster at production's version and take the next minor version on it before production does.
+
+Drills run quarterly, and after a Kubernetes minor upgrade, a major upgrade of etcd, Cilium, Velero or Argo CD, or a change to backup formats or storage. A drill that finds a runbook step wrong fixes the runbook before it counts as passed.
+
+### Evidence
+
+At the end of each drill the operator pushes its outcome and the elapsed time of each phase to the Pushgateway. The phase times are the RTO evidence ADR-034 leaves to drills. An alert fires when no drill of a kind has passed in 100 days.
+
+## Alternatives Considered
+
+- **Keep the standing lab and refresh its scripts**: Fixes today's breakage, but drift and script rot return, and the scripts would still test themselves rather than the runbook.
+- **A permanent staging cluster**: One Proxmox host has no room for it. Revisit with the second host ([Phase 6](../roadmap/phase-6-platform-engineering.md)). Even then, drills should build fresh: a standing environment drifts in exactly the way a drill exists to catch.
+- **Drill in production**: An in-place etcd restore on production proves the real thing, at the cost of an outage and the risk of a failed drill becoming an incident. AWS lists production failover exercises as an anti-pattern.
+- **Boot an API server in the nightly etcd test**: Daily evidence instead of quarterly, but the job would need the cluster CA keys and the KMS decrypt capability. A scheduled production job with a standing path to every Secret is the exposure ADR-036 removed.
+- **Keep the internet-facing boundary and quarantine recovered workloads**: Works only while every drill remembers to quarantine every object type that can reach out, and a drill whose workloads never run proves less.
+
+## Rationale
+
+- **Drift has nowhere to hide**: A cluster built from production's definition fails a drill where production would fail a rebuild. A standing lab hides that failure behind its own definitions.
+- **The runbook is what gets tested**: Drills follow the documents a real recovery uses, so fixing a failed drill fixes the recovery.
+- **The fence does not depend on what was restored**: A host-level boundary keeps production's credentials contained whatever state the drill recovers, which lets recovered workloads run and be checked.
+- **Lapses are visible**: A drill that stops happening raises an alert instead of rotting quietly, as the lab scripts did.
+- **Capacity is used only when needed**: The host carries the drill VMs for the length of a drill, not between them.
+
+## Consequences
+
+- Each drill takes longer, since building the cluster is part of it. That build time is measured, and it is part of any real rebuild's RTO.
+- The registry cache and the KMS proxy are new host services to maintain, used only during drills.
+- Upgrade rehearsals start from production's version each time, instead of from a lab already ahead of production.
+- The lab-specific drill scripts, their tests and runbook sections, and the lab's application definitions are removed once the first drills under this decision pass. Until then there is no working control-plane drill, which is already the case.
+- The first control-plane drill closes ADR-036's remaining step: a production snapshot with encrypted Secrets decrypts in recovery. The first rebuild drill exercises `kubeadm init` with encryption enabled.
+- Drills still share the Proxmox host's failure domain, so losing the host is not tested. That needs a drill onto other compute.
