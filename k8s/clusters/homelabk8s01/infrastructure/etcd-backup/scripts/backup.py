@@ -24,6 +24,11 @@ CONFIG_FILES = {
     'hostname': 'etc/hostname',
     'os-release': 'etc/os-release',
 }
+# ADR-036: present once Secrets are encrypted. Neither holds credentials.
+OPTIONAL_CONFIG_FILES = {
+    'kubernetes/encryption/config.yml': 'etc/kubernetes/encryption/config.yml',
+    'kubernetes/manifests/aws-encryption-provider.yaml': 'etc/kubernetes/manifests/aws-encryption-provider.yaml',
+}
 
 
 def digest(path):
@@ -71,7 +76,10 @@ def prepare(source, work, archive):
     stage.mkdir(mode=0o750)
     stage.chmod(0o750)
     regular(work / 'snapshot.db')
-    for name in CONFIG_FILES:
+    config = dict(CONFIG_FILES)
+    config.update({name: target for name, target in OPTIONAL_CONFIG_FILES.items()
+                   if (source / name).exists() or (source / name).is_symlink()})
+    for name in config:
         regular(source / name)
     pki = source / 'kubernetes/pki'
     if not pki.is_dir() or pki.is_symlink():
@@ -88,7 +96,7 @@ def prepare(source, work, archive):
         for entry in entries:
             output.add(entry, arcname='pki/' + str(entry.relative_to(pki)), recursive=False)
     with tarfile.open(stage / ('control-plane-' + timestamp + '.tar.gz'), 'w:gz') as output:
-        for name, target in CONFIG_FILES.items():
+        for name, target in config.items():
             output.add(source / name, arcname=target, recursive=False)
     files = []
     for path in sorted(stage.iterdir()):

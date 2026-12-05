@@ -27,7 +27,10 @@ The job runs three containers in sequence, pinned to the control-plane node with
    `pki-*.tar.gz` and `control-plane-*.tar.gz`. The configuration archive contains
    the four static-pod manifests, controller-manager and scheduler kubeconfigs,
    kubeadm configuration, audit policy, kubelet configuration/flags, containerd
-   configuration, hostname and OS release. Host inputs are mounted read-only.
+   configuration, hostname and OS release. Once Secrets are encrypted it also holds
+   the encryption configuration and the KMS plugin's static-pod manifest
+   ([ADR-036](../decisions/036-etcd-secret-encryption.md)); the plugin's AWS
+   credentials stay out of it. Host inputs are mounted read-only.
    The archive includes controller client credentials; protect it like the PKI.
    A `recovery-*.json` manifest records each artifact's size and SHA-256.
 3. **`upload-offsite`** -- reads only this Pod's prepared set, checks local hashes,

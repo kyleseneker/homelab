@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 
@@ -102,6 +103,29 @@ class EtcdBackup(unittest.TestCase):
     def test_archive_rejects_symlinked_configuration(self):
         path = self.source / 'kubelet-config.yaml'
         path.unlink(); path.symlink_to(self.work / 'snapshot.db')
+        with self.assertRaisesRegex(ValueError, 'regular file'):
+            self.prepare()
+
+    def archived(self, timestamp):
+        with tarfile.open(self.archive / ('control-plane-' + timestamp + '.tar.gz')) as archive:
+            return set(archive.getnames())
+
+    def test_encryption_files_are_archived_when_present(self):
+        for name in backup.OPTIONAL_CONFIG_FILES:
+            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.source / name).write_text('fixture')
+        names = self.archived(self.prepare())
+        self.assertTrue(set(backup.OPTIONAL_CONFIG_FILES.values()) <= names)
+
+    def test_a_cluster_without_encryption_archives_without_its_files(self):
+        names = self.archived(self.prepare())
+        self.assertFalse(set(backup.OPTIONAL_CONFIG_FILES.values()) & names)
+        self.assertTrue(set(backup.CONFIG_FILES.values()) <= names)
+
+    def test_archive_rejects_a_symlinked_encryption_file(self):
+        path = self.source / 'kubernetes/encryption/config.yml'
+        path.parent.mkdir(parents=True)
+        path.symlink_to(self.work / 'snapshot.db')
         with self.assertRaisesRegex(ValueError, 'regular file'):
             self.prepare()
 
