@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -26,13 +26,13 @@ Encrypt Secrets with a KMS v2 provider backed by AWS KMS, using the Kubernetes p
 ### Key and credentials
 
 - A dedicated customer-managed key in `terraform/aws`, separate from the Vault unseal key, with automatic rotation, a deletion window and `prevent_destroy`.
-- A dedicated IAM user allowed only `kms:Encrypt`, `kms:Decrypt` and `kms:DescribeKey` on that key. Its access key lives in the Ansible vault, and the control-plane role writes it to a root-only file outside `/etc/kubernetes` that the plugin mounts read-only. Neither the etcd backup nor Velero can read it.
+- A dedicated IAM user allowed only `kms:Encrypt` and `kms:Decrypt` on that key, the two calls the plugin makes. Its access key lives in the Ansible vault, and the control-plane role writes it to a root-only file outside `/etc/kubernetes` that the plugin mounts read-only. Neither the etcd backup nor Velero can read it.
 - Recovery needs no escrowed key material. The key stays in AWS, and a lost access key is replaced from Terraform.
 
 ### Plugin
 
 - The plugin runs as a static pod in `kube-system` on the control-plane node, on the host network with its health port moved off the default. It listens on a socket in a host directory that the API server also mounts.
-- Upstream publishes neither releases nor images. CI builds the image from a pinned upstream commit and publishes it to GHCR, the static pod pins it by digest, and Renovate proposes new upstream commits.
+- Upstream publishes neither releases nor images. CI builds the image from a pinned upstream commit and publishes it to GHCR, tagged with that commit and never overwritten. Renovate proposes new upstream commits.
 - The static pod manifest holds no credentials and goes into the control-plane archive, so a restore recreates it.
 
 ### API server
