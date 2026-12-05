@@ -25,7 +25,7 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Intel GPU Operator | intel-gpu-operator | helm | intel-device-plugins-operator | 0.37.3 |
 | Intel GPU Plugin | intel-gpu-operator | helm | intel-device-plugins-gpu | 0.37.3 |
 | kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 94.5.0 |
-| Loki | monitoring | helm | loki | 21.6.5 |
+| Loki | monitoring | helm | loki | 21.6.6 |
 | Alloy | monitoring | helm | alloy | 1.16.0 |
 | Blackbox Exporter | monitoring | helm | prometheus-blackbox-exporter | 12.0.0 |
 | NUT Exporter | monitoring | helm | app-template | 5.3.0 |

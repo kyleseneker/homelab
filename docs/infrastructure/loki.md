@@ -8,7 +8,7 @@ Loki is a log aggregation system designed for efficiency, storing log streams wi
 |-------|-------|
 | Chart | `loki` |
 | Repository | <https://grafana-community.github.io/helm-charts> |
-| Version | 21.6.5 |
+| Version | 21.6.6 |
 | Namespace | `monitoring` (CreateNamespace=true) |
 
 ## Key Configuration
