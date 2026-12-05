@@ -115,6 +115,16 @@ spec:
             summary: "Alloy log collection is incomplete"
             description: "{{ $value }} expected Alloy collectors are unavailable. With node-scoped discovery, those nodes have no pod log collection."
 
+        - alert: AlloyLogsDropped
+          expr: |
+            sum by (pod, reason) (increase(loki_write_dropped_entries_total{namespace="monitoring", job="alloy"}[10m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Alloy is dropping logs"
+            description: "{{ $labels.pod }} dropped {{ $value | humanize }} log entries in the last 10 minutes with reason {{ $labels.reason }}. For ingester_error, check the loki-0 log for write failures. rate_limited and queue_is_full mean Loki is receiving more than it accepts."
+
         - alert: GarageDown
           expr: |
             (kube_deployment_spec_replicas{namespace="backups", deployment="garage"} > 0)
