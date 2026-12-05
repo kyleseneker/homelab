@@ -2,7 +2,8 @@
 pve_drill_fence_bridge: vmbr1
 pve_drill_fence_address: 172.26.0.1
 pve_drill_fence_subnet: 172.26.0.0/24
-pve_drill_fence_proxy_port: 3128
+# Proxmox's SPICE proxy holds 3128 on every address.
+pve_drill_fence_proxy_port: 3129
 
 # Each probe is an image production runs, pulled through the cache by the fence check.
 pve_drill_fence_registries:

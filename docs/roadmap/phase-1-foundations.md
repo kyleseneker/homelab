@@ -42,8 +42,7 @@ Use the [isolated restore lab](../runbooks/restore-lab.md) for the remaining che
 ## 1.3 Verify Backup and Power Alerts
 
 - [ ] Test UPS monitoring stability and orderly shutdown; record the result
-- [ ] Fence the drill bridge on the Proxmox host so its only routes out are a read-only pull-through registry cache and a forward proxy that allows the regional AWS KMS endpoint ([ADR-037](../decisions/037-disposable-recovery-drills.md))
-- [ ] Build drill clusters from production's Packer, Terraform, Ansible and ApplicationSet definitions with an overlay for addresses, credentials, storage classes and VM sizes; copy offsite backups onto drill storage with read-only credentials
+- [ ] Build drill clusters behind the [drill fence](../infrastructure/drill-fence.md) from production's Packer, Terraform, Ansible and ApplicationSet definitions ([ADR-037](../decisions/037-disposable-recovery-drills.md)) with an overlay for addresses, credentials, storage classes and VM sizes; copy offsite backups onto drill storage with read-only credentials
 - [ ] Push each drill's outcome and phase timings to the Pushgateway and alert when no drill of a kind has passed in 100 days
 - [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook) and the control-plane drill (the runbook's etcd restore on a fresh machine with production's identity and the KMS plugin)
 - [ ] After both drills pass, remove the lab's own application definitions and the lab-specific recovery scripts, tests and runbook sections

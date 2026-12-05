@@ -9,14 +9,14 @@ The drill fence is the network boundary around recovery drill clusters on the Pr
 | Packages | Debian `squid`, `docker-registry` (CNCF Distribution) and `chrony` |
 | Installed by | `pve_drill_fence` Ansible role (`make drill-fence`, after `make pve-firewall`) |
 | Bridge | `vmbr1`, no physical ports, `172.26.0.0/24`; the host is `172.26.0.1` |
-| Forward proxy | `172.26.0.1:3128` |
+| Forward proxy | `172.26.0.1:3129`; Proxmox's SPICE proxy holds 3128 |
 | Registry caches | `172.26.0.1:5001` to `5008`, one per upstream registry |
 | Time | NTP on `172.26.0.1` |
 | Check | `make drill-fence-check` |
 
 ## How It Works
 
-`drill-fence.service` loads the `inet drill_fence` nftables table, then brings up `vmbr1`. From the bridge, the host accepts only the proxy, cache and NTP ports on `172.26.0.1`. It rejects everything else, so a blocked connection fails at once instead of timing out. Nothing is forwarded off the bridge, and the host does not route at all (`net.ipv4.ip_forward = 0`). The Proxmox host firewall admits the same ports from the bridge through `pve_firewall_host_rules`. The role replaces only its own table and never flushes the host ruleset.
+`drill-fence.service` loads the `inet drill_fence` nftables table, then brings up `vmbr1`. From the bridge, the host accepts only the proxy, cache and NTP ports on `172.26.0.1`. It rejects everything else addressed to the host, so those connections fail at once. Traffic for anywhere else is dropped, because the host does not route at all (`net.ipv4.ip_forward = 0`), and the table also rejects anything that would be forwarded off the bridge. The Proxmox host firewall admits the same ports from the bridge through `pve_firewall_host_rules`. The role replaces only its own table and never flushes the host ruleset.
 
 ### Forward Proxy
 
@@ -48,7 +48,7 @@ Each upstream registry gets its own Distribution instance in proxy mode, which s
 | `us-docker.pkg.dev` | 5007 |
 | `public.ecr.aws` | 5008 |
 
-The caches pull anonymously and store content under `/var/lib/drill-registry`. A registry that is not listed has no way in, so an image from one fails to pull in a drill and has to be added here.
+The caches pull anonymously and store content under `/var/lib/drill-registry`. Docker Hub and ECR Public rate-limit anonymous pulls. A refused pull shows up as a 500 from the cache with `toomanyrequests` in its journal, and passes on retry. A registry that is not listed has no way in, so an image from one fails to pull in a drill and has to be added here.
 
 ### Time
 

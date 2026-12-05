@@ -90,7 +90,7 @@ If the bridge itself does not list VLAN 99, a `vmbr0.99` subinterface would lose
 ### Anti-spoofing on the restore lab
 
 1. Set `l2_pool_cidrs = ["172.26.0.240/28"]` in `terraform/hosts/homelabrestore01/terraform.tfvars`, then plan and apply that workspace. The plan creates an `ipfilter-net0` set and firewall options per VM, and sets `firewall = true` on `net0`. Proxmox re-plugs each tap, which briefly interrupts its traffic.
-2. Verify the lab end to end as in the [restore lab runbook](restore-lab.md): nodes Ready, cross-node Pod traffic and DNS. The lab has no route off `vmbr1`, so check its way out through the host's forward proxy instead, for example `curl -sI -x http://172.26.0.1:3128 https://github.com`.
+2. Verify the lab end to end as in the [restore lab runbook](restore-lab.md): nodes Ready, cross-node Pod traffic and DNS. The lab has no route off `vmbr1`, so check its way out through the host's forward proxy instead, for example `curl -sI -x http://172.26.0.1:3129 https://github.com`.
 3. On a lab worker, confirm a spoofed source is dropped:
 
     ```bash

@@ -115,7 +115,7 @@ class FenceLayoutTest(unittest.TestCase):
 
 CONFIG = {
     'address': '172.26.0.1',
-    'proxy_port': 3128,
+    'proxy_port': 3129,
     'allowed': ['kms.us-east-1.amazonaws.com'],
     'denied': ['hooks.slack.com'],
     'blocked': ['1.1.1.1:443'],
