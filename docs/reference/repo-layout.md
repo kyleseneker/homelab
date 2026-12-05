@@ -44,7 +44,11 @@ homelab/
 │   │   ├── group_vars -> ../group_vars # Load shared vars for playbooks
 │   │   ├── pve-host.yml             # Proxmox host setup
 │   │   ├── k8s-cluster.yml          # Production K8s bootstrap
+│   │   ├── k8s-control-plane.yml    # Control-plane settings only (API server, audit, KMS plugin)
+│   │   ├── k8s-upgrade.yml          # One Kubernetes minor upgrade, node by node
+│   │   ├── containerd-upgrade.yml   # Rolling containerd upgrade
 │   │   ├── restore-lab-host.yml     # Lab host network, template and API identity
+│   │   ├── restore-lab-prepare.yml  # Lab prerequisites without initializing Kubernetes
 │   │   └── restore-lab.yml          # Isolated K8s bootstrap without NFS
 │   ├── inventory/
 │   │   ├── <pve-host>/              # Proxmox host inventory + vaulted vars
@@ -54,7 +58,7 @@ homelab/
 │   │   ├── igpu/                    # Intel iGPU driver setup
 │   │   ├── nfs/                     # NFS client setup
 │   │   ├── k8s_prereqs/             # Container runtime, kubeadm
-│   │   ├── k8s_control_plane/       # kubeadm init + Cilium
+│   │   ├── k8s_control_plane/       # kubeadm init, API server settings, KMS plugin, Cilium
 │   │   ├── k8s_worker/              # kubeadm join
 │   │   ├── pve_repos/               # Proxmox repo config
 │   │   ├── pve_unattended_upgrades/ # Daily Debian security updates only

@@ -111,7 +111,7 @@ homelab/
   terraform/
     hosts/           # Per-cluster VM provisioning on Proxmox
     modules/         # Reusable proxmox-vm module
-    aws/             # KMS key + IAM users for Vault unseal and offsite backup
+    aws/             # KMS keys + IAM users for Vault unseal, etcd encryption and offsite backup
   k8s/
     bootstrap/       # ArgoCD bootstrap and ApplicationSet
     components/      # Shared manifests (Gateway API CRDs, Kyverno policies)

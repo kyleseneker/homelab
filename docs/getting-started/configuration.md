@@ -105,6 +105,9 @@ The `tags` and `pci_mappings` fields are used to pass an Intel iGPU through to a
 | `k8s_control_plane_pod_network_cidr` | Pod CIDR passed to kubeadm | `10.244.0.0/16` |
 | `k8s_control_plane_service_cidr` | Service CIDR passed to kubeadm | `10.96.0.0/12` |
 | `k8s_control_plane_cilium_version` | Cilium version installed by the CLI | `1.20.4` |
+| `k8s_control_plane_secrets_encryption` | Encrypt Secrets in etcd through the AWS KMS plugin ([ADR-036](../decisions/036-etcd-secret-encryption.md)); role default | `true` |
+| `k8s_control_plane_kms_key` | KMS key the plugin uses; role default | `alias/etcd-encryption-homelab` |
+| `k8s_control_plane_kms_plugin_image` | Plugin image, pinned by digest; role default | `ghcr.io/kyleseneker/aws-encryption-provider:master@sha256:…` |
 | `k8s_prereqs_version` | Kubernetes package version on every node | `1.35.10` |
 | `k8s_prereqs_version_minor` | Kubernetes minor version for the apt repo | `1.35` |
 | `k8s_prereqs_containerd_version` | Held `containerd.io` version; initialized nodes change it only through `containerd-upgrade.yml` | `2.3.6` |
@@ -153,9 +156,9 @@ Packer creates template `9000`. The raw cloud-image role is optional (`pve_cloud
 
 **Directory:** `terraform/aws`
 
-Provisions the KMS key that backs Vault's auto-unseal, the IAM user Velero uses for offsite backups and a user the [restore test](../infrastructure/restore-test.md) uses to fetch the etcd and Vault snapshot copies and to unseal a scratch Vault with the KMS key. Copy `terraform.tfvars.example` and run `make aws-init && make aws-apply`. The resulting key ID and access keys go into the `vault-aws-kms` Secret and into Vault at `infrastructure/velero-offsite`, `infrastructure/etcd-backup` and `infrastructure/restore-test`.
+Provisions the KMS key that backs Vault's auto-unseal, the KMS key and IAM user the API server's KMS plugin uses to encrypt Secrets in etcd ([ADR-036](../decisions/036-etcd-secret-encryption.md)), the IAM user Velero uses for offsite backups and a user the [restore test](../infrastructure/restore-test.md) uses to fetch the etcd and Vault snapshot copies and to unseal a scratch Vault with the KMS key. Copy `terraform.tfvars.example` and run `make aws-init && make aws-apply`. The resulting key ID and access keys go into the `vault-aws-kms` Secret and into Vault at `infrastructure/velero-offsite`, `infrastructure/etcd-backup` and `infrastructure/restore-test`. The etcd encryption access key goes into the Ansible vault as `vault_k8s_kms_access_key_id` and `vault_k8s_kms_secret_access_key`, because the control plane needs it before Vault runs.
 
-The KMS key and backup bucket have Terraform `prevent_destroy` guards. Removing their resource blocks or changing state bypasses that guard; it is not a substitute for tested recovery or cloud-side retention. The bucket denies requests over plaintext HTTP. Generated IAM access-key secrets are present in sensitive Terraform state, so protect HCP Terraform access and bootstrap credentials.
+Both KMS keys and the backup bucket have Terraform `prevent_destroy` guards. Removing their resource blocks or changing state bypasses that guard; it is not a substitute for tested recovery or cloud-side retention. The bucket denies requests over plaintext HTTP. Generated IAM access-key secrets are present in sensitive Terraform state, so protect HCP Terraform access and bootstrap credentials.
 
 !!! tip
     After editing these files, commit the changes to your Git repository. ArgoCD will pick up the new configuration on its next sync cycle.

@@ -31,7 +31,7 @@ An **AWS account**. Two things depend on it and neither is optional:
 - **Vault auto-unseal** uses a KMS key. Without it, Vault stays sealed after every pod restart and every secret in the cluster is unavailable.
 - **Offsite backups** use an S3 bucket for the weekly Velero backup and the nightly etcd snapshot.
 
-`terraform/aws` provisions the KMS key and the IAM users. Run it before the first `make k8s-bootstrap` -- see [Configuration &rarr; AWS](configuration.md#aws).
+`terraform/aws` provisions the KMS keys and the IAM users. Run it before the first `make k8s-configure`, because the control plane encrypts Secrets with one of those keys from its first start -- see [Configuration &rarr; AWS](configuration.md#aws).
 
 ## Local Machine
 

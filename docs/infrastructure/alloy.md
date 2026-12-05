@@ -36,6 +36,8 @@ Alloy also collects Kubernetes API server audit logs from the host filesystem:
 3. **loki.process** -- parses audit events as JSON, extracting `level`, `verb`, and `user` into Loki labels.
 4. **loki.write** -- ships parsed audit events to Loki with `job=kubernetes-audit` and `source=audit` labels.
 
+Only the control-plane node writes the file, so each event reaches Loki once. The API server's [audit policy](../architecture/monitoring.md#audit-policy) decides what the file contains.
+
 ## Cluster Integration
 
 Alloy is the final piece of the logging pipeline. It depends on Loki being available to accept log data; if Alloy starts first, log shipment fails and retries until Loki becomes ready.

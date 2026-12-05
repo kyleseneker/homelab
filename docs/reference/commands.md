@@ -42,6 +42,7 @@ All operational commands are defined as Makefile targets. Proxmox targets (`pve-
 | `make k8s-plan` | Preview K8s VM changes |
 | `make k8s-infra` | Provision K8s VMs on Proxmox |
 | `make k8s-configure` | Bootstrap K8s cluster via Ansible |
+| `make k8s-control-plane` | Apply control-plane settings only: API server flags, audit policy, KMS plugin and Secret encryption |
 | `make k8s-deploy` | Ordered deploy: VMs + cluster + kubeconfig + ArgoCD |
 | `make k8s-destroy` | Tear down all K8s VMs |
 | `make k8s-bootstrap` | Install ArgoCD and its self-managing Applications on a new cluster, or repair a broken install |
@@ -94,7 +95,7 @@ Run `make k8s-render` before pushing any change under `k8s/`. It is the only che
 
 ## AWS
 
-Provisions the KMS key backing Vault auto-unseal and the IAM user for offsite Velero backups.
+Provisions the KMS keys for Vault auto-unseal and etcd Secret encryption, and the IAM users that use them, offsite Velero backups and the restore test.
 
 | Command | Description |
 |---------|-------------|
