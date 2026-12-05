@@ -147,6 +147,26 @@ spec:
             summary: "Cilium has no synced Gateway TLS secret"
             description: "cilium-secrets is empty, so any Cilium agent that restarts gives its Envoy no certificate and resets HTTPS through the gateway on that node. The operator has probably started without its Gateway API controller: restart deployment/cilium-operator in kube-system."
 
+        - alert: KubeAPIServerNotReady
+          expr: |
+            kube_pod_status_ready{namespace="kube-system", pod=~"kube-apiserver-.*", condition="true"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "The API server has failed its readiness check for 5 minutes"
+            description: "{{ $labels.pod }} is running but its /readyz check fails, which KubeAPIDown does not catch. Run kubectl get --raw='/readyz?verbose' to see the failing check. If it is kms-providers, the aws-encryption-provider pod cannot reach AWS KMS: Secrets cannot be read after an API server restart, and Secret writes stop about three minutes into the outage."
+
+        - alert: KubeAPIServerSecretEncryptionErrors
+          expr: |
+            sum by (transformation_type) (increase(apiserver_storage_transformation_operations_total{resource="secrets", status!="OK"}[10m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The API server failed to encrypt or decrypt Secrets"
+            description: "Secret {{ $labels.transformation_type }} transformations returned errors in the last 10 minutes. Check the aws-encryption-provider pod's log in kube-system and whether AWS KMS is reachable from the control-plane node."
+
     - name: homelab-backup-health
       rules:
         - alert: VeleroBackupFailed

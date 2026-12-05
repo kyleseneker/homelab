@@ -67,6 +67,8 @@ Defined in `kube-prometheus-stack/homelab-rules.yml` as a standalone `Prometheus
 | `CertificateExpiringSoon` | warning | 1h | cert-manager certificate expires within 14 days |
 | `CertificateNotReady` | warning | 15m | Certificate Ready condition is false, including failed initial issuance |
 | `CiliumGatewaySecretMissing` | critical | 5m | No synced Gateway TLS secret in `cilium-secrets` |
+| `KubeAPIServerNotReady` | critical | 5m | The API server is running but fails `/readyz`, for example when the KMS plugin cannot reach AWS KMS |
+| `KubeAPIServerSecretEncryptionErrors` | warning | 5m | Secret encryption or decryption errors in the API server ([ADR-036](../decisions/036-etcd-secret-encryption.md)) |
 
 ### Backup Health
 
