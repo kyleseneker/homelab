@@ -208,6 +208,15 @@ spec:
             summary: "Offsite BackupStorageLocation is unavailable"
             description: "The offsite S3 BackupStorageLocation has been unavailable for more than 15 minutes. Check AWS credentials, bucket layout, and network connectivity."
 
+        - alert: VeleroLocalBSLUnavailable
+          expr: velero_backup_location_status_gauge{backup_location_name="local"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Local BackupStorageLocation is unavailable"
+            description: "The local Garage BackupStorageLocation has been unavailable for more than 15 minutes, so the daily and weekly local backups cannot be written. Check the Garage pod, its NFS volume and the velero-local-credentials Secret."
+
         - alert: VeleroBackupPartialFailure
           expr: increase(velero_backup_partial_failure_total[24h]) > 0
           labels:

@@ -78,6 +78,7 @@ Defined in `kube-prometheus-stack/homelab-rules.yml` as a standalone `Prometheus
 | `VeleroWeeklyBackupMissing` | warning | 1h | `velero-weekly-full-cluster` has no successful backup in 8 days |
 | `VeleroOffsiteBackupMissing` | critical | 1h | `velero-weekly-offsite` has no successful backup in 8 days |
 | `VeleroOffsiteBSLUnavailable` | critical | 15m | The `offsite` backup location is unavailable |
+| `VeleroLocalBSLUnavailable` | warning | 15m | The `local` Garage backup location is unavailable |
 | `VeleroMetricsAbsent` | critical | 15m | Prometheus scrapes no Velero target |
 | `EtcdBackupFailed` | critical | 5m | An `etcd-backup` Job failed, including its offsite upload |
 | `EtcdBackupStale` | warning | 5m | `etcd-backup` has no successful run in 36h |
