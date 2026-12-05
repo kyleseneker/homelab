@@ -32,7 +32,7 @@ Encrypt Secrets with a KMS v2 provider backed by AWS KMS, using the Kubernetes p
 ### Plugin
 
 - The plugin runs as a static pod in `kube-system` on the control-plane node, on the host network with its health port moved off the default. It listens on a socket in a host directory that the API server also mounts.
-- Upstream publishes neither releases nor images. CI builds the image from a pinned upstream commit and publishes it to GHCR, tagged with that commit and never overwritten. Renovate proposes new upstream commits.
+- Upstream publishes neither releases nor images. A separate repository, [aws-encryption-provider-image](https://github.com/kyleseneker/aws-encryption-provider-image), builds the image from a pinned upstream commit and publishes it to GHCR. The static pod pins it by digest, and Renovate proposes new upstream commits there and new digests here.
 - The static pod manifest holds no credentials and goes into the control-plane archive, so a restore recreates it.
 
 ### API server
