@@ -22,7 +22,7 @@ Restoring into the production cluster carries hazards specific to it:
 
 ## Decision
 
-Velero stays the restore engine. A CronJob in `backups` runs a harness script, rendered by Argo CD from Git, that restores the latest backups into a throwaway `restore-sandbox` namespace, checks them in tiers, pushes per-target results to a Prometheus Pushgateway and deletes the sandbox. Velero does not hold the etcd set, so a second CronJob checks it on the volume the etcd backup writes, with the backup's own etcd image mounted as an image volume.
+Velero stays the restore engine. A CronJob in `backups` runs a harness script, rendered by Argo CD from Git, that restores the latest backups into a throwaway `restore-sandbox` namespace, checks them in tiers, pushes per-target results to a Prometheus Pushgateway and deletes the sandbox. Velero does not hold the etcd set, so a second CronJob checks it on the volume the etcd backup writes, with the backup's own etcd image mounted as an image volume. Velero holds no Vault snapshot either, so a third CronJob restores the newest one from S3 into a single-node Vault on localhost each month, with production's Vault image mounted the same way.
 
 **Targets.** The six SQLite dumps and the Tdarr archive on `config-backups`, the Uptime Kuma dump, the Authentik `pg_dump` archive, Home Assistant's native backups, the Vault Raft snapshot and the complete etcd set (snapshot, PKI and control-plane archives). Prometheus and Loki hold diagnostic data and are out of scope. Volumes backed up only as live files (qBittorrent, Grafana, Recyclarr state) join once they have a consistent export or holder.
 
@@ -42,13 +42,13 @@ Home Assistant's `backups` volume gets its own holder Deployment on Home Assista
 
 **Isolation.**
 
-- **Network**: The cluster-wide `baseline` policy denies all ingress and all egress except DNS for any new namespace, including traffic to the API server. The sandbox gets no allow policy; a checker container in the restored application's own pod queries it over localhost. The monthly Vault run is the one exception, with egress to AWS KMS and S3 only. The harness in `backups` gets a narrow path to the Pushgateway in `monitoring`.
+- **Network**: The cluster-wide `baseline` policy denies all ingress and all egress except DNS for any new namespace, including traffic to the API server. The sandbox gets no allow policy; a checker container in the restored application's own pod queries it over localhost. The etcd and Vault checks run in `backups`, whose pods reach the internet only on port 443 and cannot reach the production Vault; the Vault check needs that path to AWS KMS and S3. The harness in `backups` gets a narrow path to the Pushgateway in `monitoring`.
 - **Restores**: A Kyverno ValidatingPolicy admits a Restore from the harness ServiceAccount only if every namespace maps to `restore-sandbox`, it includes only pods, claims and volumes, it excludes cluster resources, its existing-resource policy is `none` and it carries the test resource modifier.
 - **Arrchitect**: Its kinds are never restored, and a Kyverno ValidatingPolicy denies them in the sandbox. Every run fails unless Arrchitect still runs with `--watch-namespace=media`, no Arrchitect resource exists in the sandbox and a canary create of one, pointed at an unroutable address, is rejected.
 - **Admission**: The sandbox takes the same Kyverno exceptions as the namespaces whose applications it tests and enforces Pod Security `baseline`, so tier 3 runs the production images with the security context production gives them.
 - **Backups and GitOps**: `weekly-full-cluster` excludes the sandbox, so copies of production Secrets never enter a backup. Argo CD's annotation tracking ignores copies whose tracking annotation names another namespace, so restored objects neither change sync status nor get pruned.
 - **Harness rights**: The harness ServiceAccount can create and delete namespaces and Restores; Kyverno limits both to the sandbox.
-- **Data handling**: Checkers print counts and verdicts, never data, because Alloy ships every pod's logs to Loki and Loki is backed up. Home Assistant archives are decrypted in memory, and scratch PostgreSQL and Vault data live on `emptyDir`, never NFS. Home Assistant's backup key reaches the sandbox only through a ClusterExternalSecret that selects `restore-sandbox`; the harness reads no Secrets. The Vault check uses a token whose policy reads only a canary path, because any token valid on the scratch Vault is valid on production.
+- **Data handling**: Checkers print counts and verdicts, never data, because Alloy ships every pod's logs to Loki and Loki is backed up. Home Assistant archives are decrypted in memory, and scratch PostgreSQL and Vault data live on `emptyDir`, never NFS. Home Assistant's backup key reaches the sandbox only through a ClusterExternalSecret that selects `restore-sandbox`; the harness reads no Secrets. The Vault check logs in with an AppRole whose tokens read only a canary path and whose credentials work only from localhost, because any credential valid on the scratch Vault is valid on production.
 
 **Checks.** Tiers run in order and fail closed; a tier that does not apply is recorded as such, never as a pass.
 
@@ -95,6 +95,7 @@ The measured duration is a restore-test duration, not an RTO: it leaves out dete
 - The sandbox carries the media namespaces' Kyverno exceptions while a run is active.
 - For the length of a run, the sandbox holds copies of production credentials and personal data. It has no network access beyond its own pods, is excluded from backups and is deleted at the end; a sandbox that outlives six hours alerts.
 - Each run creates and removes one directory per restored claim under the NFS provisioner's root.
-- The Vault run needs egress to AWS KMS, a deliberate departure from HashiCorp's advice to test restores fully isolated; the default-deny baseline still keeps it away from the production Vault.
+- The Vault run needs egress to AWS KMS, a deliberate departure from HashiCorp's advice to test restores fully isolated; the `backups` egress policy still keeps it away from the production Vault.
+- The `restore-test` IAM user can both read the Vault snapshots and use the unseal key, so it needs the same care as Vault's own unseal credential.
 - Tests run the image production runs, so an application upgrade is tested against the backups the night after it deploys.
 - Everything runs on one Proxmox host. Loss of the host is tested only when a drill restores onto other compute.

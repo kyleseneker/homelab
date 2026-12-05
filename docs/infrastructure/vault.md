@@ -39,7 +39,9 @@ This runs `scripts/vault-init.sh`, which:
 4. Creates an ESO read policy and role
 
 Then run `scripts/vault-snapshot-auth.sh` with an administrative Vault CLI session
-to configure the read-only backup role. Repeat this after rebuilding auth bindings.
+to configure the read-only backup role, and `scripts/vault-restore-test-auth.sh` to
+create the [restore test](restore-test.md#vault)'s canary AppRole. Repeat both after
+rebuilding auth bindings.
 
 Store the root token in a password manager. Since Vault 2.0, `vault operator generate-root` needs a valid Vault token as well as the recovery key, so the recovery key alone can no longer replace a lost root token. Keep the root token (or another administrative token) usable; `enable_unauthenticated_access` is deliberately left unset.
 
@@ -74,6 +76,9 @@ after downloading the object and matching its version and SHA-256. The projected
 service-account identity has only snapshot-read access; AWS credentials come
 through ESO from the existing Velero offsite credential. No root token or
 Kubernetes administration is granted to the job.
+
+`restore-test-vault` restores the newest S3 snapshot into a scratch Vault on the
+1st of each month; see [Restore Test](restore-test.md#vault).
 
 Current objects expire after 30 days; noncurrent versions follow the existing
 90-day bucket rule. `VaultSnapshotStale` alerts after 30 hours without a successful

@@ -1,6 +1,6 @@
 # Restore Test
 
-Every night a CronJob restores the backup volumes into a throwaway `restore-sandbox` namespace, checks the restored data in tiers and reports the result per target to the [Pushgateway](pushgateway.md) ([ADR-034](../decisions/034-restore-testing.md)). It covers every backup volume Velero holds; [Phase 1.4](../roadmap/phase-1-foundations.md#14-automate-restore-tests) tracks the application checks, Authentik's database restore and the offsite, etcd and Vault runs still to come.
+Every night a CronJob restores the backup volumes into a throwaway `restore-sandbox` namespace, checks the restored data in tiers and reports the result per target to the [Pushgateway](pushgateway.md) ([ADR-034](../decisions/034-restore-testing.md)). It covers every backup volume Velero holds. Separate CronJobs check the [etcd](#etcd) recovery set and the [Vault](#vault) snapshot, which Velero does not hold.
 
 ## Details
 
@@ -8,7 +8,7 @@ Every night a CronJob restores the backup volumes into a throwaway `restore-sand
 |-------|-------|
 | Type | CronJob (`sourceType: git`) |
 | Namespace | `backups`; each run works in `restore-sandbox` |
-| Schedule | `restore-test` at `30 3 * * *` (03:30 UTC daily); `restore-test-offsite` at `30 5 * * 0` (05:30 UTC Sundays); `restore-test-etcd` at `30 2 * * *` |
+| Schedule | `restore-test` at `30 3 * * *` (03:30 UTC daily); `restore-test-offsite` at `30 5 * * 0` (05:30 UTC Sundays); `restore-test-etcd` at `30 2 * * *`; `restore-test-etcd-offsite` at `45 2 * * 0`; `restore-test-vault` at `15 2 1 * *` (02:15 UTC on the 1st) |
 | Source | Latest completed `velero-daily-stateful` backup on Garage nightly; latest completed `velero-weekly-offsite` backup on S3 weekly, which may be 8 days old |
 | Deadline | 2 hours per Job; one Job at a time |
 | Image | `python:3.15-alpine` for the harness and most checkers; the image that wrote a dump for its check (Authentik's `pg_dump`); the application's own image for app checks |
@@ -74,7 +74,25 @@ Velero does not hold the etcd recovery set, so `restore-test-etcd` checks it whe
 
 The key count goes to `restore_test_rows{table="keys"}`, so a shrinking cluster state alerts like a shrinking database.
 
-`restore-test-etcd-offsite` runs the same checks every Sunday at 02:45 UTC on the copy in S3. It downloads the newest set from `etcd-snapshots/` with the backup job's AWS CLI image and the read-only `restore-test` IAM user, whose key ExternalSecrets syncs from Vault `infrastructure/restore-test`, and reports as `source="offsite"`.
+`restore-test-etcd-offsite` runs the same checks every Sunday at 02:45 UTC on the copy in S3. It downloads the newest set from `etcd-snapshots/` with the backup job's AWS CLI image and the `restore-test` IAM user, whose key ExternalSecrets syncs from Vault `infrastructure/restore-test`, and reports as `source="offsite"`.
+
+## Vault
+
+The [Vault snapshot job](vault.md#backup) sends each night's Raft snapshot straight to S3, so Velero holds no copy. `restore-test-vault` checks the newest snapshot in `vault-raft-snapshots/` on the 1st of each month at 02:15 UTC and reports as `source="offsite"`. It downloads with the `restore-test` IAM user and restores into a single-node Vault on localhost, run from the image production runs, mounted as an image volume. The scratch Vault keeps its Raft data on `emptyDir`.
+
+| Tier | Passes when |
+|------|-------------|
+| `restored` | A `vault-*.snap` object exists; the newest by its timestamp is checked |
+| `intact` | The snapshot matches the SHA-256 the snapshot job recorded on the S3 object, and `vault operator raft snapshot inspect` reads it |
+| `fresh` | The snapshot is at most 26 hours old |
+| `usable` | A scratch Vault initialized with the production KMS key accepts the snapshot through a forced restore and unseals on the restored data |
+| `answers` | The canary AppRole logs in to the restored Vault and reads the value the canary secret holds in production |
+
+The `canary_only` fence passes when that login is refused `sys/mounts` and a listing of the `homelab` KV mount. The number of keys under secrets engines goes to `restore_test_rows{table="secret_keys"}`.
+
+A restored Vault holds production's accounts, so any credential that works on it also works on production. The test therefore logs in with the `restore-test-canary` AppRole. Its tokens read only `infrastructure/restore-test-canary`, and its secret ID and tokens work only from `127.0.0.1`, where the test reaches its scratch Vault. `scripts/vault-restore-test-auth.sh` creates the AppRole, the canary and the stored login, and ExternalSecrets syncs them into `restore-test-vault`. A snapshot holds the AppRole only once one is taken after the script runs.
+
+Unsealing needs `kms:Encrypt`, `kms:Decrypt` and `kms:DescribeKey` on the production unseal key, so the `restore-test` user also holds the `vault-unseal` policy Vault itself uses. Production Vault runs only the KV engine and Kubernetes and AppRole auth, so the leases the restored Vault revokes as they expire reach nothing outside it. Pods in `backups` reach the internet only on port 443, and not the production Vault.
 
 ## Safeguards
 
@@ -123,6 +141,8 @@ The register is empty.
 kubectl -n backups create job --from=cronjob/restore-test restore-test-manual
 kubectl -n backups logs -f job/restore-test-manual
 ```
+
+The etcd and Vault checks run the same way from `restore-test-etcd`, `restore-test-etcd-offsite` and `restore-test-vault`.
 
 To keep the sandbox for inspection, set `KEEP_SANDBOX`:
 

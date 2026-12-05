@@ -38,7 +38,7 @@ spec:
               the restore-test CronJob still runs and what its last job logged.
         - alert: RestoreTestStale
           expr: |
-            time() - max by (target, source) (restore_test_last_success_timestamp_seconds{source="offsite"}) > 15 * 86400
+            time() - max by (target, source) (restore_test_last_success_timestamp_seconds{source="offsite", target!="vault"}) > 15 * 86400
           for: 10m
           labels:
             severity: warning
@@ -47,6 +47,17 @@ spec:
             description: >-
               The weekly restore test of {{ $labels.target }} from the AWS copy has not passed for two
               runs. Check the restore-test-offsite CronJob and what its last job logged.
+        - alert: RestoreTestStale
+          expr: |
+            time() - max by (target, source) (restore_test_last_success_timestamp_seconds{target="vault"}) > 62 * 86400
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Vault has not passed a restore test in over two months"
+            description: >-
+              The monthly restore test of the Vault snapshot in AWS has not passed for two runs. Check
+              the restore-test-vault CronJob and what its last job logged.
         - alert: RestoreTestMissing
           expr: |
             absent(restore_test_last_attempt_timestamp_seconds{target="sonarr", source="offsite"})
@@ -90,6 +101,17 @@ spec:
               The Pushgateway holds no restore test result for {{ $labels.target }} from the local
               backup. The restore-test CronJob may not be running, the target may be missing from the
               harness, or the job cannot reach the Pushgateway.
+        - alert: RestoreTestMissing
+          expr: |
+            absent(restore_test_last_attempt_timestamp_seconds{target="vault", source="offsite"})
+          for: 32d
+          labels:
+            severity: warning
+          annotations:
+            summary: "No restore test results for Vault"
+            description: >-
+              The Pushgateway holds no restore test result for the Vault snapshot in AWS. The
+              restore-test-vault CronJob may not be running, or it cannot reach the Pushgateway.
         - alert: RestoreTestRowsDropped
           expr: |
             max by (target, source, table) (restore_test_rows)

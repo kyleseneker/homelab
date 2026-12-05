@@ -276,6 +276,12 @@ resource "aws_iam_user_policy_attachment" "restore_test" {
   policy_arn = aws_iam_policy.restore_test.arn
 }
 
+# The Vault restore test unseals a scratch Vault holding a production snapshot
+resource "aws_iam_user_policy_attachment" "restore_test_unseal" {
+  user       = aws_iam_user.restore_test.name
+  policy_arn = aws_iam_policy.vault_unseal.arn
+}
+
 # Household domain, registered through the Route 53 console and adopted here.
 # Terraform never registers or deletes it: destroy only removes it from state.
 resource "aws_route53domains_registered_domain" "household" {

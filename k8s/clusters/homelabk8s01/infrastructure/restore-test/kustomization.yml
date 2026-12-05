@@ -9,6 +9,8 @@ resources:
   - restore-test-home-assistant-external-secret.yml
   - cronjob-etcd.yml
   - cronjob-etcd-offsite.yml
+  - cronjob-vault.yml
+  - restore-test-vault-external-secret.yml
   - cronjob-offsite.yml
   - prometheusrule.yml
 configMapGenerator:
@@ -17,6 +19,7 @@ configMapGenerator:
     files:
       - restore_test.py=scripts/restore_test.py
       - restore_test_etcd.py=scripts/restore_test_etcd.py
+      - restore_test_vault.py=scripts/restore_test_vault.py
       - check_sqlite.py=scripts/check_sqlite.py
       - check_zip.py=scripts/check_zip.py
       - check_ha.py=scripts/check_ha.py

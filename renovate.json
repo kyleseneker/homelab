@@ -28,12 +28,13 @@
     },
     {
       "customType": "regex",
-      "description": "Inline container image references (image: name:tag)",
+      "description": "Inline container image references (image: or image volume reference: name:tag)",
       "managerFilePatterns": [
         "/k8s/.+\\.yml$/"
       ],
       "matchStrings": [
-        "image: (?<depName>[^:\\s]+):(?<currentValue>\\S+)"
+        "image: (?<depName>[^:\\s]+):(?<currentValue>\\S+)",
+        "reference: (?<depName>[^:\\s]+):(?<currentValue>\\S+)"
       ],
       "datasourceTemplate": "docker"
     },
