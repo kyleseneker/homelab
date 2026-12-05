@@ -120,10 +120,10 @@ class Check(unittest.TestCase):
         self.root = Path(self.temporary.name)
         write_set(self.root)
         self.now = etcd_check.set_time(self.root / 'recovery-20261127-020000.json') + 1800
-        self.saved = {name: getattr(etcd_check, name) for name in ('restore', 'serve', 'count')}
+        self.saved = {name: getattr(etcd_check, name) for name in ('restore', 'serve', 'count', 'secret_values')}
         self.addCleanup(lambda: [setattr(etcd_check, k, v) for k, v in self.saved.items()])
 
-    def run_check(self, restored=True, served=True, keys=1234, known=True):
+    def run_check(self, restored=True, served=True, keys=1234, known=True, secrets=(b'plain',)):
         class Process:
             def terminate(self):
                 pass
@@ -134,12 +134,28 @@ class Check(unittest.TestCase):
         etcd_check.restore = lambda binaries, snapshot, data: restored
         etcd_check.serve = lambda binaries, data: Process() if served else None
         etcd_check.count = lambda key, end=None: keys if end else (1 if known else 0)
+        etcd_check.secret_values = lambda: iter(secrets)
         return etcd_check.check(self.root, Path('/bin'), self.root, self.now)
 
     def test_a_restorable_snapshot_with_its_keys_passes(self):
         result = self.run_check()
         self.assertEqual(result['tiers'], {'restored': True, 'intact': True, 'fresh': True, 'usable': True, 'answers': True})
         self.assertEqual(result['rows'], {'keys': 1234})
+
+    def test_plaintext_secrets_alone_add_no_fence(self):
+        self.assertEqual(self.run_check(secrets=(b'k8s\x00plain', b'plain'))['fences'], {})
+
+    def test_secrets_all_encrypted_pass_the_fence(self):
+        result = self.run_check(secrets=(etcd_check.ENCRYPTED + b'one', etcd_check.ENCRYPTED + b'two'))
+        self.assertEqual(result['fences'], {'secrets_encrypted': True})
+
+    def test_one_plaintext_secret_among_encrypted_ones_fails_the_fence(self):
+        result = self.run_check(secrets=(etcd_check.ENCRYPTED + b'one', b'plain'))
+        self.assertEqual(result['fences'], {'secrets_encrypted': False})
+
+    def test_a_secret_encrypted_by_another_provider_counts_as_plaintext(self):
+        result = self.run_check(secrets=(etcd_check.ENCRYPTED + b'one', b'k8s:enc:kms:v2:other:two'))
+        self.assertEqual(result['fences'], {'secrets_encrypted': False})
 
     def test_a_snapshot_etcd_cannot_restore_fails(self):
         result = self.run_check(restored=False)
@@ -165,6 +181,37 @@ class Check(unittest.TestCase):
         code = etcd_check.main({'SNAPSHOTS': '/s', 'ETCD_BIN': '/b', 'WORK': '/w', 'PUSHGATEWAY_URL': 'http://p', 'SOURCE': 'local'})
         self.assertEqual(code, 1)
         self.assertEqual(pushed[0]['tiers'], {'restored': False})
+
+
+class SecretValues(unittest.TestCase):
+    def setUp(self):
+        saved = etcd_check.request
+        self.addCleanup(lambda: setattr(etcd_check, 'request', saved))
+
+    def test_every_page_of_secrets_is_read(self):
+        def encode(text):
+            return etcd_check.encode(text)
+
+        pages = [
+            {'kvs': [{'key': encode('/registry/secrets/a/one'), 'value': encode('first')}], 'more': True},
+            {'kvs': [{'key': encode('/registry/secrets/b/two'), 'value': encode('second')}]},
+        ]
+        starts = []
+
+        def request(path, body=None, timeout=10):
+            starts.append(etcd_check.base64.b64decode(body['key']).decode())
+            return pages[len(starts) - 1]
+
+        etcd_check.request = request
+        self.assertEqual(list(etcd_check.secret_values()), [b'first', b'second'])
+        self.assertEqual(starts, ['/registry/secrets/', '/registry/secrets/a/one\0'])
+
+    def test_the_prefix_names_the_provider_the_control_plane_configures(self):
+        template = ROOT / 'ansible/roles/k8s_control_plane/templates/encryption-config.yml.j2'
+        config = yaml.safe_load('\n'.join(line for line in template.read_text().splitlines() if not line.startswith('{%')))
+        kms = config['resources'][0]['providers'][0]['kms']
+        self.assertEqual(kms['apiVersion'], 'v2')
+        self.assertEqual(etcd_check.ENCRYPTED, f"k8s:enc:kms:v2:{kms['name']}:".encode())
 
 
 class Download(unittest.TestCase):

@@ -18,6 +18,8 @@ KNOWN_KEYS = ["/registry/namespaces/kube-system", "/registry/namespaces/media", 
 KINDS = ("snapshot-", "pki-", "control-plane-")
 MAX_SET_AGE = 26 * 3600
 CLIENT = "http://127.0.0.1:2379"
+SECRETS = ("/registry/secrets/", "/registry/secrets0")
+ENCRYPTED = b"k8s:enc:kms:v2:aws-kms:"
 
 
 def newest_record(directory):
@@ -95,6 +97,18 @@ def count(key, range_end=None):
     return int(request("/v3/kv/range", body).get("count", 0))
 
 
+def secret_values(page=100):
+    key, end = SECRETS
+    while True:
+        response = request("/v3/kv/range", {"key": encode(key), "range_end": encode(end), "limit": page}, timeout=30)
+        pairs = response.get("kvs", [])
+        for pair in pairs:
+            yield base64.b64decode(pair.get("value", ""))
+        if not response.get("more") or not pairs:
+            return
+        key = base64.b64decode(pairs[-1]["key"]).decode() + "\0"
+
+
 def serve(binaries, data_dir, timeout=120):
     process = subprocess.Popen([str(binaries / "etcd"), "--name", "default", "--data-dir", str(data_dir),
                                 "--listen-client-urls", CLIENT, "--advertise-client-urls", CLIENT,
@@ -138,6 +152,16 @@ def check(snapshots, binaries, work, now):
         result["rows"] = {"keys": keys}
         result["tiers"]["answers"] = keys > 0 and all(known.values())
         harness.log(f"etcd: {keys} keys under /registry/, known keys present: {json.dumps(known)}")
+        encrypted = plaintext = 0
+        for value in secret_values():
+            if value.startswith(ENCRYPTED):
+                encrypted += 1
+            else:
+                plaintext += 1
+        # ADR-036: from the first KMS-encrypted Secret on, a plaintext one fails the run.
+        if encrypted:
+            result["fences"]["secrets_encrypted"] = plaintext == 0
+        harness.log(f"etcd: {encrypted} Secrets encrypted with KMS, {plaintext} not")
     except (OSError, urllib.error.URLError, ValueError) as error:
         harness.log(f"etcd: query failed: {type(error).__name__}")
         result["tiers"]["answers"] = False
