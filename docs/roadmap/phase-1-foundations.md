@@ -4,7 +4,7 @@
 
 **Goal:** Protect against the failures that would cause unrecoverable data loss or hardware damage.
 
-UPS/NUT, Garage + offsite S3, etcd snapshots, and local SQLite-to-NFS backup bridges are implemented. NAS drive redundancy, the UPS network card, recovery drills and automated restore tests remain open.
+UPS/NUT, Garage + offsite S3, etcd snapshots, and local SQLite-to-NFS backup bridges are implemented. NAS drive redundancy, the UPS network card and recovery drills remain open.
 
 **Addresses:** P1, P2, P7, K5, K16, K33, and K41 in the [assessment](assessment.md).
 
@@ -47,13 +47,7 @@ Use the [isolated restore lab](../runbooks/restore-lab.md) for the remaining che
 - [ ] Rebuild the [restore lab](../runbooks/restore-lab.md) from production's cluster definition, with an overlay for addresses, credentials, storage and VM sizing, and retire the lab's own application definitions
 - [ ] Rehearse recovery quarterly and after storage, backup-format, or major application upgrades on the rebuilt lab: recover from S3 alone, run the [ADR-034](../decisions/034-restore-testing.md) checks against it and restore one application in place by the runbook
 
-## 1.4 Automate Restore Tests
-
-Finish the [restore test](../infrastructure/restore-test.md) for every [ADR-034](../decisions/034-restore-testing.md) target. Every Velero-held target and the etcd set already restore nightly through every tier that applies to them.
-
-- [ ] Add the monthly Vault restore with a canary-only token
-
-## 1.5 Add a UPS Network Card
+## 1.4 Add a UPS Network Card
 
 - [ ] Purchase a CyberPower RMCARD205, the card the CP1500PFCRM2U datasheet lists for its expansion slot
 - [ ] Connect it on the Management VLAN with SNMPv3 only, disable HTTP, Telnet and FTP, and update its firmware
@@ -76,4 +70,3 @@ Finish the [restore test](../infrastructure/restore-test.md) for every [ADR-034]
 - [ ] Independent etcd recovery and an application restore using externally held credentials demonstrated
 - [ ] Offsite recovery demonstrated with the original NAS unavailable
 - [ ] Backup alerts and UPS shutdown verified
-- [ ] Automated restore tests pass nightly from the local copy and weekly from S3 for every [ADR-034](../decisions/034-restore-testing.md) target, apart from listed known gaps
