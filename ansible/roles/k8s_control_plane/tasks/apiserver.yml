@@ -1,0 +1,126 @@
+---
+# kubeadm reads the ClusterConfiguration stored in the cluster, not the file on
+# disk, when it regenerates manifests during upgrades. Changes to the API
+# server settings in kubeadm-config.yml.j2 reach a running cluster only here.
+- name: Read the cluster configuration stored by kubeadm
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system
+    get configmap kubeadm-config -o jsonpath={.data.ClusterConfiguration}
+  register: k8s_control_plane_stored_config
+  changed_when: false
+
+- name: Read the rendered kubeadm configuration
+  ansible.builtin.slurp:
+    src: /etc/kubernetes/kubeadm-config.yml
+  register: k8s_control_plane_rendered_config
+
+- name: Select the stored and rendered API server settings
+  ansible.builtin.set_fact:
+    k8s_control_plane_stored_cluster: "{{ k8s_control_plane_stored_config.stdout | from_yaml }}"
+    k8s_control_plane_apiserver: >-
+      {{ (k8s_control_plane_rendered_config.content | b64decode | from_yaml_all
+      | selectattr('kind', 'equalto', 'ClusterConfiguration') | first).apiServer }}
+
+- name: Reconfigure the running API server
+  when: k8s_control_plane_stored_cluster.apiServer | default({}) != k8s_control_plane_apiserver
+  vars:
+    k8s_control_plane_desired_cluster: "{{ k8s_control_plane_stored_cluster | combine({'apiServer': k8s_control_plane_apiserver}) }}"
+    k8s_control_plane_kubectl: kubectl --kubeconfig=/etc/kubernetes/admin.conf --request-timeout=5s
+  block:
+    - name: Create the kubeadm working directory
+      ansible.builtin.file:
+        path: /etc/kubernetes/tmp
+        state: directory
+        mode: "0700"
+
+    - name: Record the running API server's manifest hash
+      ansible.builtin.command: >-
+        {{ k8s_control_plane_kubectl }} -n kube-system get pod kube-apiserver-{{ inventory_hostname }}
+        -o jsonpath={.metadata.annotations.kubernetes\.io/config\.hash}
+      register: k8s_control_plane_apiserver_hash
+      changed_when: false
+
+    - name: Keep the current API server manifest for rollback
+      ansible.builtin.copy:
+        src: /etc/kubernetes/manifests/kube-apiserver.yaml
+        dest: /etc/kubernetes/tmp/kube-apiserver.yaml.rollback
+        remote_src: true
+        mode: "0600"
+
+    - name: Write the configuration with the new API server settings
+      ansible.builtin.copy:
+        dest: /etc/kubernetes/tmp/kubeadm-reconfigure.yml
+        mode: "0600"
+        content: |
+          apiVersion: kubeadm.k8s.io/v1beta4
+          kind: InitConfiguration
+          localAPIEndpoint:
+            advertiseAddress: {{ ansible_host }}
+            bindPort: 6443
+          ---
+          {{ k8s_control_plane_desired_cluster | to_nice_yaml }}
+
+    - name: Regenerate the API server manifest
+      ansible.builtin.command: >-
+        kubeadm init phase control-plane apiserver
+        --config /etc/kubernetes/tmp/kubeadm-reconfigure.yml
+      changed_when: true
+
+    - name: Wait for the API server to restart with the new manifest
+      ansible.builtin.command: >-
+        {{ k8s_control_plane_kubectl }} -n kube-system get pod kube-apiserver-{{ inventory_hostname }}
+        -o jsonpath={.metadata.annotations.kubernetes\.io/config\.hash}
+      register: k8s_control_plane_apiserver_new_hash
+      changed_when: false
+      failed_when: false
+      retries: 60
+      delay: 5
+      until: >-
+        k8s_control_plane_apiserver_new_hash.rc == 0 and
+        k8s_control_plane_apiserver_new_hash.stdout | length > 0 and
+        k8s_control_plane_apiserver_new_hash.stdout != k8s_control_plane_apiserver_hash.stdout
+
+    - name: Wait for the restarted API server to report ready
+      ansible.builtin.command: "{{ k8s_control_plane_kubectl }} get --raw=/readyz"
+      register: k8s_control_plane_apiserver_ready
+      changed_when: false
+      retries: 60
+      delay: 5
+      until: k8s_control_plane_apiserver_ready.rc == 0
+
+    - name: Store the new API server settings in the cluster configuration
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig=/etc/kubernetes/admin.conf
+          - -n
+          - kube-system
+          - patch
+          - configmap
+          - kubeadm-config
+          - --type=merge
+          - -p
+          - "{{ {'data': {'ClusterConfiguration': k8s_control_plane_desired_cluster | to_nice_yaml}} | to_json }}"
+      changed_when: true
+
+    - name: Remove the rollback manifest and reconfiguration file
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/kubernetes/tmp/kube-apiserver.yaml.rollback
+        - /etc/kubernetes/tmp/kubeadm-reconfigure.yml
+
+  rescue:
+    - name: Restore the previous API server manifest
+      ansible.builtin.copy:
+        src: /etc/kubernetes/tmp/kube-apiserver.yaml.rollback
+        dest: /etc/kubernetes/manifests/kube-apiserver.yaml
+        remote_src: true
+        mode: "0600"
+
+    - name: Stop after restoring the previous manifest
+      ansible.builtin.fail:
+        msg: >-
+          The API server did not come back ready with the new settings, so the
+          previous manifest was restored. The stored cluster configuration is unchanged.

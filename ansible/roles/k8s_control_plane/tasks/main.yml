@@ -22,12 +22,15 @@
     dest: /etc/kubernetes/audit/audit-policy.yml
     mode: "0644"
 
+- name: Deploy the KMS plugin and Secret encryption configuration (ADR-036)
+  ansible.builtin.include_tasks: encryption.yml
+  when: k8s_control_plane_secrets_encryption | bool
+
 - name: Deploy kubeadm configuration
   ansible.builtin.template:
     src: kubeadm-config.yml.j2
     dest: /etc/kubernetes/kubeadm-config.yml
     mode: "0644"
-  when: not k8s_control_plane_init_check.stat.exists
 
 - name: Initialize the Kubernetes control plane
   ansible.builtin.command: >
@@ -100,6 +103,10 @@
   retries: 30
   delay: 5
   until: k8s_control_plane_api_ready.rc == 0
+
+- name: Apply the API server settings to the running cluster
+  ansible.builtin.include_tasks: apiserver.yml
+  when: k8s_control_plane_init_check.stat.exists
 
 - name: Check for an existing Cilium Helm release
   ansible.builtin.command: >

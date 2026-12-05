@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: aws-encryption-provider
+  namespace: kube-system
+  labels:
+    component: aws-encryption-provider
+    tier: control-plane
+  annotations:
+    # Changes with the access key, so the kubelet restarts the plugin to load it.
+    kms-plugin/access-key-hash: "{{ k8s_control_plane_kms_access_key_id | hash('sha256') }}"
+spec:
+  hostNetwork: true
+  priorityClassName: system-node-critical
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: aws-encryption-provider
+      image: {{ k8s_control_plane_kms_plugin_image }}
+      args:
+        - /aws-encryption-provider
+        - --key={{ k8s_control_plane_kms_key }}
+        - --region={{ k8s_control_plane_kms_region }}
+        - --listen=/var/run/kmsplugin/socket.sock
+        - --health-port=127.0.0.1:8083
+        - --health-kms-version=v2
+      env:
+        - name: AWS_SHARED_CREDENTIALS_FILE
+          value: /etc/aws-encryption-provider/credentials
+        - name: AWS_EC2_METADATA_DISABLED
+          value: "true"
+      # No liveness probe: both health endpoints call KMS, so an internet
+      # outage would restart the plugin in a loop.
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+      volumeMounts:
+        - name: socket
+          mountPath: /var/run/kmsplugin
+        - name: credentials
+          mountPath: /etc/aws-encryption-provider
+          readOnly: true
+  volumes:
+    - name: socket
+      hostPath:
+        path: /var/run/kmsplugin
+        type: DirectoryOrCreate
+    - name: credentials
+      hostPath:
+        path: /etc/aws-encryption-provider
+        type: Directory

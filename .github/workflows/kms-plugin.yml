@@ -1,0 +1,66 @@
+name: kms-plugin
+
+# Upstream aws-encryption-provider publishes no images (ADR-036), so this builds
+# the commit pinned in the control-plane role and never replaces a pushed tag.
+on:
+  pull_request:
+    paths:
+      - ansible/roles/k8s_control_plane/defaults/main.yml
+      - .github/workflows/kms-plugin.yml
+  push:
+    branches: [main]
+    paths:
+      - ansible/roles/k8s_control_plane/defaults/main.yml
+      - .github/workflows/kms-plugin.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: source
+        run: |
+          commit=$(sed -nE 's/^k8s_control_plane_kms_plugin_commit: "?([0-9a-f]{40})"?$/\1/p' ansible/roles/k8s_control_plane/defaults/main.yml)
+          test -n "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/kyleseneker/aws-encryption-provider:$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: kubernetes-sigs/aws-encryption-provider
+          ref: ${{ steps.source.outputs.commit }}
+          path: upstream
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: existing
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ steps.source.outputs.image }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.existing.outputs.exists != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: upstream
+          platforms: linux/amd64
+          build-args: TAG=${{ steps.source.outputs.commit }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.commit }}
+            org.opencontainers.image.url=https://github.com/kubernetes-sigs/aws-encryption-provider
+          tags: ${{ steps.source.outputs.image }}
+          push: ${{ github.event_name != 'pull_request' }}

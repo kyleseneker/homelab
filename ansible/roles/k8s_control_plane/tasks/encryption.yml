@@ -1,0 +1,52 @@
+---
+- name: Require the KMS plugin credentials
+  ansible.builtin.assert:
+    that:
+      - k8s_control_plane_kms_access_key_id | length > 0
+      - k8s_control_plane_kms_secret_access_key | length > 0
+    fail_msg: Add vault_k8s_kms_access_key_id and vault_k8s_kms_secret_access_key to the Ansible vault.
+    quiet: true
+
+- name: Create the KMS plugin credentials directory
+  ansible.builtin.file:
+    path: /etc/aws-encryption-provider
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Deploy the KMS plugin credentials
+  ansible.builtin.template:
+    src: kms-plugin-credentials.j2
+    dest: /etc/aws-encryption-provider/credentials
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Create the encryption configuration directory
+  ansible.builtin.file:
+    path: /etc/kubernetes/encryption
+    state: directory
+    mode: "0700"
+
+- name: Deploy the Secret encryption configuration
+  ansible.builtin.template:
+    src: encryption-config.yml.j2
+    dest: /etc/kubernetes/encryption/config.yml
+    mode: "0600"
+
+- name: Deploy the KMS plugin static pod
+  ansible.builtin.template:
+    src: aws-encryption-provider.yaml.j2
+    dest: /etc/kubernetes/manifests/aws-encryption-provider.yaml
+    mode: "0600"
+
+- name: Wait for the KMS plugin to reach AWS KMS
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8083/healthz
+  register: k8s_control_plane_kms_health
+  retries: 30
+  delay: 5
+  until: k8s_control_plane_kms_health.status == 200
+  when: k8s_control_plane_init_check.stat.exists

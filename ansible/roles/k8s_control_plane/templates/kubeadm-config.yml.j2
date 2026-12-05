@@ -18,6 +18,12 @@ apiServer:
       value: "3"
     - name: audit-log-maxsize
       value: "100"
+{% if k8s_control_plane_secrets_encryption | bool %}
+    - name: encryption-provider-config
+      value: /etc/kubernetes/encryption/config.yml
+    - name: encryption-provider-config-automatic-reload
+      value: "true"
+{% endif %}
   extraVolumes:
     - name: audit-policy
       hostPath: /etc/kubernetes/audit
@@ -26,11 +32,27 @@ apiServer:
     - name: audit-log
       hostPath: /var/log/kubernetes/audit
       mountPath: /var/log/kubernetes/audit
+{% if k8s_control_plane_secrets_encryption | bool %}
+    - name: encryption-config
+      hostPath: /etc/kubernetes/encryption
+      mountPath: /etc/kubernetes/encryption
+      readOnly: true
+    - name: kms-plugin
+      hostPath: /var/run/kmsplugin
+      mountPath: /var/run/kmsplugin
+      pathType: DirectoryOrCreate
+{% endif %}
 ---
 apiVersion: kubeadm.k8s.io/v1beta4
 kind: InitConfiguration
 skipPhases:
   - addon/kube-proxy
+{% if k8s_control_plane_secrets_encryption | bool %}
+# The KMS plugin's static pod manifest has to be in place before kubeadm init.
+nodeRegistration:
+  ignorePreflightErrors:
+    - DirAvailable--etc-kubernetes-manifests
+{% endif %}
 ---
 apiVersion: kubelet.config.k8s.io/v1beta1
 kind: KubeletConfiguration

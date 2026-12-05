@@ -72,6 +72,20 @@
       "packageNameTemplate": "{{{chartRegistry}}}/{{{depName}}}",
       "datasourceTemplate": "docker",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "aws-encryption-provider commit the KMS plugin image is built from (ADR-036)",
+      "managerFilePatterns": [
+        "/^ansible/roles/k8s_control_plane/defaults/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "k8s_control_plane_kms_plugin_commit: \"?(?<currentDigest>[0-9a-f]{40})\"?"
+      ],
+      "depNameTemplate": "aws-encryption-provider",
+      "packageNameTemplate": "https://github.com/kubernetes-sigs/aws-encryption-provider",
+      "currentValueTemplate": "master",
+      "datasourceTemplate": "git-refs"
     }
   ],
   "pinDigests": true,
