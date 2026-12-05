@@ -17,6 +17,10 @@ pve_firewall_host_rules:
     comment: "Cluster monitoring: NUT and node-exporter"
   - rule: IN ACCEPT -p icmp -log nolog
     comment: Ping
+  - rule: IN ACCEPT -i vmbr1 -source 172.26.0.0/24 -dest 172.26.0.1 -p tcp -dport 3128,5001:5008 -log nolog
+    comment: "Drill fence: forward proxy and registry caches (ADR-037)"
+  - rule: IN ACCEPT -i vmbr1 -source 172.26.0.0/24 -dest 172.26.0.1 -p udp -dport 123 -log nolog
+    comment: "Drill fence: time"
 pve_network_vlan_aware: true
 # ADR-028: VLAN 20 reaches the workers' IoT NICs as access ports.
 pve_network_trunk_vlans:

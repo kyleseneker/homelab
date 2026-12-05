@@ -1,0 +1,6 @@
+---
+- name: Fence the recovery drill bridge (ADR-037)
+  hosts: homelabpve01
+  become: true
+  roles:
+    - pve_drill_fence

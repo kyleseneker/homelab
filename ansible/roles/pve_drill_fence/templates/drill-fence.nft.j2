@@ -1,0 +1,21 @@
+# Replace only this table, atomically. Never flush the host ruleset.
+add table inet drill_fence
+flush table inet drill_fence
+
+table inet drill_fence {
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname "{{ pve_drill_fence_bridge }}" ct state established,related accept
+        iifname "{{ pve_drill_fence_bridge }}" ip daddr {{ pve_drill_fence_address }} tcp dport { {{ ([pve_drill_fence_proxy_port] + pve_drill_fence_registries | map(attribute='port') | list) | join(', ') }} } accept
+        iifname "{{ pve_drill_fence_bridge }}" ip daddr {{ pve_drill_fence_address }} udp dport 123 accept
+        iifname "{{ pve_drill_fence_bridge }}" counter reject with icmpx admin-prohibited
+    }
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        # With the Proxmox firewall on, bridged frames also traverse this hook
+        # (bridge-nf-call-iptables); traffic between drill VMs stays on the bridge.
+        iifname "{{ pve_drill_fence_bridge }}" oifname "{{ pve_drill_fence_bridge }}" accept
+        iifname "{{ pve_drill_fence_bridge }}" counter reject with icmpx admin-prohibited
+        oifname "{{ pve_drill_fence_bridge }}" counter drop
+    }
+}

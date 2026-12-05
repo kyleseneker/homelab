@@ -1,0 +1,20 @@
+http_port {{ pve_drill_fence_address }}:{{ pve_drill_fence_proxy_port }}
+
+acl drill src {{ pve_drill_fence_subnet }}
+acl allowed dstdomain "/etc/squid/drill-allowed-hosts"
+acl SSL_ports port 443
+acl Safe_ports port 80 443
+acl CONNECT method CONNECT
+
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
+http_access allow drill allowed
+http_access deny all
+
+cache deny all
+via off
+forwarded_for delete
+httpd_suppress_version_string on
+
+access_log daemon:/var/log/squid/access.log squid
+logfile_rotate 0

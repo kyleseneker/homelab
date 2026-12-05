@@ -1,0 +1,198 @@
+---
+- name: Create network fragment directory
+  ansible.builtin.file:
+    path: /etc/network/interfaces.d
+    state: directory
+    mode: "0755"
+
+- name: Include network fragments without reloading production networking
+  ansible.builtin.lineinfile:
+    path: /etc/network/interfaces
+    line: source /etc/network/interfaces.d/*
+
+- name: Define the drill bridge
+  ansible.builtin.copy:
+    dest: /etc/network/interfaces.d/drill-bridge
+    mode: "0644"
+    content: |
+      # Brought up by drill-fence.service after its firewall is loaded.
+      iface {{ pve_drill_fence_bridge }} inet static
+          address {{ pve_drill_fence_address }}/{{ pve_drill_fence_subnet.split('/')[1] }}
+          bridge-ports none
+          bridge-stp off
+          bridge-fd 0
+          post-up sysctl -w net.ipv6.conf.{{ pve_drill_fence_bridge }}.disable_ipv6=1
+
+- name: Install the drill fence firewall
+  ansible.builtin.template:
+    src: drill-fence.nft.j2
+    dest: /etc/drill-fence.nft
+    mode: "0644"
+    validate: /usr/sbin/nft --check --file %s
+  notify: Reload drill fence firewall
+
+- name: Install the drill fence service
+  ansible.builtin.copy:
+    src: drill-fence.service
+    dest: /etc/systemd/system/drill-fence.service
+    mode: "0644"
+
+- name: Start the drill fence
+  ansible.builtin.systemd:
+    name: drill-fence
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Stop the restore lab's network service
+  ansible.builtin.systemd:
+    name: restore-lab-network
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove the restore lab's firewall table
+  ansible.builtin.command: nft delete table inet restore_lab
+  register: pve_drill_fence_old_table
+  changed_when: pve_drill_fence_old_table.rc == 0
+  failed_when: false
+
+- name: Remove the restore lab's network files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/network/interfaces.d/restore-lab
+    - /etc/restore-lab.nft
+    - /etc/systemd/system/restore-lab-network.service
+
+- name: Stop routing on the host
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "0"
+    sysctl_file: /etc/sysctl.d/90-drill-fence.conf
+    sysctl_set: true
+
+- name: Serve time to the drill bridge
+  ansible.builtin.copy:
+    dest: /etc/chrony/conf.d/drill-fence.conf
+    mode: "0644"
+    content: |
+      allow {{ pve_drill_fence_subnet }}
+  notify: Restart chrony
+
+- name: Install the forward proxy and the registry without starting them
+  ansible.builtin.apt:
+    name:
+      - squid
+      - docker-registry
+    policy_rc_d: 101
+
+- name: Keep the packaged registry service off
+  ansible.builtin.systemd:
+    name: docker-registry
+    enabled: false
+    state: stopped
+    masked: true
+
+- name: List the hosts the forward proxy allows
+  ansible.builtin.copy:
+    dest: /etc/squid/drill-allowed-hosts
+    mode: "0644"
+    content: "{{ pve_drill_fence_proxy_hosts.values() | flatten | join('\n') }}\n"
+  notify: Restart squid
+
+- name: Configure the forward proxy
+  ansible.builtin.template:
+    src: squid.conf.j2
+    dest: /etc/squid/squid.conf
+    mode: "0644"
+    validate: /usr/sbin/squid -k parse -f %s
+  notify: Restart squid
+
+- name: Create the forward proxy's drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/squid.service.d
+    state: directory
+    mode: "0755"
+
+- name: Start the forward proxy after the drill bridge
+  ansible.builtin.copy:
+    src: squid-drill-fence.conf
+    dest: /etc/systemd/system/squid.service.d/drill-fence.conf
+    mode: "0644"
+  notify: Restart squid
+
+- name: Create the registry configuration directory
+  ansible.builtin.file:
+    path: /etc/drill-fence/registry
+    state: directory
+    mode: "0755"
+
+- name: Configure a pull-through cache per registry
+  ansible.builtin.template:
+    src: registry.yml.j2
+    dest: "/etc/drill-fence/registry/{{ item.name }}.yml"
+    mode: "0644"
+  loop: "{{ pve_drill_fence_registries }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: pve_drill_fence_registry_configs
+
+- name: Install the registry cache service
+  ansible.builtin.copy:
+    src: drill-registry@.service
+    dest: /etc/systemd/system/drill-registry@.service
+    mode: "0644"
+  register: pve_drill_fence_registry_unit
+
+- name: Run each registry cache
+  ansible.builtin.systemd:
+    name: "drill-registry@{{ item.item.name }}"
+    enabled: true
+    state: "{{ 'restarted' if item.changed or pve_drill_fence_registry_unit.changed else 'started' }}"
+    daemon_reload: true
+  loop: "{{ pve_drill_fence_registry_configs.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Run the forward proxy
+  ansible.builtin.systemd:
+    name: squid
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Flush handlers before checking the fence
+  ansible.builtin.meta: flush_handlers
+
+- name: Install the fence check
+  ansible.builtin.copy:
+    src: drill-fence-check.py
+    dest: /usr/local/sbin/drill-fence-check
+    mode: "0755"
+
+- name: Configure the fence check
+  ansible.builtin.copy:
+    dest: /etc/drill-fence/check.json
+    mode: "0644"
+    content: "{{ pve_drill_fence_check | to_nice_json }}\n"
+  vars:
+    pve_drill_fence_check:
+      bridge: "{{ pve_drill_fence_bridge }}"
+      address: "{{ pve_drill_fence_address }}"
+      check_address: "{{ pve_drill_fence_check_address }}"
+      proxy_port: "{{ pve_drill_fence_proxy_port }}"
+      allowed: "{{ pve_drill_fence_proxy_hosts.kms }}"
+      denied: "{{ pve_drill_fence_denied_probes }}"
+      blocked: "{{ pve_drill_fence_blocked_probes }}"
+      registries: "{{ pve_drill_fence_registries }}"
+
+- name: Check the fence
+  ansible.builtin.command: /usr/local/sbin/drill-fence-check
+  register: pve_drill_fence_check_result
+  changed_when: false
+
+- name: Show the fence check
+  ansible.builtin.debug:
+    var: pve_drill_fence_check_result.stdout_lines

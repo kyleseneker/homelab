@@ -75,7 +75,8 @@ homelab/
 │   │   ├── pve_coredump/            # Keep crash dumps (systemd-coredump)
 │   │   ├── node_unattended_upgrades/ # Daily Ubuntu security and regular updates on nodes
 │   │   ├── node_apt_metrics/        # Pending-update metrics for node-exporter
-│   │   ├── pve_restore_lab/         # Internal bridge, firewall and lab template
+│   │   ├── pve_drill_fence/         # Drill bridge, its firewall, forward proxy, registry caches and time
+│   │   ├── pve_restore_lab/         # Lab provisioning identity and template check
 │   │   ├── pve_ups/                 # NUT server for the CyberPower UPS
 │   │   ├── pve_node_exporter/       # Host node-exporter and NVMe collector
 │   │   ├── pve_disable_ksm/         # Disable KSM (ksmd oops wedges guests)

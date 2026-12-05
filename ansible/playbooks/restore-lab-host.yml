@@ -1,5 +1,5 @@
 ---
-- name: Prepare an isolated network and provisioning identity for the recovery lab
+- name: Prepare the provisioning identity for the recovery lab
   hosts: homelabpve01
   become: true
   roles:

@@ -1,0 +1,14 @@
+[Unit]
+Description=Recovery drill bridge and its firewall
+After=networking.service
+Before=pve-guests.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/drill-fence.nft
+ExecStart=/usr/sbin/ifup vmbr1
+ExecReload=/usr/sbin/nft -f /etc/drill-fence.nft
+
+[Install]
+WantedBy=multi-user.target

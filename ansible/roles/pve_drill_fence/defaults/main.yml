@@ -1,0 +1,90 @@
+---
+pve_drill_fence_bridge: vmbr1
+pve_drill_fence_address: 172.26.0.1
+pve_drill_fence_subnet: 172.26.0.0/24
+pve_drill_fence_proxy_port: 3128
+
+# Each probe is an image production runs, pulled through the cache by the fence check.
+pve_drill_fence_registries:
+  - name: docker.io
+    upstream: https://registry-1.docker.io
+    port: 5001
+    probe: library/busybox:1.38.0
+  - name: ghcr.io
+    upstream: https://ghcr.io
+    port: 5002
+    probe: external-secrets/external-secrets:v2.15.0
+  - name: quay.io
+    upstream: https://quay.io
+    port: 5003
+    probe: argoproj/argocd:v3.6.4
+  - name: registry.k8s.io
+    upstream: https://registry.k8s.io
+    port: 5004
+    probe: coredns/coredns:v1.13.1
+  - name: lscr.io
+    upstream: https://lscr.io
+    port: 5005
+    probe: linuxserver/prowlarr:3.1.0
+  - name: reg.kyverno.io
+    upstream: https://reg.kyverno.io
+    port: 5006
+    probe: kyverno/kyverno:v1.19.2
+  - name: us-docker.pkg.dev
+    upstream: https://us-docker.pkg.dev
+    port: 5007
+    probe: fairwinds-ops/oss/goldilocks:v4.16.5
+  - name: public.ecr.aws
+    upstream: https://public.ecr.aws
+    port: 5008
+    probe: docker/library/redis:8.10.1-alpine
+
+pve_drill_fence_proxy_hosts:
+  kms:
+    - kms.us-east-1.amazonaws.com
+  git_and_releases:
+    - github.com
+    - raw.githubusercontent.com
+    - release-assets.githubusercontent.com
+  packages:
+    - archive.ubuntu.com
+    - security.ubuntu.com
+    - download.docker.com
+    - pkgs.k8s.io
+    - prod-cdn.packages.k8s.io
+  charts:
+    - helm.cilium.io
+    - bjw-s-labs.github.io
+    - charts.external-secrets.io
+    - charts.fairwinds.com
+    - charts.goauthentik.io
+    - charts.jetstack.io
+    - grafana.github.io
+    - grafana-community.github.io
+    - helm.releases.hashicorp.com
+    - intel.github.io
+    - kubereboot.github.io
+    - kubernetes.github.io
+    - kubernetes-sigs.github.io
+    - kyverno.github.io
+    - prometheus-community.github.io
+    - stakater.github.io
+    - vmware-tanzu.github.io
+    - ghcr.io
+    - pkg-containers.githubusercontent.com
+
+# Endpoints production writes to. The fence check expects the proxy to refuse each one.
+pve_drill_fence_denied_probes:
+  - s3.us-east-1.amazonaws.com
+  - route53.amazonaws.com
+  - acme-v02.api.letsencrypt.org
+  - hooks.slack.com
+
+# The internet, the router, the Proxmox API and the NAS. The fence check expects each to be unreachable.
+pve_drill_fence_blocked_probes:
+  - 1.1.1.1:443
+  - 192.168.10.1:53
+  - 192.168.10.2:8006
+  - 192.168.10.10:2049
+
+pve_drill_fence_check_address: 172.26.0.254/24

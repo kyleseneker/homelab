@@ -33,7 +33,9 @@ Retire the standing lab. Each recovery drill builds a fresh cluster from product
 
 ### Boundary
 
-- Drill machines have no route off the bridge. Two services on the Proxmox host are their only way out: a read-only pull-through registry cache, and a forward proxy that allows nothing but the regional AWS KMS endpoint. KMS is needed for the Vault seal key and the etcd encryption key, and their credentials can only encrypt and decrypt with those keys.
+- Drill machines have no route off the bridge, and the host does not route at all. Services on the Proxmox host are their only way out: a read-only pull-through cache for container images, a forward proxy that allows only listed hosts, and time.
+- The proxy's list holds the regional AWS KMS endpoint and the read-only sources a build fetches from: the Git repository, package and chart repositories, and release downloads. Nothing that production's workloads write to is on it. KMS is needed for the Vault seal key and the etcd encryption key, and their credentials can only encrypt and decrypt with those keys.
+- Only the clients the overlay points at the proxy use it: the node build, Argo CD, Vault and the KMS plugin. Recovered workloads are not among them.
 - Offsite backups are copied from S3 onto the drill's own storage with read-only credentials before any restore begins. The drill still recovers from the offsite copy alone, and the production bucket is never reachable from inside.
 - Because the fence sits at the host and does not depend on the cluster's own state, it holds after an etcd restore replaces that state with production's. Recovered workloads run normally inside it, and no drill needs a quarantine step.
 
@@ -55,6 +57,7 @@ At the end of each drill the operator pushes its outcome and the elapsed time of
 - **A permanent staging cluster**: One Proxmox host has no room for it. Revisit with the second host ([Phase 6](../roadmap/phase-6-platform-engineering.md)). Even then, drills should build fresh: a standing environment drifts in exactly the way a drill exists to catch.
 - **Drill in production**: An in-place etcd restore on production proves the real thing, at the cost of an outage and the risk of a failed drill becoming an incident. AWS lists production failover exercises as an anti-pattern.
 - **Boot an API server in the nightly etcd test**: Daily evidence instead of quarterly, but the job would need the cluster CA keys and the KMS decrypt capability. A scheduled production job with a standing path to every Secret is the exposure ADR-036 removed.
+- **Mirror every source on the host**: A complete air gap, but every chart, package and Git source in production's definition would have to point at the mirrors instead, which is the drift this decision removes.
 - **Keep the internet-facing boundary and quarantine recovered workloads**: Works only while every drill remembers to quarantine every object type that can reach out, and a drill whose workloads never run proves less.
 
 ## Rationale
@@ -68,7 +71,7 @@ At the end of each drill the operator pushes its outcome and the elapsed time of
 ## Consequences
 
 - Each drill takes longer, since building the cluster is part of it. That build time is measured, and it is part of any real rebuild's RTO.
-- The registry cache and the KMS proxy are new host services to maintain, used only during drills.
+- The registry cache and the forward proxy are new host services to maintain, used only during drills. The proxy's list has to follow production's sources, so CI fails when a chart repository or download is missing from it.
 - Upgrade rehearsals start from production's version each time, instead of from a lab already ahead of production.
 - The lab-specific drill scripts, their tests and runbook sections, and the lab's application definitions are removed once the first drills under this decision pass. Until then there is no working control-plane drill, which is already the case.
 - The first control-plane drill closes ADR-036's remaining step: a production snapshot with encrypted Secrets decrypts in recovery. The first rebuild drill exercises `kubeadm init` with encryption enabled.

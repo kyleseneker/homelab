@@ -52,7 +52,7 @@ This affects no VM, because every VM NIC has its firewall flag off.
 
     The role writes the host firewall disabled unless `pve_firewall_host_enabled` is set, before it turns on the datacenter switch. Once the switch is on, a host firewall with no setting defaults to enabled with a DROP input policy.
 
-    The switch also sets `bridge-nf-call-iptables`, so bridged VM-to-VM traffic starts passing the host's own nftables rules. The restore lab's forward chain accepts traffic that stays on `vmbr1` before its private-address drop; without that rule, the lab nodes lose each other within a minute.
+    The switch also sets `bridge-nf-call-iptables`, so bridged VM-to-VM traffic starts passing the host's own nftables rules. The [drill fence](../infrastructure/drill-fence.md)'s forward chain accepts traffic that stays on `vmbr1` before it rejects everything else from the bridge; without that rule, drill nodes lose each other within a minute.
 
 2. Verify:
     - `pve-firewall status` reports `enabled/running`, and `pvesh get /nodes/homelabpve01/firewall/options` shows `enable: 0`.
@@ -90,7 +90,7 @@ If the bridge itself does not list VLAN 99, a `vmbr0.99` subinterface would lose
 ### Anti-spoofing on the restore lab
 
 1. Set `l2_pool_cidrs = ["172.26.0.240/28"]` in `terraform/hosts/homelabrestore01/terraform.tfvars`, then plan and apply that workspace. The plan creates an `ipfilter-net0` set and firewall options per VM, and sets `firewall = true` on `net0`. Proxmox re-plugs each tap, which briefly interrupts its traffic.
-2. Verify the lab end to end as in the [restore lab runbook](restore-lab.md): nodes Ready, cross-node Pod traffic, DNS, and TCP egress through the host (`curl -4 http://1.1.1.1/`). A cached DNS answer can hide broken egress, so test TCP directly. Lab egress is masqueraded by the host, which only works with the conntrack zone that `restore-lab.nft` sets for firewall bridges.
+2. Verify the lab end to end as in the [restore lab runbook](restore-lab.md): nodes Ready, cross-node Pod traffic and DNS. The lab has no route off `vmbr1`, so check its way out through the host's forward proxy instead, for example `curl -sI -x http://172.26.0.1:3128 https://github.com`.
 3. On a lab worker, confirm a spoofed source is dropped:
 
     ```bash

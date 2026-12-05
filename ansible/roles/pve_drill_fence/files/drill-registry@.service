@@ -1,0 +1,17 @@
+[Unit]
+Description=Recovery drill pull-through cache for %i
+Requires=drill-fence.service
+After=drill-fence.service
+
+[Service]
+User=docker-registry
+ExecStart=/usr/bin/docker-registry serve /etc/drill-fence/registry/%i.yml
+StateDirectory=drill-registry/%i
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -238,6 +238,18 @@ aws-apply: ## Provision AWS KMS key and IAM user for Vault auto-unseal
 	terraform -chdir=$(AWS_TF_DIR) apply
 
 # ---------------------------------------------------------------------------
+# Recovery drills (ADR-037)
+# ---------------------------------------------------------------------------
+
+.PHONY: drill-fence drill-fence-check
+
+drill-fence: ## Fence the drill bridge: forward proxy, registry caches and time (apply pve-firewall first)
+	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-fence.yml
+
+drill-fence-check: ## Prove the drill fence from a scratch address on its bridge
+	ssh root@$$(cd $(ANSIBLE_DIR) && grep ansible_host inventory/$(PVE_HOST)/hosts.yml | head -1 | awk '{print $$2}') /usr/local/sbin/drill-fence-check
+
+# ---------------------------------------------------------------------------
 # Isolated restore lab (never uses the production kubeconfig or ApplicationSet)
 # ---------------------------------------------------------------------------
 
@@ -245,7 +257,7 @@ LAB_TF_DIR := terraform/hosts/homelabrestore01
 
 .PHONY: lab-host lab-permissions lab-init lab-plan lab-infra lab-prepare lab-configure lab-tunnel lab-disconnect lab-kubeconfig lab-ssh lab-status lab-argocd lab-apps lab-destroy
 
-lab-host: ## Configure the isolated Proxmox bridge, firewall and lab API identity
+lab-host: ## Configure the lab's Proxmox API identity and check its template
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/restore-lab-host.yml
 
 lab-permissions: ## Restore scoped lab ACLs after deleting a disposable VM

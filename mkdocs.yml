@@ -95,6 +95,7 @@ nav:
       - Alloy: infrastructure/alloy.md
       - NUT Exporter: infrastructure/nut-exporter.md
       - Proxmox Host Metrics: infrastructure/proxmox-host-metrics.md
+      - Drill Fence: infrastructure/drill-fence.md
       - SNMP Exporter: infrastructure/snmp-exporter.md
       - unpoller: infrastructure/unpoller.md
       - Pushgateway: infrastructure/pushgateway.md

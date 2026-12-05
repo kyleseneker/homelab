@@ -21,13 +21,11 @@ The recovery lab uses two disposable VMs on the existing Proxmox host. It runs f
 
 The nodes share the physical host's failure domain and are not a persistent staging or HA cluster. Worker 2 in production has 16 GiB to leave room for the lab. Check current host memory before starting it; the lab adds 8 GiB of guest allocation. Lab VMs do not start automatically with Proxmox.
 
-The host's `restore-lab-network` service loads a dedicated nftables table before bringing up `vmbr1` and enabling IPv4 forwarding. Public internet access is masqueraded through `vmbr0`. Lab-initiated access to private networks, link-local addresses, the host and IPv6 forwarding is blocked. Return traffic for connections initiated by the host is allowed for administrative access. Forwarding between the existing Homelab and Management interfaces is also blocked. The playbook never flushes the host firewall or reloads the production bridge.
-
-This network boundary still permits public internet access. Before starting a restored application, apply a deny-all egress policy in its namespace so recovered integrations cannot contact public production endpoints either. Keep the policy in place while inspecting the restored settings. Do not restore production ExternalSecrets, cluster credentials, ArgoCD Applications, webhooks or PV definitions indiscriminately.
+`vmbr1` is the recovery drill bridge behind the [drill fence](../infrastructure/drill-fence.md). The lab's VMs have no route off it, and only the host's forward proxy, registry caches and time service answer them. Steps on this page that download packages, charts or images directly no longer work unless those clients use the fence's services, as drill clusters do. Do not restore production ExternalSecrets, cluster credentials, ArgoCD Applications, webhooks or PV definitions indiscriminately.
 
 ## First-time Setup
 
-1. Run `make lab-host` to install the bridge/firewall and the `restore-lab@pve` provisioning user.
+1. Run `make pve-firewall` and `make drill-fence` to set up the fenced bridge, then `make lab-host` to create the `restore-lab@pve` provisioning user.
 2. Generate a dedicated SSH key, without overwriting an existing one:
 
     ```bash

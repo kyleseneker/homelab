@@ -1,0 +1,14 @@
+version: 0.1
+log:
+  formatter: text
+storage:
+  filesystem:
+    rootdirectory: /var/lib/drill-registry/{{ item.name }}
+  delete:
+    enabled: true
+http:
+  addr: {{ pve_drill_fence_address }}:{{ item.port }}
+  headers:
+    X-Content-Type-Options: [nosniff]
+proxy:
+  remoteurl: {{ item.upstream }}

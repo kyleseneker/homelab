@@ -1,0 +1,16 @@
+---
+- name: Reload drill fence firewall
+  ansible.builtin.systemd:
+    name: drill-fence
+    state: reloaded
+
+- name: Restart chrony
+  ansible.builtin.systemd:
+    name: chrony
+    state: restarted
+
+- name: Restart squid
+  ansible.builtin.systemd:
+    name: squid
+    state: restarted
+    daemon_reload: true
