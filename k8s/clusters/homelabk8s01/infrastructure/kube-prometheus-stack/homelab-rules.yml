@@ -177,6 +177,16 @@ spec:
             summary: "The API server failed to encrypt or decrypt Secrets"
             description: "Secret {{ $labels.transformation_type }} transformations returned errors in the last 10 minutes. Check the aws-encryption-provider pod's log in kube-system and whether AWS KMS is reachable from the control-plane node."
 
+        - alert: KubeAPIServerAuditErrors
+          expr: |
+            sum by (plugin) (increase(apiserver_audit_error_total[10m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The API server is dropping audit events"
+            description: "The {{ $labels.plugin }} audit backend failed to write events in the last 10 minutes. Check free space under /var/log/kubernetes/audit on the control-plane node and the kube-apiserver log."
+
     - name: homelab-backup-health
       rules:
         - alert: VeleroBackupFailed
