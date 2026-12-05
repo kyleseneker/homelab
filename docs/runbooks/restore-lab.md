@@ -2,6 +2,8 @@
 
 The recovery lab uses two disposable VMs on the existing Proxmox host. It runs from a verified Packer template and has passed clean ArgoCD bootstrap, application-data preservation and offsite restore drills. The [recovery backlog](../roadmap/phase-1-foundations.md#12-verify-recovery) tracks the remaining controller, credential and platform recovery checks.
 
+[ADR-037](../decisions/037-disposable-recovery-drills.md) replaces this standing lab with drill clusters built from production's definition for each drill and destroyed afterwards. This page describes the lab until the first of those drills pass.
+
 ## Boundaries
 
 | Resource | Lab allocation |

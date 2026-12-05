@@ -42,8 +42,12 @@ Use the [isolated restore lab](../runbooks/restore-lab.md) for the remaining che
 ## 1.3 Verify Backup and Power Alerts
 
 - [ ] Test UPS monitoring stability and orderly shutdown; record the result
-- [ ] Rebuild the [restore lab](../runbooks/restore-lab.md) from production's cluster definition, with an overlay for addresses, credentials, storage and VM sizing, and retire the lab's own application definitions
-- [ ] Rehearse recovery quarterly and after storage, backup-format, or major application upgrades on the rebuilt lab: recover from S3 alone, run the [ADR-034](../decisions/034-restore-testing.md) checks against it and restore one application in place by the runbook
+- [ ] Fence the drill bridge on the Proxmox host so its only routes out are a read-only pull-through registry cache and a forward proxy that allows the regional AWS KMS endpoint ([ADR-037](../decisions/037-disposable-recovery-drills.md))
+- [ ] Build drill clusters from production's Packer, Terraform, Ansible and ApplicationSet definitions with an overlay for addresses, credentials, storage classes and VM sizes; copy offsite backups onto drill storage with read-only credentials
+- [ ] Push each drill's outcome and phase timings to the Pushgateway and alert when no drill of a kind has passed in 100 days
+- [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook) and the control-plane drill (the runbook's etcd restore on a fresh machine with production's identity and the KMS plugin)
+- [ ] After both drills pass, remove the lab's own application definitions and the lab-specific recovery scripts, tests and runbook sections
+- [ ] Repeat the drills quarterly and after Kubernetes minor upgrades, major etcd, Cilium, Velero or Argo CD upgrades, and backup-format or storage changes
 
 ## 1.4 Add a UPS Network Card
 

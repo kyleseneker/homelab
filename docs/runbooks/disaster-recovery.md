@@ -270,8 +270,9 @@ private output and the verifier scripts to the lab over administrative SSH.
 
 The verifier and the drills below predate Secret encryption. They give the recovered
 API server no route to AWS KMS, so on a snapshot with encrypted Secrets the API
-never reports ready and Secrets cannot be read. Proving decryption in the restore
-lab is the open step of the [encryption roadmap item](../roadmap/phase-2-kubernetes-hardening.md#22-make-least-privilege-real).
+never reports ready and Secrets cannot be read. [ADR-037](../decisions/037-disposable-recovery-drills.md)
+replaces them with drills that follow this runbook on disposable clusters, and its
+first control-plane drill proves decryption.
 
 This proves offsite datastore and API recovery using the backed-up PKI and host
 configuration, without fetching component configuration from production. Node
