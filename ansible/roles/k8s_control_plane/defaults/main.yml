@@ -6,7 +6,7 @@ k8s_control_plane_cilium_version: "1.20.4"
 k8s_control_plane_cilium_values_file: cilium-values.yml
 # ADR-036: Secret encryption through the AWS KMS plugin. Plaintext stays readable
 # only while existing Secrets are being rewritten.
-k8s_control_plane_secrets_encryption: false
+k8s_control_plane_secrets_encryption: true
 k8s_control_plane_secrets_plaintext_readable: false
 k8s_control_plane_kms_plugin_image: "ghcr.io/kyleseneker/aws-encryption-provider:master@sha256:f88ab89d72c75670f0fce9f6380d048af1715451ad23f83c534db779c9bd6249"
 k8s_control_plane_kms_key: alias/etcd-encryption-homelab
