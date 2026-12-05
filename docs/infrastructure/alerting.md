@@ -72,11 +72,27 @@ Defined in `kube-prometheus-stack/homelab-rules.yml` as a standalone `Prometheus
 
 | Alert | Severity | For | Condition |
 |-------|----------|-----|-----------|
-| `VeleroBackupFailed` | critical | -- | Backup failure in the last 24h |
-| `VeleroBackupMissing` | warning | 1h | Daily schedule has no successful backup in 25h (weekly/offsite schedules use 8 days) |
-| `VeleroBackupPartialFailure` | warning | -- | Partial failure in the last 24h |
+| `VeleroBackupFailed` | critical | -- | A Velero backup failed in the last 24h |
+| `VeleroBackupPartialFailure` | warning | -- | A Velero backup partially failed in the last 24h |
+| `VeleroBackupMissing` | warning | 1h | `velero-daily-stateful` has no successful backup in 25h |
+| `VeleroWeeklyBackupMissing` | warning | 1h | `velero-weekly-full-cluster` has no successful backup in 8 days |
+| `VeleroOffsiteBackupMissing` | critical | 1h | `velero-weekly-offsite` has no successful backup in 8 days |
+| `VeleroOffsiteBSLUnavailable` | critical | 15m | The `offsite` backup location is unavailable |
+| `VeleroMetricsAbsent` | critical | 15m | Prometheus scrapes no Velero target |
+| `EtcdBackupFailed` | critical | 5m | An `etcd-backup` Job failed, including its offsite upload |
+| `EtcdBackupStale` | warning | 5m | `etcd-backup` has no successful run in 36h |
+| `MediaConfigBackupFailed` | warning | 5m | A `config-backup-*` Job failed |
+| `MediaConfigBackupStale` | warning | 15m | A `config-backup-*` CronJob has no successful run in 36h |
+| `AuthentikBackupStale` | warning | 30m | `authentik-backup` has no successful run in 30h |
+| `UptimeKumaBackupStale` | warning | 15m | `uptime-kuma-backup` has no successful run in 36h |
+| `VaultSnapshotStale` | warning | 30m | `vault-snapshot` has no verified upload in 30h |
+| `HomeAssistantBackupFailing` | warning | 1h | Home Assistant's last automatic backup succeeded over 36h ago, its last attempt failed or its next scheduled backup is overdue |
+| `MediaConfigBackupVolumeUnmounted`, `UptimeKumaBackupVolumeUnmounted`, `HomeAssistantBackupVolumeUnmounted` | warning | 30m | The holder Deployment that keeps a dump volume mounted for Velero has no available replica |
+| `AuthentikBackupVolumeUnmounted` | warning | 15m | The same, for `authentik-backup-holder` |
 
 Requires Velero metrics to be enabled (`metrics.serviceMonitor.enabled: true` in the Velero Helm values).
+
+To drill the failure alerts end to end, create a Job from the backup CronJob under a name its rule matches, such as `config-backup-drill` or `etcd-backup-drill`, with the data volumes removed and the command replaced by `exit 1`. The alert fires five minutes after the Job fails and resolves once the Job is deleted. The other alerts wait on time passing, so post them to Alertmanager's `/api/v2/alerts` with their rule's labels and annotations and an `endsAt` a few minutes out. Check delivery on Alertmanager's `alertmanager_notifications_total{integration="slack"}` and `alertmanager_notifications_failed_total` counters. Every alert should send one firing and one resolved notification.
 
 ### Restore Tests
 
