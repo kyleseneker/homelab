@@ -21,7 +21,7 @@ Production and shared image defaults use Kubernetes 1.35.10. The lab runs 1.36.5
 - [ ] Measure egress and management reachability before tightening policies in working namespaces.
 - [ ] Inventory provisioning API-token permissions, endpoint TLS trust and floating tool/runtime versions; reduce broad credentials and replace trust bypasses with configured CA trust.
 - [ ] Verify Secret rotation updates dependent workloads, including reloads or restarts where required.
-- [ ] Encrypt Secrets at rest in etcd with a KMS provider whose key lives outside the cluster. Every etcd snapshot, the offsite copy included, holds Secrets in plain form, among them bootstrap credentials that never pass through Vault. A key kept on the control-plane node would land in the control-plane archive beside the snapshot. Rewrite existing Secrets afterwards and rehearse an etcd restore with the provider in place.
+- [ ] Encrypt Secrets at rest in etcd with a KMS provider whose key lives outside the cluster ([ADR-036](../decisions/036-etcd-secret-encryption.md)). Every etcd snapshot, the offsite copy included, holds Secrets in plain form, among them bootstrap credentials that never pass through Vault. Rewrite existing Secrets afterwards and rehearse an etcd restore with the provider in place.
 - [ ] Evaluate an image registry allowlist after enumerating the current image sources. A permitted registry is not proof of trustworthy provenance.
 
 ## 2.3 Budget resources and maintenance
