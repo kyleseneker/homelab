@@ -8,17 +8,13 @@
     get configmap kubeadm-config -o jsonpath={.data.ClusterConfiguration}
   register: k8s_control_plane_stored_config
   changed_when: false
-
-- name: Read the rendered kubeadm configuration
-  ansible.builtin.slurp:
-    src: /etc/kubernetes/kubeadm-config.yml
-  register: k8s_control_plane_rendered_config
+  check_mode: false
 
 - name: Select the stored and rendered API server settings
   ansible.builtin.set_fact:
     k8s_control_plane_stored_cluster: "{{ k8s_control_plane_stored_config.stdout | from_yaml }}"
     k8s_control_plane_apiserver: >-
-      {{ (k8s_control_plane_rendered_config.content | b64decode | from_yaml_all
+      {{ (lookup('ansible.builtin.template', 'kubeadm-config.yml.j2') | from_yaml_all
       | selectattr('kind', 'equalto', 'ClusterConfiguration') | first).apiServer }}
 
 - name: Refuse to drop Secret encryption from a running cluster
@@ -31,8 +27,18 @@
       every Secret first if encryption has to come off (https://kubernetes.io/docs/tasks/administer-cluster/decrypt-data/).
     quiet: true
 
+- name: Report that a real run would reconfigure the API server
+  ansible.builtin.debug:
+    msg: The API server settings differ from the stored cluster configuration.
+  when:
+    - ansible_check_mode
+    - k8s_control_plane_stored_cluster.apiServer | default({}) != k8s_control_plane_apiserver
+  changed_when: true
+
 - name: Reconfigure the running API server
-  when: k8s_control_plane_stored_cluster.apiServer | default({}) != k8s_control_plane_apiserver
+  when:
+    - not ansible_check_mode
+    - k8s_control_plane_stored_cluster.apiServer | default({}) != k8s_control_plane_apiserver
   vars:
     k8s_control_plane_desired_cluster: "{{ k8s_control_plane_stored_cluster | combine({'apiServer': k8s_control_plane_apiserver}) }}"
     k8s_control_plane_kubectl: kubectl --kubeconfig=/etc/kubernetes/admin.conf --request-timeout=5s
