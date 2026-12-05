@@ -32,12 +32,10 @@ Production and shared image defaults use Kubernetes 1.35.10. The lab runs 1.36.5
 - [ ] Apply topology spread to multi-replica stateless services when placement can improve availability. Respect node affinity and local storage.
 - [ ] Verify certificate readiness, expiry and missing metrics alerts independently.
 
-## 2.4 Move Garage into its own namespace
+## 2.4 Watch object storage use
 
-[ADR-039](../decisions/039-shared-object-storage.md) makes Garage shared object storage in a `garage` namespace.
+Garage runs as shared object storage in its own namespace ([ADR-039](../decisions/039-shared-object-storage.md)), but nothing yet shows how full each bucket is.
 
-- [ ] Move Garage, its secrets and its setup job to `garage`. Rebind its three retained volumes to claims there instead of copying them, and repoint Velero's local location and Loki at the new endpoint.
-- [ ] Deny ingress to the namespace by default. Allow Velero, its node agents and Loki to the S3 port and Prometheus to the admin port, and exclude the namespace from Velero's schedules.
 - [ ] Add a usage job with an admin token scoped to bucket reads. Push each bucket's size and quota to the Pushgateway, and alert when a bucket passes 80% of its quota.
 
 ## Definition of Done

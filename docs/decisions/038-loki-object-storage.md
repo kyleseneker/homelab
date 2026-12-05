@@ -47,5 +47,6 @@ Follow Grafana's production layout: chunks and the index in object storage, the 
 - Loki is tied to one worker. If that node is lost, logs not yet flushed from the write-ahead log are lost; flushed logs survive in Garage, and a replacement pod starts with an empty log.
 - Velero no longer captures Loki's data, because it backed up the NFS volume and does not back up Garage. Logs are operational data with a 7-day retention, so they are not backed up.
 - A long Garage outage holds chunks in memory and in the write-ahead log until flushes succeed, so Loki's memory grows with the outage.
+- Loki cannot start while Garage is unreachable: its compactor exits during startup, so a Loki restart during a Garage outage crash-loops until Garage returns.
 - `local-path` volumes report no capacity series, so node disk alerts cover the write-ahead log's volume.
 - The cutover stops Loki while the chunks are copied. Alloy retries for a few minutes before dropping batches, so a short window may lose some logs and fire `AlloyLogsDropped`.
