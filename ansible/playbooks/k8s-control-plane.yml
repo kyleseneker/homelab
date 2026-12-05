@@ -1,0 +1,8 @@
+---
+# The control-plane role alone, for API server and KMS plugin changes without
+# the other node roles in k8s-cluster.yml.
+- name: Configure the Kubernetes control plane
+  hosts: control_plane
+  become: true
+  roles:
+    - k8s_control_plane

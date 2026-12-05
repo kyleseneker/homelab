@@ -21,6 +21,16 @@
       {{ (k8s_control_plane_rendered_config.content | b64decode | from_yaml_all
       | selectattr('kind', 'equalto', 'ClusterConfiguration') | first).apiServer }}
 
+- name: Refuse to drop Secret encryption from a running cluster
+  ansible.builtin.assert:
+    that: >-
+      'encryption-provider-config' in (k8s_control_plane_apiserver.extraArgs | default([]) | map(attribute='name'))
+      or 'encryption-provider-config' not in (k8s_control_plane_stored_cluster.apiServer.extraArgs | default([]) | map(attribute='name'))
+    fail_msg: >-
+      This cluster encrypts Secrets, so k8s_control_plane_secrets_encryption must stay true. Decrypt
+      every Secret first if encryption has to come off (https://kubernetes.io/docs/tasks/administer-cluster/decrypt-data/).
+    quiet: true
+
 - name: Reconfigure the running API server
   when: k8s_control_plane_stored_cluster.apiServer | default({}) != k8s_control_plane_apiserver
   vars:
