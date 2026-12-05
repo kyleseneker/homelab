@@ -15,7 +15,7 @@ kube-prometheus-stack provides a comprehensive cluster monitoring solution, bund
 
 ### Prometheus
 
-- **Retention**: 15 days or 15GB of persisted blocks, whichever limit is reached first (WAL/head need extra space)
+- **Retention**: 30 days or 18GB of persisted blocks, whichever limit is reached first (WAL/head need extra space)
 - **Storage**: 20Gi PVC using the `local-path` StorageClass; node-pinned and without a filesystem quota
 - **Ingress**: `prometheus.home.seneker.io`
 - **Service discovery**: `serviceMonitorSelector` and `podMonitorSelector` are configured to match all monitors across all namespaces, not just those created by the Helm chart. `Probe` and `ScrapeConfig` resources use the chart's default selector and need the `release: kube-prometheus-stack` label.

@@ -165,7 +165,7 @@ Each application has its own PVC for configuration and database storage. Every *
 
 | Component | PVC | StorageClass | Size | Purpose |
 |-----------|-----|--------------|------|---------|
-| Prometheus | `prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | `local-path` | 20Gi | Metrics time-series data (15d retention) |
+| Prometheus | `prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | `local-path` | 20Gi | Metrics time-series data (30d retention) |
 | Loki | `storage-loki-0` | `local-path` | 10Gi | Write-ahead log and working files; chunks and index live in Garage |
 | Grafana | `kube-prometheus-stack-grafana` | `nfs-client` | 2Gi | Dashboards and data source configuration |
 | Garage | `garage-data` | `nfs-client` | 50Gi | S3 object storage: Velero's local backups and Loki's chunks |
@@ -176,6 +176,6 @@ Each application has its own PVC for configuration and database storage. Every *
 | Vault | `vault-raft-data` | `local-path` | 1Gi | Integrated (Raft) storage for KV v2 secrets |
 | Vault | `data-vault-0` | `nfs-client` | 1Gi | Retained pre-Raft file backend; unmounted |
 
-Prometheus is on `local-path` because heavy random TSDB I/O over NFS degrades queries and risks corruption. The trade-off is that it is pinned to a single node and outside the data backup path. Persisted TSDB blocks have 15GB size retention as well as the 15-day time limit; the WAL/head need additional space and the PVC size is not a filesystem quota.
+Prometheus is on `local-path` because heavy random TSDB I/O over NFS degrades queries and risks corruption. The trade-off is that it is pinned to a single node and outside the data backup path. Persisted TSDB blocks have 18GB size retention as well as the 30-day time limit; the WAL/head need additional space and the PVC size is not a filesystem quota.
 
 Loki's write-ahead log is on `local-path` for a similar reason: it holds files open for long periods, and a NAS reboot once left it with a stale NFS file handle. Its chunks and index reach the NAS through Garage's S3 API instead ([ADR-038](../decisions/038-loki-object-storage.md)).

@@ -31,7 +31,7 @@ flowchart LR
 
 | Component | Purpose | Deployment | Storage |
 |-----------|---------|-----------|---------|
-| Prometheus | Metrics collection, storage, and rule evaluation | StatefulSet | 20Gi PVC (`local-path`), 15d/15GB block retention |
+| Prometheus | Metrics collection, storage, and rule evaluation | StatefulSet | 20Gi PVC (`local-path`), 30d/18GB block retention |
 | Grafana | Dashboards and visualization for metrics and logs | Deployment | 2Gi PVC (`nfs-client`) |
 | Alertmanager | Alert routing, grouping, and notification | StatefulSet | Ephemeral |
 | Node Exporter | Host-level hardware and OS metrics | DaemonSet | None |
@@ -54,7 +54,7 @@ Prometheus is deployed via the `kube-prometheus-stack` Helm chart and serves as 
 
 | Setting | Value |
 |---------|-------|
-| Retention | 15 days or 15GB of persisted blocks, whichever is reached first |
+| Retention | 30 days or 18GB of persisted blocks, whichever is reached first |
 | Storage | 20Gi PVC (`local-path`) |
 | Access | `prometheus.home.seneker.io` |
 
@@ -70,7 +70,7 @@ Prometheus scrapes metrics from:
 - **Application metrics** -- Targets declared by ServiceMonitor or PodMonitor resources; scrape annotations alone are not a configured discovery mechanism
 
 !!! warning "Prometheus storage is node-pinned and unbacked"
-    The TSDB lives on a `local-path` volume, so it is tied to whichever node first bound it, has no filesystem quota, and is excluded from Velero (Kopia cannot read `hostPath`). Losing that node loses all metrics history. This is a deliberate trade against the query performance and corruption risk of running a TSDB over NFS. Size retention limits persisted blocks to 15GB; the WAL and in-memory head persisted on disk still need additional space, so node disk alerts remain necessary.
+    The TSDB lives on a `local-path` volume, so it is tied to whichever node first bound it, has no filesystem quota, and is excluded from Velero (Kopia cannot read `hostPath`). Losing that node loses all metrics history. This is a deliberate trade against the query performance and corruption risk of running a TSDB over NFS. Size retention limits persisted blocks to 18GB; the WAL and in-memory head persisted on disk still need additional space, so node disk alerts remain necessary.
 
 ### Endpoint Probes
 
@@ -261,7 +261,7 @@ flowchart TD
     router["Dream Router\nUniFi controller"]
 
     subgraph monitoring["monitoring Namespace"]
-        prom["Prometheus\n15d retention\n20Gi"]
+        prom["Prometheus\n30d retention\n20Gi"]
         loki["Loki\n168h retention\nchunks in Garage"]
         grafana["Grafana"]
         am["Alertmanager"]

@@ -2,10 +2,10 @@ crds:
   enabled: true
 prometheus:
   prometheusSpec:
-    retention: 15d
+    retention: 30d
     # local-path PVC size is not a quota. Bound persisted blocks and leave
     # headroom for the WAL/head, which this retention limit does not cap.
-    retentionSize: 15GB
+    retentionSize: 18GB
     resources:
       requests:
         cpu: 200m
