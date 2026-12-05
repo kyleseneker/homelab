@@ -23,13 +23,21 @@ def export(outputs, destination):
     kms = {'AWS_ACCESS_KEY_ID': value('aws_access_key_id'),
            'AWS_SECRET_ACCESS_KEY': value('aws_secret_access_key'),
            'AWS_REGION': region, 'VAULT_AWSKMS_SEAL_KEY_ID': value('kms_key_id')}
-    access = value('velero_offsite_access_key_id')
-    secret = value('velero_offsite_secret_access_key')
+    etcd_arn = value('etcd_encryption_key_arn')
+    if etcd_arn.split(':')[:4] != arn[:4]:
+        raise ValueError('Expected the etcd encryption key in the same account and region')
     metadata = {'region': region, 'bucket': value('velero_offsite_bucket_name'),
+                'etcd_encryption_key_arn': etcd_arn,
                 'credential_source': 'HCP Terraform homelab-aws'}
+
+    def credentials(prefix):
+        return ('[default]\naws_access_key_id = ' + value(prefix + '_access_key_id')
+                + '\naws_secret_access_key = ' + value(prefix + '_secret_access_key') + '\n')
+
     contents = {
         'vault-kms.env': ''.join(k + '=' + v + '\n' for k, v in kms.items()),
-        'velero-offsite.credentials': '[default]\naws_access_key_id = ' + access + '\naws_secret_access_key = ' + secret + '\n',
+        'velero-offsite.credentials': credentials('velero_offsite'),
+        'etcd-encryption.credentials': credentials('etcd_encryption'),
         'metadata.json': json.dumps(metadata, indent=2) + '\n',
     }
     # Validate everything before creating files; never overwrite an existing export.

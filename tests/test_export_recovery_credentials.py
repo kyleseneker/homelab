@@ -16,7 +16,10 @@ class ExportRecoveryTests(unittest.TestCase):
                   'aws_secret_access_key': 'kms-secret-fixture',
                   'velero_offsite_access_key_id': 's3-fixture',
                   'velero_offsite_secret_access_key': 's3-secret-fixture',
-                  'velero_offsite_bucket_name': 'fixture-bucket'}
+                  'velero_offsite_bucket_name': 'fixture-bucket',
+                  'etcd_encryption_key_arn': 'arn:aws:kms:us-east-1:123456789012:key/etcd-fixture',
+                  'etcd_encryption_access_key_id': 'etcd-fixture',
+                  'etcd_encryption_secret_access_key': 'etcd-secret-fixture'}
         return {k: {'value': v} for k, v in values.items()}
 
     def test_private_complete_export_and_no_overwrite(self):
@@ -26,7 +29,11 @@ class ExportRecoveryTests(unittest.TestCase):
             self.assertEqual(target.stat().st_mode & 0o777, 0o700)
             for path in target.iterdir():
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-            self.assertEqual(json.loads((target / 'metadata.json').read_text())['region'], 'us-east-1')
+            metadata = json.loads((target / 'metadata.json').read_text())
+            self.assertEqual(metadata['region'], 'us-east-1')
+            self.assertEqual(metadata['etcd_encryption_key_arn'], 'arn:aws:kms:us-east-1:123456789012:key/etcd-fixture')
+            self.assertEqual((target / 'etcd-encryption.credentials').read_text(),
+                             '[default]\naws_access_key_id = etcd-fixture\naws_secret_access_key = etcd-secret-fixture\n')
             before = {p.name: p.read_bytes() for p in target.iterdir()}
             with self.assertRaises(FileExistsError):
                 MODULE.export(self.outputs(), target)
@@ -37,6 +44,15 @@ class ExportRecoveryTests(unittest.TestCase):
             target = Path(parent) / 'credentials'
             outputs = self.outputs()
             outputs['aws_secret_access_key']['value'] = 'bad\ninjected=value'
+            with self.assertRaises(ValueError):
+                MODULE.export(outputs, target)
+            self.assertFalse(target.exists())
+
+    def test_etcd_key_from_another_region_is_refused(self):
+        with tempfile.TemporaryDirectory() as parent:
+            target = Path(parent) / 'credentials'
+            outputs = self.outputs()
+            outputs['etcd_encryption_key_arn']['value'] = 'arn:aws:kms:us-west-2:123456789012:key/etcd-fixture'
             with self.assertRaises(ValueError):
                 MODULE.export(outputs, target)
             self.assertFalse(target.exists())
