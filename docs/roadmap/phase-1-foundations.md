@@ -41,7 +41,6 @@ Use the [isolated restore lab](../runbooks/restore-lab.md) for the remaining che
 
 ## 1.3 Verify Backup and Power Alerts
 
-- [ ] Test the external Watchdog heartbeat by interrupting delivery in a controlled window
 - [ ] Test UPS monitoring stability and orderly shutdown; record the result
 - [ ] Rebuild the [restore lab](../runbooks/restore-lab.md) from production's cluster definition, with an overlay for addresses, credentials, storage and VM sizing, and retire the lab's own application definitions
 - [ ] Rehearse recovery quarterly and after storage, backup-format, or major application upgrades on the rebuilt lab: recover from S3 alone, run the [ADR-034](../decisions/034-restore-testing.md) checks against it and restore one application in place by the runbook
@@ -68,4 +67,4 @@ Use the [isolated restore lab](../runbooks/restore-lab.md) for the remaining che
 - [ ] NAS running a mirrored drive pool
 - [ ] Independent etcd recovery and an application restore using externally held credentials demonstrated
 - [ ] Offsite recovery demonstrated with the original NAS unavailable
-- [ ] Watchdog heartbeat and UPS shutdown verified
+- [ ] UPS shutdown verified

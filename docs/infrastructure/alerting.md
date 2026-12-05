@@ -44,7 +44,7 @@ The ExternalSecret syncs `alertmanager-slack-webhook` from Vault into the `monit
 | Repeat interval | 4h |
 | Inhibition | Critical suppresses warning for same alert+namespace |
 
-The `Watchdog` alert is sent every minute to the heartbeat URL from Vault. The external heartbeat service must be configured to notify on missing pings and tested by interrupting delivery. `InfoInhibitor` goes to the null receiver.
+The `Watchdog` alert is sent every minute to the heartbeat URL from Vault, a healthchecks.io check with a 5-minute period and 10-minute grace that emails when pings stop. To test it, silence `Watchdog` in Alertmanager for longer than both together, confirm `alertmanager_notifications_total{integration="webhook"}` stops rising and the down email arrives, then expire the silence and wait for the up email. `InfoInhibitor` goes to the null receiver.
 
 ## Custom Homelab Rules
 
