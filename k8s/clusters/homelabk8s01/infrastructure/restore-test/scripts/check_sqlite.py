@@ -5,7 +5,7 @@ import sqlite3
 import sys
 
 
-def check(path, required, reported, strict_foreign_keys, queries=None):
+def check(path, required, reported, strict_foreign_keys, queries=None, rolling=()):
     try:
         mtime = os.stat(path).st_mtime
         with closing(sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)) as connection:
@@ -22,7 +22,7 @@ def check(path, required, reported, strict_foreign_keys, queries=None):
         return {"error": type(error).__name__}, False
     missing = [table for table in required if table not in counts]
     rows = {table: counts[table] for table in [*required, *reported] if table in counts}
-    total = sum(counts.values())
+    total = sum(count for table, count in counts.items() if table not in rolling)
     passed = (integrity == ["ok"] and not missing and total > 0
               and all(counts[table] > 0 for table in required)
               and (not strict_foreign_keys or not foreign))
@@ -41,6 +41,7 @@ def names(value):
 
 if __name__ == "__main__":
     queries = json.loads(sys.argv[5]) if len(sys.argv) > 5 else None
-    report, passed = check(sys.argv[1], names(sys.argv[2]), names(sys.argv[3]), sys.argv[4] == "1", queries)
+    rolling = names(sys.argv[6]) if len(sys.argv) > 6 else []
+    report, passed = check(sys.argv[1], names(sys.argv[2]), names(sys.argv[3]), sys.argv[4] == "1", queries, rolling)
     print(json.dumps(report))
     sys.exit(0 if passed else 1)

@@ -62,6 +62,8 @@ TARGETS = [
            app=pvr_app("radarr", 7878, "v3", "movie", "Movies")),
     target("prowlarr", "media", "config-backups", "sqlite", "prowlarr/prowlarr.db",
            require=["VersionInfo"], report=["Indexers", "Applications"],
+           # Prowlarr prunes old History, so that table's size follows recent search activity.
+           rolling=["History"],
            app=pvr_app("prowlarr", 9696, "v1", "applications", "Applications")),
     target("bazarr", "media", "config-backups", "sqlite", "bazarr/db/bazarr.db",
            report=["table_shows", "table_movies"],
@@ -226,7 +228,7 @@ def check_command(target, scripts):
     if target["kind"] == "sqlite":
         return ["python3", "-c", scripts["check_sqlite"], path, ",".join(target.get("require", [])),
                 ",".join(target.get("report", [])), "1" if target.get("strict_foreign_keys") else "0",
-                json.dumps(target.get("queries", {}))]
+                json.dumps(target.get("queries", {})), ",".join(target.get("rolling", []))]
     if target["kind"] == "zip":
         return ["python3", "-c", scripts["check_zip"], path, target["inner"], "/work",
                 ",".join(target.get("report", []))]

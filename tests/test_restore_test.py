@@ -84,10 +84,11 @@ class Pods(unittest.TestCase):
 
     def test_each_kind_runs_its_own_check(self):
         self.assertEqual(self.command('sonarr'), ['python3', '-c', 'S', '/backup/sonarr/sonarr.db',
-                                                  'Series', 'Episodes,EpisodeFiles', '1', '{}'])
+                                                  'Series', 'Episodes,EpisodeFiles', '1', '{}', ''])
         self.assertEqual(self.command('jellyfin'), ['python3', '-c', 'S', '/backup/jellyfin/data/data/jellyfin.db',
-                                                    '', '', '0', '{}'])
-        self.assertEqual(self.command('uptime-kuma')[-1], '{}')
+                                                    '', '', '0', '{}', ''])
+        self.assertEqual(self.command('prowlarr')[-1], 'History')
+        self.assertEqual(self.command('uptime-kuma')[-2:], ['{}', ''])
         self.assertEqual(self.command('tdarr'), ['python3', '-c', 'Z', '/backup/tdarr/latest.zip',
                                                  'DB2/SQL/database.db', '/work',
                                                  'librarysettingsjsondb,flowsjsondb,variablesjsondb,filejsondb'])
@@ -716,6 +717,11 @@ class Sqlite(Scratch):
         self.assertEqual(report['rows'], {'Series': 2, 'Episodes': 1})
         self.assertEqual(report['total_rows'], 3)
         self.assertAlmostEqual(report['mtime'], self.path.stat().st_mtime)
+
+    def test_rolling_tables_stay_out_of_the_total(self):
+        report, passed = check_sqlite.check(self.path, [], [], False, rolling=['Episodes'])
+        self.assertTrue(passed)
+        self.assertEqual(report['total_rows'], 2)
 
     def test_an_empty_required_table_fails(self):
         self.database(self.path, 'DELETE FROM "Episodes"; DELETE FROM "Series";')

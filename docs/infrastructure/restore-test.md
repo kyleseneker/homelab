@@ -120,7 +120,7 @@ Both policies are generated as native ValidatingAdmissionPolicies. `tests/kyvern
 | `restore_test_fence_passed{fence}` | 1 or 0 per fence |
 | `restore_test_dump_age_seconds` | How long before the backup the dump was written |
 | `restore_test_rows{table}` | Row counts of the target's named tables |
-| `restore_test_total_rows` | Rows across every table of a restored SQLite database |
+| `restore_test_total_rows` | Rows across every table of a restored SQLite database, except tables the app prunes on a schedule (Prowlarr's `History`) |
 | `restore_test_foreign_key_violations` | SQLite `foreign_key_check` findings |
 | `restore_test_expected_failure{tier}` | 1 for a listed tier that still fails |
 | `restore_test_expected_failure_resolved{tier}` | 1 for a listed tier that now passes |
