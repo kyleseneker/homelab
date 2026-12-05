@@ -6,8 +6,7 @@ Accepted
 
 ## Context
 
-[ADR-011](011-observability-stack.md) runs Loki as a single binary with filesystem
-storage, installed from the `loki` chart at `https://grafana.github.io/helm-charts`.
+[ADR-011](011-observability-stack.md) runs Loki as a single binary, installed from the `loki` chart at `https://grafana.github.io/helm-charts`.
 That chart was built from the Loki repository through its 6.x releases. The
 open-source chart moved to the
 [grafana-community/helm-charts](https://github.com/grafana-community/helm-charts)

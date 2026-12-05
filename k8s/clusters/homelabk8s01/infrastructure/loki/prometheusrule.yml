@@ -9,29 +9,28 @@ spec:
   groups:
     - name: loki-storage
       rules:
-        - alert: LokiStorageHigh
+        # A NAS reboot pauses Garage for up to about seven minutes; this outlasts it.
+        - alert: LokiChunkFlushFailures
           expr: |
-            kubelet_volume_stats_used_bytes{namespace="monitoring", persistentvolumeclaim=~"storage-loki.*"}
-            / kubelet_volume_stats_capacity_bytes{namespace="monitoring", persistentvolumeclaim=~"storage-loki.*"}
-            > 0.80
-          for: 15m
+            sum(increase(loki_ingester_chunks_flush_failures_total{namespace="monitoring"}[15m])) > 0
+          for: 30m
           labels:
             severity: warning
           annotations:
-            summary: Loki storage usage above 80%
+            summary: Loki cannot flush chunks to Garage
             description: >-
-              Loki PVC {{ $labels.persistentvolumeclaim }} is {{ $value | humanizePercentage }} full.
-              Verify the compactor is running and retention is enforced.
-        - alert: LokiStorageCritical
+              Loki has been failing chunk flushes for over 30 minutes. Unflushed logs stay in memory and the
+              write-ahead log until a flush succeeds. Check Garage, the loki bucket's quota and Loki's logs.
+        - alert: LokiCompactorStalled
           expr: |
-            kubelet_volume_stats_used_bytes{namespace="monitoring", persistentvolumeclaim=~"storage-loki.*"}
-            / kubelet_volume_stats_capacity_bytes{namespace="monitoring", persistentvolumeclaim=~"storage-loki.*"}
-            > 0.90
-          for: 15m
+            time() - max(loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds{namespace="monitoring"}) > 7200
+            or
+            time() - max(loki_compactor_apply_retention_last_successful_run_timestamp_seconds{namespace="monitoring"}) > 7200
+          for: 30m
           labels:
-            severity: critical
+            severity: warning
           annotations:
-            summary: Loki storage usage above 90%
+            summary: Loki's compactor has stopped completing runs
             description: >-
-              Loki PVC {{ $labels.persistentvolumeclaim }} is {{ $value | humanizePercentage }} full.
-              Immediate action needed to prevent log ingestion failures.
+              Loki has not finished a compaction or retention run in over two hours. The index grows and logs
+              older than seven days stay in the loki bucket until it recovers. Check Loki's compactor logs.

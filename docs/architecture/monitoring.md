@@ -36,7 +36,7 @@ flowchart LR
 | Alertmanager | Alert routing, grouping, and notification | StatefulSet | Ephemeral |
 | Node Exporter | Host-level hardware and OS metrics | DaemonSet | None |
 | kube-state-metrics | Kubernetes object state metrics | Deployment | None |
-| Loki | Log aggregation and querying | StatefulSet (single-binary) | 10Gi PVC (`nfs-client`), 168h retention |
+| Loki | Log aggregation and querying | StatefulSet (single-binary) | Chunks in Garage, 10Gi `local-path` write-ahead log, 168h retention |
 | Alloy | Pod log collection and shipping | DaemonSet | None (streams to Loki) |
 | Exportarr | Prometheus metrics exporter for *arr apps | Multi-Deployment (one per target) | None |
 | NUT Exporter | UPS metrics from the CyberPower unit via NUT | Deployment | None |
@@ -120,12 +120,12 @@ Loki runs in **single-binary mode**, combining all Loki components (distributor,
 |---------|-------|
 | Mode | Single-binary (monolithic) |
 | Retention | 168 hours (7 days) |
-| Storage | 10Gi PVC (`nfs-client`), filesystem backend |
+| Storage | Chunks and index in Garage's `loki` bucket; write-ahead log on a 10Gi `local-path` claim |
 | Access | Via Grafana data source |
 | Alerting | Ruler sends LogQL alerts to Alertmanager |
 
-!!! info "Filesystem Backend"
-    Loki uses the local filesystem (backed by NFS PVC) for chunk and index storage. This avoids the need for an external object store while providing persistence across pod restarts.
+!!! info "Object Storage"
+    Loki keeps its chunks and index in Garage, the cluster's S3-compatible store, and only its write-ahead log and working files on local disk ([ADR-038](../decisions/038-loki-object-storage.md)). Incoming logs never wait on the NAS. A NAS pause delays flushes to Garage, and Loki retries them.
 
 ### Alloy
 
@@ -262,7 +262,7 @@ flowchart TD
 
     subgraph monitoring["monitoring Namespace"]
         prom["Prometheus\n15d retention\n20Gi"]
-        loki["Loki\n168h retention\n10Gi"]
+        loki["Loki\n168h retention\nchunks in Garage"]
         grafana["Grafana"]
         am["Alertmanager"]
         ksm["kube-state-metrics"]

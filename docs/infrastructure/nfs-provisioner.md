@@ -24,11 +24,13 @@ The NFS Provisioner dynamically creates PersistentVolumes backed by an NFS share
 
 `nfs-client` is the default StorageClass, so any PVC without an explicit `storageClassName` is fulfilled by this provisioner. It is used extensively across the cluster:
 
-- Application configuration volumes (Sonarr, Radarr, Jellyfin, etc.)
-- Prometheus time-series data (20Gi)
+- Backup staging and dump volumes (`config-backups`, `authentik-backups`, `home-assistant-backups`, `uptime-kuma-backups`, `etcd-snapshots`)
+- Authentik's PostgreSQL data (5Gi)
 - Grafana dashboards and plugin storage (2Gi)
-- Loki log data (10Gi)
-- Garage object data (50Gi) and metadata snapshots (1Gi)
+- Garage object data (50Gi), which holds Velero's local backups and Loki's chunks, and its metadata snapshots (1Gi)
+- qBittorrent and Gluetun configuration, Recyclarr state and the Pushgateway's persistence
+
+SQLite-backed application configuration, Prometheus, Loki's write-ahead log, Vault's Raft storage and Garage's metadata use `local-path` instead ([ADR-006](../decisions/006-nfs-local-path-storage.md)).
 
 The provisioner must be running before the monitoring stack, backup services, or applications request PVCs. Nothing enforces that -- a PVC created first simply stays Pending until the provisioner appears.
 

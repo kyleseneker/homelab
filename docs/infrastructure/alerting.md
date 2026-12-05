@@ -64,6 +64,8 @@ Defined in `kube-prometheus-stack/homelab-rules.yml` as a standalone `Prometheus
 | `AuthentikDown` | critical | 5m | Authentik server deployment has 0 replicas |
 | `LokiDown` | critical | 5m | Loki scrape target is unreachable |
 | `AlloyLogsDropped` | warning | 15m | An Alloy collector keeps dropping log entries Loki failed to accept, labelled with the reason. Short drops under about five minutes don't fire |
+| `LokiChunkFlushFailures` | warning | 30m | Loki keeps failing to flush chunks to Garage, including when the `loki` bucket is full. A NAS reboot's pause doesn't fire |
+| `LokiCompactorStalled` | warning | 30m | Loki has not completed a compaction or retention run in two hours |
 | `NFSStorageLow` | warning | 15m | Any PVC usage above 85% |
 | `CertificateExpiringSoon` | warning | 1h | cert-manager certificate expires within 14 days |
 | `CertificateNotReady` | warning | 15m | Certificate Ready condition is false, including failed initial issuance |

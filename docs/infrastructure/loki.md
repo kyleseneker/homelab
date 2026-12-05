@@ -16,9 +16,12 @@ Loki is a log aggregation system designed for efficiency, storing log streams wi
 - **Deployment mode**: `Monolithic` (the single binary; formerly `SingleBinary`) with 1 replica
 - **Authentication**: Disabled (`auth_enabled: false`)
 - **Replication factor**: 1
-- **Schema**: v13 with TSDB store, filesystem-based `object_store`, and a 24-hour index period
+- **Schema**: v13 with TSDB store, the `s3` object store and a 24-hour index period
 - **Retention**: 168 hours (7 days)
-- **Storage**: 10Gi PVC using the `nfs-client` StorageClass
+- **Object storage**: Chunks, the TSDB index and delete requests live in Garage's `loki` bucket at `garage.backups.svc.cluster.local:3900` (path-style, region `garage`), under a 20 GiB quota ([ADR-038](../decisions/038-loki-object-storage.md)). The bucket's own key comes from ExternalSecret `loki-s3-credentials` (Vault `infrastructure/garage`) and is expanded into the config at startup.
+- **Local disk**: The 10Gi `local-path` claim `storage-loki-0` at `/var/loki` holds the write-ahead log, the TSDB head and index cache, and the compactor's scratch space. The claim pins Loki to one node. The ingester flushes its chunks to Garage on shutdown; after a crash it replays them from the write-ahead log.
+- **Network**: Beyond the namespace defaults, Loki may reach only Garage's S3 port.
+- **Backups**: None. Velero skips the claim (`backup.velero.io/backup-volumes-excludes`) and does not back up Garage's buckets, and logs are kept only 7 days.
 - **Caches**: Both `chunksCache` and `resultsCache` are disabled (not needed at homelab scale)
 - **Gateway**: Disabled
 - **Backend/read/write replicas**: 0 (all handled by the single binary)
@@ -43,6 +46,8 @@ Users query logs through Grafana Explore using LogQL.
 Alloy depends on Loki being available to accept writes. Nothing sequences the two -- Alloy buffers and retries until Loki is ready.
 
 Loki's metrics carry `app_instance="loki"` from the ServiceMonitor; chart 18 replaced the earlier `cluster` label.
+
+`LokiDown` covers the process and `AlloyLogsDropped` covers rejected pushes. `LokiChunkFlushFailures` fires when flushes to Garage keep failing, which is also how a full bucket shows up, and `LokiCompactorStalled` when compaction or retention stops completing.
 
 ## Upgrades
 

@@ -21,22 +21,22 @@ Loki's chart comes from the grafana-community repository ([ADR-027](027-loki-com
 - **Promtail**: Grafana's original log shipper. Replaced by Alloy, which is Grafana's recommended successor with OpenTelemetry-compatible pipelines and the same Loki write capability.
 - **Fluentd / Fluent Bit**: General-purpose log shippers. More flexible but require more configuration for Kubernetes metadata enrichment and Loki output formatting. Alloy's native Kubernetes service discovery handles this with less config.
 - **Elastic Stack (EFK)**: Powerful search and analytics but extremely resource-hungry. Elasticsearch alone would consume more memory than the entire monitoring namespace budget.
-- **Loki distributed mode**: Horizontally scalable with separate read/write/backend components. Requires an S3-compatible object store. Single-binary mode is sufficient for the cluster's log volume and avoids the extra complexity.
+- **Loki distributed mode**: Horizontally scalable with separate read/write/backend components. Single-binary mode is sufficient for the cluster's log volume and avoids the extra complexity.
 
 ## Rationale
 
 - **kube-prometheus-stack**: Ships with curated Grafana dashboards, Prometheus recording rules, and alerting rules for Kubernetes internals. Provides production-grade monitoring out of the box without assembling individual components.
-- **Loki single-binary**: Minimal resource footprint with filesystem-backed storage on NFS. No object store required. Suitable for the cluster's log volume with 168-hour (7-day) retention.
+- **Loki single-binary**: Minimal resource footprint, with chunks in object storage and the write-ahead log on local disk ([ADR-038](038-loki-object-storage.md)). Suitable for the cluster's log volume with 168-hour (7-day) retention.
 - **Alloy as log collector**: Grafana's recommended replacement for Promtail. Provides Kubernetes pod log discovery with automatic label enrichment (namespace, pod, container) and JSON parsing for structured audit logs.
 - **Unified Grafana**: One UI for metrics (Prometheus datasource) and logs (Loki datasource). Grafana is pre-configured with both datasources and Authentik SSO (ADR-010).
 - **Alertmanager → Slack**: Alert routing sends severity warning+ alerts to Slack with grouping by alertname and namespace. Critical alerts suppress corresponding warnings via inhibition rules.
-- **Retention sizing**: Prometheus retains up to 15 days of metrics, with a 15GB block-size cap and a 20Gi local-path claim. The size cap leaves room for the WAL and head block. Loki retains 7 days of logs in 10Gi on NFS.
+- **Retention sizing**: Prometheus retains up to 15 days of metrics, with a 15GB block-size cap and a 20Gi local-path claim. The size cap leaves room for the WAL and head block. Loki retains 7 days of logs in a Garage bucket with a 20 GiB quota.
 
 ## Consequences
 
 - Prometheus stores data on a local-path PVC, tying it to a specific node. Its diagnostic history is not backed up; recovery from volume loss starts with an empty TSDB.
 - Local-path claim sizes do not enforce filesystem quotas. Prometheus retention limits and node disk alerts manage storage growth.
-- Loki stores data on an NFS-backed PVC, subject to the same latency and SPOF considerations as application storage (ADR-006).
-- Single-binary Loki cannot be horizontally scaled. If log volume outgrows a single instance, migration to distributed mode with an object store backend would be required.
+- Loki's chunks reach the NAS through Garage, and its write-ahead log ties it to one node (ADR-038).
+- Single-binary Loki cannot be horizontally scaled. If log volume outgrows a single instance, it would move to a scalable mode against the same object store.
 - Some kube-prometheus-stack default scrape targets are disabled (kubeProxy, kubeEtcd, kubeControllerManager, kubeScheduler) because kubeadm's control plane configuration does not expose their metrics endpoints by default.
 - ServiceMonitor and PodMonitor resources are discovered cluster-wide (`nilUsesHelmValues: false`), meaning any namespace can expose metrics to Prometheus by creating a monitor resource.

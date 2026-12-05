@@ -32,6 +32,12 @@ Production and shared image defaults use Kubernetes 1.35.10. The lab runs 1.36.5
 - [ ] Apply topology spread to multi-replica stateless services when placement can improve availability. Respect node affinity and local storage.
 - [ ] Verify certificate readiness, expiry and missing metrics alerts independently.
 
+## 2.4 Separate object storage from backups
+
+- [ ] Write an ADR for Garage as the cluster's shared object store: its own namespace, a bucket, scoped key and quota for each tenant, and which namespaces may reach it.
+- [ ] Move Garage and its volumes out of `backups`, and repoint Velero's local location and Loki at the new endpoint.
+- [ ] Add per-bucket usage to monitoring, so a tenant nearing its quota alerts before its writes fail.
+
 ## Definition of Done
 
 The cluster is on a supported, tested version combination; denied operations are proven; a worker can be drained and returned with a documented downtime expectation; capacity alerts correspond to actual storage and memory constraints.
