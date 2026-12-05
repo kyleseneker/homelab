@@ -10,6 +10,7 @@ Keep these outside Kubernetes and Vault itself:
 
 - This repository, Ansible vault password, Terraform/PVE credentials, and access to replacement compute/storage.
 - Vault root/recovery material, the original AWS KMS key ID, and working credentials permitted to decrypt with that key.
+- The etcd encryption key and working credentials for it ([ADR-036](../decisions/036-etcd-secret-encryption.md)). The control-plane role reads the credentials from the Ansible vault; the export helper below recovers them from Terraform if that copy is gone.
 - AWS offsite credentials in a protected shared-credentials file, and the backup bucket/location/prefix details.
 - A tested Vault data backup, application restore records, and recent etcd snapshot/PKI pairs.
 - The NAS exports and retained PV directory mappings. Garage runs **inside Kubernetes** with object data on NFS; it is not a separate NAS service.
@@ -29,8 +30,10 @@ python3 scripts/export-recovery-credentials.py --output-dir .lab/recovery-creden
 ```
 
 The output directory must be new. The helper creates it with mode 0700 and writes
-`vault-kms.env`, `velero-offsite.credentials`, and non-secret `metadata.json` with
-mode 0600. It captures Terraform output privately and never prints credentials.
+`vault-kms.env`, `velero-offsite.credentials`, `etcd-encryption.credentials` and
+non-secret `metadata.json` with mode 0600. `etcd-encryption.credentials` has the
+same format as the KMS plugin's credentials file, and `metadata.json` records the
+etcd encryption key ARN. It captures Terraform output privately and never prints credentials.
 The region comes from the original KMS key ARN. The env/credentials files can be
 used directly by the bootstrap commands below. Do not commit or paste them into
 logs; keep any long-term copy in protected recovery storage outside the homelab.
@@ -95,6 +98,8 @@ This is a recovery sequence, not a fully automated or demonstrated cold-rebuild 
 
 This procedure is for the current **single-member** kubeadm control plane with its original member name/address and PKI intact. If the node is lost, restore its original identity and static-pod configuration before following this path, or use a fresh cluster/Velero restore instead.
 
+Secrets in every snapshot are encrypted with the production KMS key, so the restored API server reads them only through the KMS plugin. The control-plane archive restores the encryption configuration and the plugin's static pod manifest. The plugin's credentials are not in any backup: on a replaced node, write them to `/etc/aws-encryption-provider/credentials` (root, 0600, in a 0700 directory) with `make k8s-control-plane` once `/etc/kubernetes` is restored, or from the Terraform export above.
+
 1. Obtain the snapshot from NAS or S3 without depending on a working Kubernetes API. On the control-plane host, put it at `/var/tmp/etcd-recovery/snapshot.db` with restrictive permissions. Retrieve the matching PKI tarball if certificates are lost; restore only that PKI after preserving any current files. Do not overwrite working certificates unnecessarily.
 
 2. Record the `--name`, `--initial-advertise-peer-urls`, `--initial-cluster`, `--data-dir`, and image from `/etc/kubernetes/manifests/etcd.yaml`. The pinned kubeadm 1.35.10 default is `registry.k8s.io/etcd:3.6.6-0`; verify the actual manifest before selecting a restore utility. This image ships both `/usr/local/bin/etcdctl` and `etcdutl` 3.6.6. In etcd 3.6, `etcdctl snapshot` only saves snapshots; use `etcdutl` for status and restore, which supports the revision-bump and compaction flags below. Recheck the shipped binaries and flags when changing versions. Prepare all artifacts before stopping the API.
@@ -110,7 +115,7 @@ This procedure is for the current **single-member** kubeadm control plane with i
     sudo crictl ps
     ```
 
-    Wait until all four old containers have stopped before touching the data directory. Preserve the printed recovery-directory path for restart/rollback.
+    Wait until all four old containers have stopped before touching the data directory. Preserve the printed recovery-directory path for restart/rollback. Leave `aws-encryption-provider.yaml` in the manifest directory; the plugin keeps running and holds no cluster state.
 
 4. Verify the snapshot, then restore into a **new** data directory. Set the member variables to the exact values recorded from the original manifest; the values below are placeholders, not commands to paste unchanged:
 
@@ -146,7 +151,7 @@ This procedure is for the current **single-member** kubeadm control plane with i
     sudo mv "$RECOVERY_DIR/etcd.yaml" /etc/kubernetes/manifests/
     ```
 
-    Verify etcd starts healthy through `crictl` logs and an authenticated endpoint health check before returning the remaining manifests:
+    Verify etcd starts healthy through `crictl` logs and an authenticated endpoint health check, and that the KMS plugin reaches AWS (`curl -fsS http://127.0.0.1:8083/healthz` on the node prints `ok`), before returning the remaining manifests:
 
     ```bash
     for component in kube-apiserver kube-controller-manager kube-scheduler; do
@@ -154,7 +159,10 @@ This procedure is for the current **single-member** kubeadm control plane with i
     done
     sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
     sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get pods -A
+    sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw='/readyz?verbose' | grep kms-providers
     ```
+
+    `kms-providers` must report `ok`. Until it does, the API server serves every resource except Secrets.
 
 6. Inspect reconciliation and Secret rotations since the snapshot. Keep the old data and manifests until recovery is validated. A rollback requires stopping the same static pods first, moving the failed restored directory aside, and putting the preserved directory back; never swap a live etcd data directory.
 
@@ -260,6 +268,11 @@ private output and the verifier scripts to the lab over administrative SSH.
 | Real kubelet/runtime | Issued node certificate connected a real kubelet; Node Ready and lease renewal verified; one inert pause container Running/Ready in a separate CRI, dedicated cgroup and verified disconnected network namespace |
 | Isolation and cleanup | Loopback-only networking; recovered controllers stopped before kubelet startup; temporary containers, services, cgroup, namespace, restored data and copied/generated credentials removed; original lab runtime socket preserved |
 
+The verifier and the drills below predate Secret encryption. They give the recovered
+API server no route to AWS KMS, so on a snapshot with encrypted Secrets the API
+never reports ready and Secrets cannot be read. Proving decryption in the restore
+lab is the open step of the [encryption roadmap item](../roadmap/phase-2-kubernetes-hardening.md#22-make-least-privilege-real).
+
 This proves offsite datastore and API recovery using the backed-up PKI and host
 configuration, without fetching component configuration from production. Node
 records in the restored API are historical objects, not recovered running nodes.
@@ -285,6 +298,12 @@ NFS-backed workloads may hang on I/O or volume mounts. Garage's object data is a
 ## Vault KMS Credential Loss
 
 If the KMS key exists, replace the IAM credentials in `vault-aws-kms` using the protected-file procedure above, then restart Vault and verify auto-unseal. Preserve the key ID. A Velero copy of encrypted Vault data is unusable without its original KMS key; recovery keys do not replace that key. Cancel a pending KMS deletion before its deadline. See [Vault auto-unseal recovery](https://developer.hashicorp.com/vault/docs/concepts/seal).
+
+## etcd Encryption Key or Credential Loss
+
+If the IAM access key is lost or leaked, replace it with `terraform apply -replace=aws_iam_access_key.etcd_encryption` in `terraform/aws`, put the new values in the Ansible vault as `vault_k8s_kms_access_key_id` and `vault_k8s_kms_secret_access_key`, and run `make k8s-control-plane` straight away. The plugin restarts when the access key changes. Between the old key's deletion and the plugin restart, Secret writes stop after about three minutes; reads continue.
+
+A disabled key fails the plugin's status check within a minute and raises `KubeAPIServerNotReady`; re-enable it in AWS. Cancel a pending deletion before its 30-day deadline. If the key is deleted, no etcd snapshot's Secrets can be decrypted again: rebuild the cluster and restore Secrets from Velero backups, Vault and External Secrets instead.
 
 ## Full Vault Data Loss
 

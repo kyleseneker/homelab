@@ -133,6 +133,14 @@ kubectl annotate externalsecret -n media vpn-credentials \
   force-sync=$(date +%s) --overwrite
 ```
 
+## Encryption at Rest
+
+The API server encrypts every Secret before storing it in etcd ([ADR-036](../decisions/036-etcd-secret-encryption.md)). Its KMS v2 provider is the `aws-encryption-provider` static pod on the control-plane node, which wraps the data keys with an AWS KMS key that never leaves AWS. etcd, its snapshots and their offsite copies hold only ciphertext for Secrets. Other resources, ConfigMaps included, are stored as before, so credentials belong in Secrets.
+
+Encryption covers etcd and nothing else. Anything that reads Secrets through the API gets plaintext, including Velero backups of included namespaces and anyone with `get secrets` access. The nightly etcd restore test fails if any Secret in a snapshot is stored unencrypted.
+
+The `k8s_control_plane` role manages the plugin, its credentials and the encryption configuration; `make k8s-control-plane` applies them. The [disaster recovery runbook](../runbooks/disaster-recovery.md#etcd-encryption-key-or-credential-loss) covers a lost key or credential.
+
 ## Disaster Recovery
 
 ### Vault Backup
