@@ -97,6 +97,15 @@ class BootstrapDependencyTests(unittest.TestCase):
                      if "argocd.argoproj.io/sync-options: Delete=false,Prune=false" in p["patch"]}
         self.assertEqual(protected, {"CustomResourceDefinition", "Namespace"})
 
+    def test_merged_secrets_keep_their_owners_tracking_annotation(self):
+        merged = []
+        for path in (ROOT / "k8s/clusters").rglob("*external-secret.yml"):
+            for document in yaml.safe_load_all(path.read_text()):
+                if document and document["kind"] == "ExternalSecret" and document["spec"]["target"].get("creationPolicy") == "Merge":
+                    merged.append(path)
+                    self.assertIn("template", document["spec"]["target"], f"{path} copies its tracking annotation without a template")
+        self.assertTrue(merged)
+
     def test_notification_secret_is_reachable_through_the_applicationset(self):
         directory = ROOT / "k8s/clusters/homelabk8s01/infrastructure/argocd-notifications"
         path = directory / "config.yml"

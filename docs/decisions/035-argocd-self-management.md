@@ -44,3 +44,4 @@ The restore lab keeps its manual bootstrap. Its overlay drops both Applications,
 - During its own upgrade the application controller restarts mid-sync, and the new controller finishes the operation.
 - A non-cascading delete of the `argocd` Application leaves Argo CD running but unmanaged. A cascading delete removes the controllers but keeps the CRDs, the namespace and every Application. `make k8s-bootstrap` recovers from either.
 - `k8s/bootstrap/argocd` must keep applying on a cluster without External Secrets, because Argo CD installs External Secrets.
+- An ExternalSecret that merges keys into a Secret from the install, such as `argocd-secret`, needs a `target.template`. Without one, External Secrets copies the ExternalSecret's own Argo CD tracking annotation onto the Secret at every refresh, and the `argocd` Application re-syncs it each time.
