@@ -3,8 +3,9 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: garage-meta
-  namespace: backups
+  namespace: garage
 spec:
+  volumeName: pvc-050d86d6-09f1-4b20-8058-ca9b109d6ff2
   accessModes:
     - ReadWriteOnce
   storageClassName: local-path
@@ -16,8 +17,9 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: garage-data
-  namespace: backups
+  namespace: garage
 spec:
+  volumeName: pvc-16c7b3e6-3a40-45a1-b4cf-3811973f1ee7
   accessModes:
     - ReadWriteOnce
   storageClassName: nfs-client
@@ -30,8 +32,9 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: garage-snapshots
-  namespace: backups
+  namespace: garage
 spec:
+  volumeName: pvc-a894d416-b4d9-4932-9e46-61c1ac421b65
   accessModes:
     - ReadWriteOnce
   storageClassName: nfs-client

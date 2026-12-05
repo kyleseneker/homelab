@@ -9,7 +9,7 @@ Velero runs three automated backup schedules:
 | Schedule | Scope | Retention | Time | Target |
 |----------|-------|-----------|------|--------|
 | `daily-stateful` | `media`, `monitoring`, `auth`, `home-automation` namespaces | 7 days | 3:00 AM daily | Garage (`local`) |
-| `weekly-full-cluster` | All except `kube-system`, `kube-public`, `nfs-provisioner`, `backups` | 30 days | 4:00 AM Sunday | Garage (`local`) |
+| `weekly-full-cluster` | All except `kube-system`, `kube-public`, `nfs-provisioner`, `backups`, `garage`, `restore-sandbox` | 30 days | 4:00 AM Sunday | Garage (`local`) |
 | `weekly-offsite` | `media`, `monitoring`, `auth`, `home-automation`, `argocd`, `vault`, `external-secrets` | 30 days | 5:00 AM Sunday | AWS S3 (offsite) |
 
 Times are UTC. The schedules capture Kubernetes objects and eligible mounted volume data through Kopia. Offsite is a selected recovery set, not a copy of the local schedule; it excludes the local backup store in `backups` to avoid copying local archives again. Local-path data requires the separate dump/restore procedure below.
@@ -421,10 +421,10 @@ If backups fail with storage-related errors, verify Garage is running and access
 
 ```bash
 # Check the Garage pod
-kubectl get pods -n backups -l app.kubernetes.io/name=garage
+kubectl get pods -n garage -l app.kubernetes.io/name=garage
 
 # Check Garage logs
-kubectl logs -n backups deploy/garage
+kubectl logs -n garage deploy/garage
 
 # Verify all BackupStorageLocations are available
 velero --namespace backups backup-location get

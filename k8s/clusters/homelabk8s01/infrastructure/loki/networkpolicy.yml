@@ -12,7 +12,7 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: backups
+            k8s:io.kubernetes.pod.namespace: garage
             app.kubernetes.io/name: garage
       toPorts:
         - ports:

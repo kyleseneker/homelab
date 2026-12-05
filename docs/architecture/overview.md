@@ -57,7 +57,7 @@ flowchart LR
 | NFS Provisioner | Dynamic NFS-backed PVC provisioning | `nfs-provisioner` |
 | Local-Path Provisioner | Node-local PVC provisioning for SQLite workloads | `local-path-storage` |
 | Metrics Server | Kubernetes resource metrics API | `kube-system` |
-| Garage | S3-compatible object storage for local Velero backups | `backups` |
+| Garage | S3-compatible object storage for Velero's local backups and Loki's chunks | `garage` |
 | etcd Backup | Nightly etcd snapshot + PKI tarball CronJob | `backups` |
 | Intel GPU Operator | Intel GPU device driver management | `intel-gpu-operator` |
 | Intel GPU Plugin | Intel iGPU device plugin for workloads | `intel-gpu-operator` |

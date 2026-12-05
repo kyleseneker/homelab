@@ -26,27 +26,6 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: backups-allow-loki
-  namespace: backups
-spec:
-  description: "Loki stores its chunks and index in Garage (ADR-038)"
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: garage
-  ingress:
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: monitoring
-            app.kubernetes.io/name: loki
-            app.kubernetes.io/component: single-binary
-      toPorts:
-        - ports:
-            - port: "3900"
-              protocol: TCP
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
   name: backups-egress
   namespace: backups
 spec:
@@ -58,6 +37,15 @@ spec:
             k8s:io.kubernetes.pod.namespace: backups
     - toEntities:
         - kube-apiserver
+    # Velero's server, node agents and repository maintenance jobs use the local location.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: garage
+            app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
     - toCIDR:
         - 0.0.0.0/0
       toPorts:

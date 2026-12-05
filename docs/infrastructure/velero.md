@@ -18,7 +18,7 @@ Velero provides backup and restore capabilities for Kubernetes resources and per
 
 - **Plugin**: `velero/velero-plugin-for-aws:v1.14.5` (provides S3 compatibility)
 - **Location**: `local` (default)
-- **Endpoint**: `http://garage.backups.svc.cluster.local:3900`
+- **Endpoint**: `http://garage.garage.svc.cluster.local:3900`
 - **Bucket**: `velero`
 - **Region**: `garage`
 - **s3ForcePathStyle**: `true`

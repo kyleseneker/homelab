@@ -26,7 +26,7 @@ flowchart LR
 | Component | Namespace | Purpose |
 |-----------|-----------|---------|
 | Velero | `backups` | Backup orchestration, scheduling, and restore |
-| Garage | `backups` | S3-compatible object storage backend (on-site) |
+| Garage | `garage` | S3-compatible object storage backend (on-site), shared with Loki |
 | AWS S3 | -- | Offsite backup target (`velero-offsite-homelab`, us-east-1) |
 | Velero AWS Plugin | `backups` | S3 API compatibility layer for both locations |
 | Kopia (File System Backup) | `backups` | PVC data backup via file system copy |
@@ -45,7 +45,7 @@ flowchart LR
 
 ## Garage Configuration
 
-Garage runs as a **single node** in the `backups` namespace, providing an S3-compatible API that Velero uses as its `local` backup storage location. See [Garage](../infrastructure/garage.md).
+Garage runs as a **single node** in its own `garage` namespace ([ADR-039](../decisions/039-shared-object-storage.md)), providing an S3-compatible API that Velero uses as its `local` backup storage location. See [Garage](../infrastructure/garage.md).
 
 | Setting | Value |
 |---------|-------|
@@ -247,8 +247,8 @@ The active and retained PVC inventory below separates a captured volume from a d
 | `auth/data-authentik-postgresql-0` | Native `pg_dump` to `authentik-backups`; raw volume is also captured | Raw live PostgreSQL files are not the database recovery method; preserve Authentik's secret key separately |
 | `auth/authentik-backups` | Daily custom-format PostgreSQL archive, mounted by a holder and captured by Velero | The [restore test](../infrastructure/restore-test.md) restores it nightly into Postgres on production's image, with users, groups, applications and flows present. A drill verified emergency login and OIDC code exchange; ordinary login/MFA, clients and proxy/worker recovery remain open |
 | `backups/etcd-snapshots` | Daily complete etcd/PKI/host-configuration set, uploaded directly to `etcd-snapshots/` in S3 | Seven completed sets retained. The [restore test](../infrastructure/restore-test.md) restores the newest set daily and its S3 copy weekly; offsite static control-plane boot, normal node registration and Cilium networking verified on replacement VMs; combined offsite qBittorrent recovery verified on those fresh machines; other application coverage remains open |
-| `backups/garage-data` | Local Velero object store data and Loki's chunks | Excluded from offsite to avoid recursive copying; recover applications from independent S3 copies. Logs are not backed up |
-| `backups/garage-meta` | Garage SQLite metadata on `local-path`, snapshotted every 6 hours to `backups/garage-snapshots` | Skipped by Velero like other local-path volumes; rebuilding on another node requires restoring the latest snapshot with the data volume |
+| `garage/garage-data` | Local Velero object store data and Loki's chunks | Excluded from offsite to avoid recursive copying; recover applications from independent S3 copies. Logs are not backed up |
+| `garage/garage-meta` | Garage SQLite metadata on `local-path`, snapshotted every 6 hours to `garage/garage-snapshots` | Skipped by Velero like other local-path volumes; rebuilding on another node requires restoring the latest snapshot with the data volume |
 | `home-automation/home-assistant-config` | `local-path` `/config` with the recorder database; skipped by Velero like other local-path volumes | Recovered only from Home Assistant's native encrypted backups; restoring one into Home Assistant unverified |
 | `home-automation/home-assistant-backups` | Home Assistant's native encrypted backups on NFS, mounted by `home-assistant-backup-holder` and captured daily and weekly offsite by Velero | The [restore test](../infrastructure/restore-test.md) decrypts the newest backup nightly with the key from Vault and finds Home Assistant's configuration inside. Restoring it into Home Assistant unverified |
 | `monitoring/kube-prometheus-stack-grafana` | Live NFS volume backup; provisioned dashboards/datasources in Git | SQLite consistency and recovery of non-provisioned settings unverified |

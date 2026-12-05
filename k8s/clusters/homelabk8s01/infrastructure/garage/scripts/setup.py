@@ -9,8 +9,8 @@ import time
 import urllib.error
 import urllib.request
 
-ADMIN = os.environ.get('GARAGE_ADMIN_URL', 'http://garage.backups.svc.cluster.local:3903')
-S3 = os.environ.get('GARAGE_S3_URL', 'http://garage.backups.svc.cluster.local:3900')
+ADMIN = os.environ.get('GARAGE_ADMIN_URL', 'http://garage.garage.svc.cluster.local:3903')
+S3 = os.environ.get('GARAGE_S3_URL', 'http://garage.garage.svc.cluster.local:3900')
 ZONE = os.environ.get('GARAGE_ZONE', 'homelab')
 CAPACITY = int(os.environ.get('GARAGE_CAPACITY_BYTES', str(50 * 10**9)))
 # max_size None leaves a bucket without a quota.

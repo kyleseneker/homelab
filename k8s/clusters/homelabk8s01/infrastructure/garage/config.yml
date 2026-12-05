@@ -1,5 +1,5 @@
 appName: garage
-namespace: backups
+namespace: garage
 sourceType: helm
 chartRepo: https://bjw-s-labs.github.io/helm-charts
 chartName: app-template

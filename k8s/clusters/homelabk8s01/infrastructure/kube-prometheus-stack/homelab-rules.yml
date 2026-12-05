@@ -127,15 +127,15 @@ spec:
 
         - alert: GarageDown
           expr: |
-            (kube_deployment_spec_replicas{namespace="backups", deployment="garage"} > 0)
+            (kube_deployment_spec_replicas{namespace="garage", deployment="garage"} > 0)
             and
-            (kube_deployment_status_replicas_available{namespace="backups", deployment="garage"} == 0)
+            (kube_deployment_status_replicas_available{namespace="garage", deployment="garage"} == 0)
           for: 5m
           labels:
             severity: critical
           annotations:
             summary: "Garage is down"
-            description: "Garage has had no available replicas for more than 5 minutes. Velero's local backup target is unavailable."
+            description: "Garage has had no available replicas for more than 5 minutes. Velero's local backups and Loki's chunk flushes are failing."
 
         - alert: PodCrashLooping
           expr: |

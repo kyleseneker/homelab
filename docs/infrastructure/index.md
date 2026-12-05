@@ -15,7 +15,7 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Metrics Server | kube-system | helm | metrics-server | 3.14.0 |
 | NFS Provisioner | nfs-provisioner | helm | nfs-subdir-external-provisioner | 4.0.18 |
 | Local-Path Provisioner | local-path-storage | kustomize | (plain manifests) | -- |
-| Garage | backups | helm | app-template | 5.3.0 |
+| Garage | garage | helm | app-template | 5.3.0 |
 | Velero | backups | helm | velero | 12.2.5 |
 | etcd Backup | backups | git | (CronJob) | -- |
 | Restore Test | backups | git | (CronJob) | -- |

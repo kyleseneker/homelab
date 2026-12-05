@@ -18,7 +18,7 @@ Loki is a log aggregation system designed for efficiency, storing log streams wi
 - **Replication factor**: 1
 - **Schema**: v13 with TSDB store, the `s3` object store and a 24-hour index period
 - **Retention**: 168 hours (7 days)
-- **Object storage**: Chunks, the TSDB index and delete requests live in Garage's `loki` bucket at `garage.backups.svc.cluster.local:3900` (path-style, region `garage`), under a 20 GiB quota ([ADR-038](../decisions/038-loki-object-storage.md)). The bucket's own key comes from ExternalSecret `loki-s3-credentials` (Vault `infrastructure/garage`) and is expanded into the config at startup.
+- **Object storage**: Chunks, the TSDB index and delete requests live in Garage's `loki` bucket at `garage.garage.svc.cluster.local:3900` (path-style, region `garage`), under a 20 GiB quota ([ADR-038](../decisions/038-loki-object-storage.md)). The bucket's own key comes from ExternalSecret `loki-s3-credentials` (Vault `infrastructure/garage`) and is expanded into the config at startup.
 - **Local disk**: The 10Gi `local-path` claim `storage-loki-0` at `/var/loki` holds the write-ahead log, the TSDB head and index cache, and the compactor's scratch space. The claim pins Loki to one node. The ingester flushes its chunks to Garage on shutdown; after a crash it replays them from the write-ahead log.
 - **Network**: Beyond the namespace defaults, Loki may reach only Garage's S3 port.
 - **Backups**: None. Velero skips the claim (`backup.velero.io/backup-volumes-excludes`) and does not back up Garage's buckets, and logs are kept only 7 days.

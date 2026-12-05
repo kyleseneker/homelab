@@ -1,6 +1,6 @@
 # Garage
 
-Garage provides S3-compatible object storage within the cluster. It is Velero's local backup target ([ADR-025](../decisions/025-garage-velero-local-backups.md)) and Loki's chunk and index store ([ADR-038](../decisions/038-loki-object-storage.md)).
+Garage provides S3-compatible object storage within the cluster, in its own namespace ([ADR-039](../decisions/039-shared-object-storage.md)). It is Velero's local backup target ([ADR-025](../decisions/025-garage-velero-local-backups.md)) and Loki's chunk and index store ([ADR-038](../decisions/038-loki-object-storage.md)).
 
 ## Details
 
@@ -10,7 +10,7 @@ Garage provides S3-compatible object storage within the cluster. It is Velero's 
 | Repository | <https://bjw-s-labs.github.io/helm-charts> |
 | Version | 5.3.0 |
 | Image | `dxflrs/garage:v2.6.0` |
-| Namespace | `backups` |
+| Namespace | `garage` (Pod Security `restricted`) |
 
 ## Key Configuration
 
@@ -30,7 +30,7 @@ Garage provides S3-compatible object storage within the cluster. It is Velero's 
 Velero (its default `local` backup storage location) and Loki both connect to:
 
 ```
-http://garage.backups.svc.cluster.local:3900
+http://garage.garage.svc.cluster.local:3900
 ```
 
 Each has its own bucket and access key, and neither key can reach the other's bucket:
@@ -42,7 +42,7 @@ Each has its own bucket and access key, and neither key can reach the other's bu
 
 The idempotent `garage-setup` Job runs as an Argo CD `PostSync` hook. Through the admin API it assigns the node's layout, then for each bucket creates it, sets its quota, imports its key from Vault and grants that key read/write access. It then puts, reads and deletes a probe object in each bucket over S3, using the same CRC32 request checksums as Velero's AWS plugin. Argo CD removes successful Jobs; failed Jobs remain available for inspection.
 
-Any pod in `backups` may reach Garage. From other namespaces only Prometheus, for metrics, and Loki, on the S3 port, are let in.
+The namespace's network policies let in only three things: pods in `backups` (Velero's server, node agents and repository maintenance jobs, which carry no stable label) and Loki on the S3 port, and Prometheus on the admin port. Every S3 request still needs a bucket's key.
 
 Readiness and liveness probes check the S3 and admin listeners. `/health` returns `503` until a layout is applied, so probing it would block the first sync. The `GarageDown` alert fires when the Deployment has no available replica for 5 minutes, and a ServiceMonitor scrapes Garage's metrics.
 
@@ -53,4 +53,4 @@ Readiness and liveness probes check the S3 and admin listeners. `/health` return
 
 <https://garagehq.deuxfleurs.fr/documentation/>
 
-Garage shares the NAS failure domain with application storage, and its metadata volume pins it to one node. If that node is lost, restore the latest metadata snapshot from `garage-snapshots` alongside `garage-data`. Garage provides no bucket versioning or object lock. The offsite schedule excludes `backups`, so Garage archives are not copied into S3 a second time.
+Garage shares the NAS failure domain with application storage, and its metadata volume pins it to one node. If that node is lost, restore the latest metadata snapshot from `garage-snapshots` alongside `garage-data`. Garage provides no bucket versioning or object lock. No Velero schedule includes the `garage` namespace, so Garage's data is never copied into itself or into S3 a second time.
