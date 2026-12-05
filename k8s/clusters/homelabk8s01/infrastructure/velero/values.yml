@@ -1,10 +1,10 @@
 # The chart's image tag trails Velero releases; pin it so Renovate tracks the server.
 image:
   repository: velero/velero
-  tag: v1.18.4
+  tag: v1.18.5
 initContainers:
   - name: velero-plugin-for-aws
-    image: velero/velero-plugin-for-aws:v1.14.4
+    image: velero/velero-plugin-for-aws:v1.14.5
     imagePullPolicy: IfNotPresent
     volumeMounts:
       - mountPath: /target
