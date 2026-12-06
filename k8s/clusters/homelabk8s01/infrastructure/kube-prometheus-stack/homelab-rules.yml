@@ -265,6 +265,28 @@ spec:
             summary: "Velero backup partially failed"
             description: "A Velero backup completed with partial failures in the last 24 hours."
 
+    # ADR-037: drills run quarterly, so 100 days allows for a late one.
+    - name: homelab-recovery-drills
+      rules:
+        - alert: RecoveryDrillStale
+          expr: time() - max by (drill) (recovery_drill_last_success_timestamp_seconds) > 100 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "No {{ $labels.drill }} recovery drill has passed in 100 days"
+            description: "Run the {{ $labels.drill }} drill from the recovery drills runbook and push its result with scripts/drill-report.py."
+
+        # Add each drill kind here once it first passes.
+        - alert: RecoveryDrillMissing
+          expr: absent(recovery_drill_last_success_timestamp_seconds{drill="control-plane"})
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Pushgateway holds no {{ $labels.drill }} recovery drill result"
+            description: "The Pushgateway has no record of a passed {{ $labels.drill }} drill, so RecoveryDrillStale cannot fire for it. If the Pushgateway lost its persistence file, push the last result in the recovery drills runbook again with scripts/drill-report.py."
+
     - name: homelab-ups-health
       rules:
         - alert: UPSOnBattery

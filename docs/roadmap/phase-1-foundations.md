@@ -43,7 +43,6 @@ Use the [isolated restore lab](../runbooks/restore-lab.md) for the remaining che
 
 - [ ] Test UPS monitoring stability and orderly shutdown; record the result
 - [ ] Build drill clusters behind the [drill fence](../infrastructure/drill-fence.md) from production's Packer, Terraform, Ansible and ApplicationSet definitions ([ADR-037](../decisions/037-disposable-recovery-drills.md)) with an overlay for addresses, credentials, storage classes and VM sizes; copy offsite backups onto drill storage with read-only credentials
-- [ ] Push each drill's outcome and phase timings to the Pushgateway and alert when no drill of a kind has passed in 100 days
 - [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook)
 - [ ] After both drills pass, remove the lab's own application definitions and the lab-specific recovery scripts, tests and runbook sections
 - [ ] Repeat the drills quarterly and after Kubernetes minor upgrades, major etcd, Cilium, Velero or Argo CD upgrades, and backup-format or storage changes

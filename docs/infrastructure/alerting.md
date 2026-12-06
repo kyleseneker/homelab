@@ -116,6 +116,15 @@ Rules in `backups/restore-test` read the [restore test](restore-test.md)'s resul
 | `RestoreSandboxLingering` | warning | -- | `restore-sandbox` has existed for six hours |
 | `RestoreTestVolumesOrphaned` | warning | 1h | `nfs-restore-test` volumes exist without a sandbox |
 
+### Recovery Drills
+
+Rules in `homelab-recovery-drills` read the results each [recovery drill](../runbooks/recovery-drills.md) pushes to the Pushgateway.
+
+| Alert | Severity | For | Condition |
+|-------|----------|-----|-----------|
+| `RecoveryDrillStale` | warning | 1h | A drill kind has not passed in 100 days |
+| `RecoveryDrillMissing` | warning | 1h | No result exists for a drill kind that has passed before |
+
 ### Node Health
 
 | Alert | Severity | For | Condition |

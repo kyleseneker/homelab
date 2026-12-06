@@ -1,6 +1,6 @@
 # Recovery Drills
 
-Drills rehearse the [disaster recovery](disaster-recovery.md) procedures on disposable machines behind the [drill fence](../infrastructure/drill-fence.md) ([ADR-037](../decisions/037-disposable-recovery-drills.md)). Each drill machine carries the hostname and address of the production node it stands in for, so restored certificates and manifests work unchanged. The fence keeps everything a drill restores away from production and the internet.
+Drills rehearse the [disaster recovery](disaster-recovery.md) procedures on disposable machines behind the [drill fence](../infrastructure/drill-fence.md) ([ADR-037](../decisions/037-disposable-recovery-drills.md)). Each drill machine carries the hostname and address of the production node it stands in for, so restored certificates and manifests work unchanged. The fence keeps everything a drill restores away from production and the internet. Each drill pushes its result to the Pushgateway, and an [alert](../infrastructure/alerting.md#recovery-drills) fires when a kind of drill has not passed in 100 days.
 
 ## Machines
 
@@ -39,14 +39,23 @@ Rehearses [Lost Control-Plane Node](disaster-recovery.md#lost-control-plane-node
     - Between steps 4 and 5, `make drill-node TAGS=drill_kms_proxy` sends the restored KMS plugin through the fence's proxy, the only change a drill makes to production's configuration.
     - The containerd comparison in step 4 also shows the drill's `config_path`.
     - Pull the etcd image with `ctr -n k8s.io images pull --hosts-dir /etc/containerd/certs.d "$ETCD_IMAGE"`, so `ctr` uses the caches too.
-3. The drill passes when `kms-providers` reports `ok`, the Secret count matches production's apart from changes since the snapshot, the nodes show their original ages, and `homelabk8s01-node-1` is Ready. Record how long each step took.
+3. The drill passes when `kms-providers` reports `ok`, the Secret count matches production's apart from changes since the snapshot, the nodes show their original ages, and `homelabk8s01-node-1` is Ready. A drill that found a wrong step passes only once the runbook is fixed. Push the result, with how long each phase took in seconds:
+
+    ```bash
+    python3 scripts/drill-report.py control-plane --passed \
+      --started <first command> --finished <API ready> \
+      --phase machine=<s> --phase fence=<s> --phase recovery-set=<s> --phase copy=<s> \
+      --phase identity=<s> --phase etcd=<s> --phase api=<s>
+    ```
+
+    Times are ISO 8601. The script port-forwards to the Pushgateway with the production kubeconfig. Use `--failed` for a drill that did not pass; the last success stays recorded. Add the results to the table below.
 4. `make drill-down`, delete `.lab/etcd-recovery-<timestamp>`, the download and `.lab/recovery-credentials`, expire the silence and check every firing alert.
 
 DaemonSets and anything else the restored scheduler places on the drill machine run with no way out: they do not use the proxy, and nothing else leaves the bridge.
 
 ## Results
 
-The first control-plane drill restored recovery set `20261205-161328` on 2026-12-05 and passed.
+The first control-plane drill restored recovery set `20261205-161328` on 2026-12-05 and passed. It took 14 min 41 s from the first command to the API serving the restored data, including about four minutes lost to the empty data directory.
 
 | Step | Time |
 |------|------|
