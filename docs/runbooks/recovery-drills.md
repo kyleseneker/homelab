@@ -23,7 +23,7 @@ Drills rehearse the [disaster recovery](disaster-recovery.md) procedures on disp
 
 ## Control-Plane Drill
 
-Rehearses [Lost Control-Plane Node](disaster-recovery.md#lost-control-plane-node) on one machine.
+Rehearses [Lost Control-Plane Node](disaster-recovery.md#lost-control-plane-node) on one machine. It takes roughly ten to fifteen minutes from the first command to the API serving the restored data, most of it creating the machine and fitting it to the fence.
 
 1. `make drill-up` and `make drill-node`. Machines from production's template have no apt mirror to reach, so cloud-init's first-boot upgrade keeps trying for about six minutes in the background. Nothing in a drill waits for it.
 2. Follow the procedure from its step 2, with these differences:
@@ -48,30 +48,15 @@ Rehearses [Lost Control-Plane Node](disaster-recovery.md#lost-control-plane-node
       --phase identity=<s> --phase etcd=<s> --phase api=<s>
     ```
 
-    Times are ISO 8601. The script port-forwards to the Pushgateway with the production kubeconfig. Use `--failed` for a drill that did not pass; the last success stays recorded. Add the results to the table below.
+    Times are ISO 8601. The script port-forwards to the Pushgateway with the production kubeconfig. Use `--failed` for a drill that did not pass; the last success stays recorded. The Pushgateway keeps results on its own volume, which Velero backs up with `monitoring`.
 4. `make drill-down`, delete `.lab/etcd-recovery-<timestamp>`, the download and `.lab/recovery-credentials`, expire the silence and check every firing alert.
 
-DaemonSets and anything else the restored scheduler places on the drill machine run with no way out: they do not use the proxy, and nothing else leaves the bridge.
+DaemonSets and anything else the restored scheduler places on the drill machine run with no way out. They do not use the proxy, and nothing else leaves the bridge.
 
-## Results
+## Last Passed
 
-The first control-plane drill restored recovery set `20261205-161328` on 2026-12-05 and passed. It took 14 min 41 s from the first command to the API serving the restored data, including about four minutes lost to the empty data directory.
+Replace a kind's row after each pass. If the Pushgateway loses its volume, push these again with `scripts/drill-report.py`.
 
-| Step | Time |
-|------|------|
-| Create the machine (`make drill-up`) | 1 min 13 s |
-| Fit it to the fence (`make drill-node`), then waiting for cloud-init | 5 min 23 s |
-| Download, verify and unpack the recovery set | 13 s |
-| Copy it to the node | 5 s |
-| Restore the identity, start the kubelet, KMS plugin healthy | 15 s |
-| Pull etcd, restore the snapshot, etcd healthy | 6 s |
-| API server ready | 10 s |
-
-| Check | Result |
-|-------|--------|
-| Data | Revision 253120383 restored as 1253120383, 254 MB |
-| Secrets | `kms-providers` ok; all 80 Secrets in the snapshot listed without errors |
-| Nodes | `homelabk8s01-node-1` Ready, its lease renewed by the drill's kubelet; the two workers kept their snapshot status |
-| Containment | The proxy saw only the KMS plugin's calls to KMS; the caches served only the images the node ran |
-
-The drill found five gaps in the procedure, all fixed in the runbook: files copied from a workstation kept its owner, the recovery directory needs a root shell, the template had no `crictl` (`k8s_prereqs` now installs it), the containerd configuration differs in schema version, and the restore's empty `/var/lib/etcd` hid the restored data from etcd, which then came up healthy and empty.
+| Drill | Passed | Recovery set | Total time |
+|-------|--------|--------------|------------|
+| control-plane | 2026-12-05 | `20261205-161328` | 14 min 41 s |
