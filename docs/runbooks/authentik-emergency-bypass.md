@@ -1,6 +1,6 @@
 # Authentik Emergency Bypass
 
-What to do when Authentik goes down and proxy routes or OIDC logins stop working.
+What to do when Authentik goes down and proxy routes, OIDC logins or LDAP logins stop working.
 
 ## Impact Assessment
 
@@ -8,16 +8,16 @@ The embedded outpost proxies protected browser traffic. An outage can affect the
 
 | App Type | Impact |
 |----------|--------|
-| OIDC apps (Grafana, ArgoCD) | **SSO login fails** -- fall back to local admin credentials, below |
-| *arr apps, qBittorrent, Tdarr, Goldilocks, Prometheus, Alertmanager | **Public route fails** if the proxy outpost is unavailable; use local port forwarding during recovery |
-| Homepage, Vault, Uptime Kuma | **No edge dependency** -- native authentication still applies where configured |
-| Jellyfin | **Unaffected** -- has its own auth, no SSO dependency |
+| OIDC apps (Grafana, Argo CD) | **SSO login fails**. Use the local admin credentials below |
+| Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent, Tdarr, Goldilocks, Prometheus, Alertmanager | **Public route fails** while the proxy outpost is unavailable. Use local port forwarding during recovery |
+| Homepage, Vault, Uptime Kuma | **No edge dependency**. Native authentication still applies where configured |
+| Jellyfin | **Authentik account logins fail**, because the LDAP outpost checks them. The local administrator in `jellyfin-credentials` still works ([Jellyfin](../apps/jellyfin.md)) |
 
 ## Fallback: Local Admin Logins
 
 Both OIDC apps keep a local account that bypasses Authentik entirely.
 
-### ArgoCD
+### Argo CD
 
 ```bash
 kubectl -n argocd get secret argocd-initial-admin-secret \
@@ -38,7 +38,7 @@ kubectl -n monitoring get secret grafana-admin \
 Log in at `https://grafana.home.seneker.io` using the "sign in with username" link below the OAuth button.
 
 !!! warning "Recover credentials before rebuilding"
-    Existing Kubernetes Secrets survive a Vault outage, so Grafana's current credential can still be retrieved. ArgoCD's local admin credential is independent of Vault. A cluster rebuild is a different matter; see [Disaster Recovery](disaster-recovery.md).
+    Existing Kubernetes Secrets survive a Vault outage, so Grafana's current credential can still be retrieved. Argo CD's local admin credential is independent of Vault. A cluster rebuild is a different matter; see [Disaster Recovery](disaster-recovery.md).
 
 ## Scoped Access to a Proxy-Protected Backend
 
@@ -68,10 +68,10 @@ kubectl rollout restart deployment -n auth authentik-server
 kubectl rollout restart deployment -n auth authentik-worker
 ```
 
-The chart no longer deploys Redis; the task queue runs on PostgreSQL. If PostgreSQL is healthy and the server still fails, check the `authentik-credentials` Secret is populated -- a missing `AUTHENTIK_SECRET_KEY` crash-loops the server without an obvious error.
+The chart deploys no Redis, and the task queue runs on PostgreSQL. If PostgreSQL is healthy and the server still fails, check that the `authentik-credentials` Secret is populated. A missing `AUTHENTIK_SECRET_KEY` crash-loops the server without an obvious error.
 
 ## Prevention
 
-- Velero daily backup includes the `auth` namespace
-- PostgreSQL data persists on NFS via `nfs-client` PVC
-- Monitor Authentik health via Prometheus (add a ServiceMonitor if not already present)
+- The daily Velero backup includes the `auth` namespace.
+- PostgreSQL data lives on an `nfs-client` PVC, and the `authentik-backup` CronJob dumps the database nightly.
+- ServiceMonitors scrape the server and worker, and `AuthentikDown` fires when `authentik-server` has no available replica.

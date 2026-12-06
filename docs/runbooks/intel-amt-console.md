@@ -39,3 +39,37 @@ AMT's TLS does not support secure renegotiation, and OpenSSL 3 refuses such serv
 2. Reset the host from **Power Actions**. Use a graceful shutdown first if Proxmox still responds.
 3. In GRUB, on the remote desktop, choose **Advanced options** to boot an older kernel or recovery mode.
 4. Once the kernel starts, follow it on the terminal: kernel messages and any emergency shell appear there, and the remote desktop goes black.
+
+## Provision AMT
+
+AMT is provisioned by hand in MEBx with the settings in [ADR-017](../decisions/017-intel-amt-oob-management.md#amt-configuration). Manual provisioning puts AMT in Admin Control Mode, which is what allows User Opt-in to be None.
+
+1. Cable nic1, the I226-LM, to the switch port that is an access port on VLAN 99 with tagged VLANs blocked. The `pve_network` role keeps nic1 up with no address, because the igc driver powers the PHY down while Linux has the port down.
+2. Press DEL at POST, open **Setup > MEBx** and log in with the MEBx password.
+3. Set:
+
+    ```
+    Intel(R) AMT Configuration
+    ├── Manageability Feature Selection        → Enabled
+    ├── SOL/Storage Redirection/KVM
+    │   ├── SOL                                → Enabled
+    │   ├── Storage Redirection                → Disabled
+    │   └── KVM Feature Selection              → Enabled
+    ├── User Consent
+    │   ├── User Opt-in                        → None
+    │   └── Opt-in Configurable from Remote IT → Enable
+    ├── Password Policy                        → Anytime
+    └── Network Setup
+        ├── ME Network Name Settings
+        │   └── FQDN                           → ms01-amt.homelab.local (Dedicated)
+        └── TCP/IP Settings
+            └── Wired LAN IPV4 Configuration
+                ├── DHCP Mode                  → Disabled
+                ├── IP Address                 → 192.168.99.5
+                ├── Subnet Mask                → 255.255.255.0
+                └── Default Gateway            → 192.168.99.1
+    ```
+
+4. Choose **Activate Network Access** last. It moves AMT from pre-provisioned to operational.
+5. From the workstation, open `https://192.168.99.5:16993`, accept the self-signed certificate and log in as `admin`. Test a power action in a maintenance window, since it affects the host and every VM.
+6. [Start MeshCommander](#start-meshcommander), connect, and enable the redirection port, Serial-over-LAN and KVM. Port 16995 stays closed until the redirection port is on, and both consoles use it.

@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This runbook covers common issues and the commands used to diagnose them.
+Symptoms seen in this cluster, how to diagnose them and how to fix them.
 
 ## General Debugging
 
@@ -23,7 +23,7 @@ kubectl logs -n <namespace> <pod> --previous
 kubectl get events -n <namespace> --sort-by=.lastTimestamp
 ```
 
-## ArgoCD Sync Issues
+## Argo CD Sync Issues
 
 ### App Stuck in "Progressing"
 
@@ -31,9 +31,8 @@ The application reports `Progressing` but never reaches `Healthy`.
 
 **Possible causes:**
 
-- Resource quotas preventing pod scheduling
-- Missing CRDs that the application depends on (nothing orders Applications -- check whether the CRD-owning app has synced)
-- Failed health checks (readiness/liveness probes misconfigured)
+- A CRD the application depends on is missing. Nothing orders Applications, so check whether the app that owns the CRD has synced
+- Failed health checks from misconfigured readiness or liveness probes
 - Pods stuck in `Pending` due to insufficient node resources
 
 **Diagnosis:**
@@ -46,24 +45,40 @@ kubectl describe pod -n <namespace> <pod>
 
 ### App Shows "OutOfSync" but Is Healthy
 
-The application is running correctly but ArgoCD reports it as out of sync.
+The application is running correctly but Argo CD reports it as out of sync.
 
 **Possible causes:**
 
-- Server-side apply drift -- fields managed by controllers (e.g., defaulted values) differ from the Git source
+- Server-side apply drift, where fields that controllers manage, such as defaulted values, differ from Git
 - Missing `ignoreDifferences` configuration for fields that are legitimately modified at runtime
 
 **Resolution:**
 
-Check which fields are out of sync in the ArgoCD UI (App > Diff). If the drift is expected, add an `ignoreDifferences` block to the Application spec.
+Check which fields are out of sync in the Argo CD UI (App > Diff). If the drift is expected, add a `resource.customizations.ignoreDifferences` entry for that kind to `argocd-cm` in `k8s/components/argocd/kustomization.yml`. The ApplicationSet generates every Application, so an `ignoreDifferences` block added to one Application's spec is reverted.
 
-### Force Sync
+### An Argo CD Sync Fails on Every Resource at Once
 
-If an application is stuck, force a sync with replacement from the ArgoCD UI:
+`error validating options: --force cannot be used with --server-side` means a sync was started with the force option against an Application that uses `ServerSideApply`. Every resource fails, not just the one being changed.
 
-1. Open `https://argocd.home.seneker.io`
-2. Select the application
-3. Click **Sync**, enable **Replace**, and click **Synchronize**
+Removing the `operation` field does not stop it, because the original operation keeps retrying. Restart the application controller:
+
+```bash
+kubectl -n argocd rollout restart statefulset argocd-application-controller
+```
+
+### `kubectl scale` Is Reverted Within Seconds
+
+Self-heal puts the replica count back from Git. Removing `syncPolicy.automated` from the Application does not stick, because the ApplicationSet controller restores the generated spec.
+
+Change the replica count in Git. To stop a workload for maintenance, such as releasing a volume, pause its Application instead. The ApplicationSet preserves the `argocd.argoproj.io/skip-reconcile` annotation:
+
+```bash
+kubectl -n argocd annotate application <app-name> argocd.argoproj.io/skip-reconcile=true
+# ... scale and do the work ...
+kubectl -n argocd annotate application <app-name> argocd.argoproj.io/skip-reconcile-
+```
+
+Remove the annotation when the work is done. Nothing removes it for you.
 
 ## Pod CrashLoopBackOff
 
@@ -81,7 +96,6 @@ kubectl describe pod -n <namespace> <pod>
 | Cause | Symptoms in Logs |
 |-------|-----------------|
 | Missing secret | `Error: secret "<name>" not found` or env var is empty |
-| Wrong image tag | `ImagePullBackOff` or `ErrImagePull` |
 | Configuration error | Application-specific error messages at startup |
 | Resource limits too low | `OOMKilled` in pod events |
 
@@ -120,6 +134,8 @@ kubectl logs -n nfs-provisioner -l app=nfs-subdir-external-provisioner
 - The `nfs-client` StorageClass does not exist
 - NAS NFS exports are misconfigured or unreachable
 
+A `local-path` claim stays `Pending` until a pod uses it. That StorageClass waits for the first consumer, so this is expected.
+
 ### Permission Issues
 
 Applications report permission denied errors when accessing files on NFS volumes.
@@ -131,6 +147,17 @@ Check that the `PUID` and `PGID` values in the `media-env` ConfigMap match the u
 ```bash
 kubectl get configmap -n media media-env -o yaml
 ```
+
+### A PVC Stays `Terminating`
+
+A PVC is not released while any pod still references it, including pods that have already completed. The `config-backup-*` CronJobs mount each app's config volume, so a `Completed` backup pod holds the claim long after the job finished. Scaling the application to zero is not enough.
+
+```bash
+kubectl get pods -n <ns> -o json | jq -r \
+  '.items[] | select(.spec.volumes[]?.persistentVolumeClaim.claimName=="<pvc>") | .metadata.name'
+```
+
+Delete every pod that listing returns, then the `pvc-protection` finalizer clears on its own.
 
 ## Network Issues
 
@@ -164,9 +191,10 @@ dig <app-name>.home.seneker.io
 
 **Common causes:**
 
-- DNS does not point to the Cilium L2 LoadBalancer IP
+- DNS does not point to the Gateway's L2 LoadBalancer address
 - HTTPRoute parentRef does not reference the correct Gateway
 - The backend service name or port is misconfigured
+- The app's network policy does not allow ingress from the gateway (`fromEntities: [ingress]`)
 
 ### VPN Not Connecting
 
@@ -208,7 +236,7 @@ kubectl logs -n cert-manager -l app.kubernetes.io/name=cert-manager
 **Common causes:**
 
 - The `letsencrypt-production` ClusterIssuer is not ready, for example because its ACME account is not registered
-- A DNS-01 challenge is stuck: `route53-dns01-credentials` is missing or not synced from Vault, or Route 53 rejects the change to the `_acme-challenge.home.seneker.io` TXT record
+- A DNS-01 challenge is stuck because `route53-dns01-credentials` is missing or not synced from Vault, or because Route 53 rejects the change to the `_acme-challenge.home.seneker.io` TXT record
 - The challenge record has not propagated to the public resolvers cert-manager checks (`1.1.1.1`, `9.9.9.9`)
 - cert-manager pods are not running
 - The hostname is not `home.seneker.io` or a direct subdomain of it, which the certificate does not cover
@@ -220,19 +248,7 @@ kubectl logs -n cert-manager -l app.kubernetes.io/name=cert-manager
 
 ### Vault Pod Fails to Start (`CreateContainerConfigError`)
 
-The `vault-aws-kms` Secret is missing from the `vault` namespace. Vault requires this Secret to decrypt the master key via AWS KMS before it can start.
-
-Create it before the pod starts:
-
-```bash
-kubectl create namespace vault  # if it doesn't exist yet
-kubectl create secret generic vault-aws-kms \
-  --namespace vault \
-  --from-literal=AWS_ACCESS_KEY_ID="<access_key_id>" \
-  --from-literal=AWS_SECRET_ACCESS_KEY="<secret_access_key>" \
-  --from-literal=AWS_REGION="us-east-1" \
-  --from-literal=VAULT_AWSKMS_SEAL_KEY_ID="<kms_key_id>"
-```
+The `vault-aws-kms` Secret is missing from the `vault` namespace. Vault needs it to decrypt its root key through AWS KMS before it can start, and it cannot come from Vault. Create it from the protected env file, as step 4 of the [complete cluster rebuild](disaster-recovery.md#complete-cluster-rebuild) shows.
 
 ### Vault Starts but Remains Sealed
 
@@ -246,45 +262,9 @@ Look for `failed to unseal` or `AccessDeniedException`. Verify the IAM policy at
 
 ### ESO Shows `SecretSyncError`
 
-If Vault is unsealed but ExternalSecrets are failing to sync, the ESO Kubernetes auth token may have expired. Force a resync:
+Vault is unsealed but ExternalSecrets fail to sync. Read the condition message with `kubectl describe externalsecret -n <namespace> <name>`. A missing path or property means the Vault data does not match the manifest. An authentication error means ESO's Kubernetes auth role or policy in Vault needs fixing. After fixing the cause, force a resync:
 
 ```bash
 kubectl annotate externalsecret <name> -n <namespace> \
   force-sync=$(date +%s) --overwrite
-```
-
-### A PVC Stays `Terminating`
-
-A PVC is not released while any pod still references it, including pods that have already
-completed. The `config-backup-*` CronJobs mount each app's config volume, so a `Completed`
-backup pod holds the claim long after the job finished. Scaling the application to zero is not
-enough.
-
-```bash
-kubectl get pods -n <ns> -o json | jq -r \
-  '.items[] | select(.spec.volumes[]?.persistentVolumeClaim.claimName=="<pvc>") | .metadata.name'
-```
-
-Delete every pod that listing returns, then the `pvc-protection` finalizer clears on its own.
-
-### `kubectl scale` Is Reverted Within Seconds
-
-Replica counts are reverted by the ApplicationSet controller re-applying the Application spec,
-not by ArgoCD self-heal. Suspending `syncPolicy.automated` on the Application does not help,
-because the controller restores the whole spec.
-
-Change the replica count in Git instead. This matters when a workload has to be stopped to
-release a volume.
-
-### An ArgoCD Sync Fails on Every Resource at Once
-
-`error validating options: --force cannot be used with --server-side` means a sync was started
-with the force option against an Application that uses `ServerSideApply`. Every resource fails,
-not just the one being changed.
-
-Removing the `operation` field does not stop it, because the original operation keeps retrying.
-Restart the application controller:
-
-```bash
-kubectl -n argocd rollout restart statefulset argocd-application-controller
 ```
