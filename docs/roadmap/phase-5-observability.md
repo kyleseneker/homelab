@@ -24,7 +24,7 @@ Tracing provides a way to investigate request latency across services and practi
 
 ## 5.3 SLO-Based Alerting
 
-- [ ] Define service-level indicators and targets for Jellyfin playback/reachability, Authentik login and ArgoCD reconciliation.
+- [ ] Define service-level indicators and targets for Jellyfin playback/reachability, Authentik login and Argo CD reconciliation.
 - [ ] Evaluate Pyrra or Sloth for generating Prometheus recording rules and multi-window burn-rate alerts.
 - [ ] Add SLO dashboards to Grafana.
 - [ ] Validate missing-data behavior and notification delivery before relying on the alerts.
@@ -36,13 +36,12 @@ Set targets from household needs and observed behavior. Application availability
 - [ ] Check the probe inventory against every HTTPRoute endpoint and its expected response.
 - [ ] Verify Blackbox rejects untrusted or expired certificates.
 - [ ] Add an authenticated request/playback check. A login redirect only establishes that the authentication edge is responding.
-- [ ] Confirm the external heartbeat alarms when the monitoring or delivery path disappears.
 - [ ] Evaluate Uptime Kuma's status page and separate integrations alongside the Prometheus probes.
 
 ## 5.5 Verify Log and Alert Delivery
 
 - [ ] Verify one log record is ingested once after the Alloy node-filter changes.
-- [ ] Exercise exporter failure, missing metrics, certificate readiness failure and a failed backup through notification delivery.
+- [ ] Exercise exporter failure, missing metrics and certificate readiness failure through notification delivery.
 - [ ] Exercise receiver downtime and confirm the intended fallback or independent detection path.
 
 ## 5.6 Network Monitoring
@@ -62,5 +61,5 @@ Set targets from household needs and observed behavior. Application availability
 - [ ] Retained dashboards are versioned in Git and reproducible on an empty Grafana database.
 - [ ] Service objectives have recording rules, burn-rate alerts and dashboards.
 - [ ] Synthetic probes cover HTTPS endpoints with clear expected responses.
-- [ ] Log collection, alert delivery and the external heartbeat are tested.
+- [ ] Log collection and alert delivery are tested.
 - [ ] Wi-Fi, gateway and internet problems show on the Network dashboard, and sustained ones alert.

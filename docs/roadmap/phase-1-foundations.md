@@ -4,7 +4,7 @@
 
 **Goal:** Protect against the failures that would cause unrecoverable data loss or hardware damage.
 
-UPS/NUT, Garage + offsite S3, etcd snapshots, and local SQLite-to-NFS backup bridges are implemented. NAS drive redundancy, the UPS network card and recovery drills remain open.
+UPS/NUT, Garage + offsite S3, etcd snapshots, local SQLite-to-NFS backup bridges and scheduled restore tests are implemented. NAS drive redundancy, the UPS network card, the rebuild drill and the remaining recovery checks are open.
 
 **Addresses:** P1, P2, P7, K5, K16, K33, and K41 in the [assessment](assessment.md).
 
@@ -27,25 +27,27 @@ UPS/NUT, Garage + offsite S3, etcd snapshots, and local SQLite-to-NFS backup bri
 
 ## 1.2 Verify Recovery
 
-Use the [isolated restore lab](../runbooks/restore-lab.md) for the remaining checks below. The runbooks retain the verified machine/network, offsite application-restore and controller-reconciliation procedures and results; this backlog tracks unfinished recovery work.
+Run checks that need a separate cluster in a [recovery drill](../runbooks/recovery-drills.md).
 
 - [ ] Set acceptable data-loss and recovery-time targets for the [inventoried data](../architecture/backups.md#recovery-coverage); close the documented non-database and unprotected-volume gaps
 - [ ] Compare daily local dumps and weekly offsite schedules with those targets; adjust the schedule where needed
-- [ ] Recover production tracker definitions/credentials, download-client/notification connections and Vault/ESO bootstrap; validate the remaining Bazarr/Prowlarr profile IDs and verify production authentication
+- [ ] Recover production tracker definitions/credentials, download-client/notification connections and Vault/ESO bootstrap; validate Bazarr's numeric profile ID and verify production authentication
 - [ ] Rebuild Gluetun/VPN access and verify download-payload recovery before resuming qBittorrent transfers
 - [ ] Exercise the restored Tdarr flows on a copied media fixture, including library-specific replacement/deletion behavior
-- [ ] Verify Authentik ordinary password/MFA login, client application login, proxy outposts and worker behavior after the verified emergency-login/OIDC restore
-- [ ] Extend the verified [independent and combined S3 recovery](../runbooks/restore-lab.md#combined-machine-and-application-recovery-drill) to remaining required application data, keeping production, local object store and NAS data access unavailable
-- [ ] Keep an independently protected bootstrap credential copy and account/MFA recovery outside the homelab and HCP; HCP-based KMS/S3 retrieval is verified
+- [ ] Verify Authentik ordinary password/MFA login, client application login, proxy outposts and worker behavior on a restored database
+- [ ] Recover the remaining required application data from the offsite copies alone, with production, the local object store and the NAS unreachable
+- [ ] Keep an independently protected bootstrap credential copy and account/MFA recovery outside the homelab and HCP
 - [ ] Review backup credentials and S3 retention/deletion controls; versioning and Terraform deletion guards alone do not provide an immutable copy
 
-## 1.3 Verify Backup and Power Alerts
+## 1.3 Run Recovery Drills and Test UPS Shutdown
 
-- [ ] Test UPS monitoring stability and orderly shutdown; record the result
-- [ ] Build drill clusters behind the [drill fence](../infrastructure/drill-fence.md) from production's Packer, Terraform, Ansible and ApplicationSet definitions ([ADR-037](../decisions/037-disposable-recovery-drills.md)) with an overlay for addresses, credentials, storage classes and VM sizes; copy offsite backups onto drill storage with read-only credentials
-- [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook)
-- [ ] After both drills pass, remove the lab's own application definitions and the lab-specific recovery scripts, tests and runbook sections
+[Recovery drills](../runbooks/recovery-drills.md) build disposable machines behind the [drill fence](../infrastructure/drill-fence.md) ([ADR-037](../decisions/037-disposable-recovery-drills.md)).
+
+- [ ] Extend the drill overlay from single machines to a full cluster built from production's ApplicationSet, with drill addresses, credentials, storage classes and VM sizes; copy offsite backups onto drill storage with read-only credentials
+- [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook). It waits on right-sizing production from 30 days of Prometheus data, so the host has memory for a full drill cluster
+- [ ] Remove the retired restore lab's application definitions, playbooks, lab-specific recovery scripts and tests, `lab-*` make targets and the docs that still describe it; rename what the drills reuse, such as the `homelabrestore01` Terraform workspace and the `pve_restore_lab` role
 - [ ] Repeat the drills quarterly and after Kubernetes minor upgrades, major etcd, Cilium, Velero or Argo CD upgrades, and backup-format or storage changes
+- [ ] Test UPS monitoring stability and orderly shutdown; record the result
 
 ## 1.4 Add a UPS Network Card
 

@@ -1,10 +1,10 @@
 # Phase 3 -- Network
 
-**Status:** In progress. WireGuard, Teleport, management-VLAN access with out-of-band management, the IoT VLAN, the NAS on the Homelab VLAN, wildcard internal DNS and household services at `home.seneker.io` with publicly trusted certificates are implemented; smart home devices have not moved to the IoT VLAN yet, and 10G networking remains planned.
+**Status:** In progress. Remote access, the management and IoT VLANs and internal DNS are implemented. Smart home devices have not moved to the IoT VLAN yet, and 10G networking remains planned.
 
 **Goal:** Unlock the hardware capabilities already in the rack, improve network segmentation, and enable remote access.
 
-**Addresses:** P3, N2, N4–N6, N8 and M2 in the [assessment](assessment.md).
+**Addresses:** P3, N2, N4, N5, N8 and M2 in the [assessment](assessment.md).
 
 ---
 
@@ -32,12 +32,10 @@
 
 **Planned starting point:** Option A. Budget ports for the NAS and the second host in Phase 4.1 before deciding whether to connect both MS-01 ports. Option B provides more room for dual links and a third host.
 
-## 3.2 Configure WireGuard VPN
+## 3.2 Verify WireGuard Remote Access
 
 - [ ] Record client profiles and split-tunnel routes for phone and laptop
 - [ ] Record an off-LAN test of DNS, TLS, application login, and management access
-
-The VPN is implemented. The remaining tasks document client configuration and verification of the existing remote-access path.
 
 ## 3.3 Plan External Access for Jellyfin
 
@@ -67,7 +65,7 @@ The VPN is implemented. The remaining tasks document client configuration and ve
 ## 3.5 Plan Cluster Address Ranges
 
 - [ ] Inventory Cilium pod allocations, the Kubernetes service range and routed/VPN networks; the configured `10.0.0.0/8` pool contains the `10.96.0.0/12` service range
-- [ ] Document and rehearse the production address migration, using the lab's verified separate pod/service ranges as a baseline
+- [ ] Document the production address migration with separate pod and service ranges, and rehearse it on a drill cluster
 - [ ] Record Gateway IP and DNS allocations so they can be recovered when Kubernetes is unavailable
 
 ## 3.6 Move Smart Home Devices to the IoT VLAN

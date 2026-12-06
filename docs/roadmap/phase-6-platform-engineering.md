@@ -4,18 +4,18 @@
 
 **Goal:** Build a platform engineering practice with repeatable promotion, runtime security, failure experiments and supply-chain verification.
 
-**Addresses:** K12, K13, K18, K22 and K23 in the [assessment](assessment.md), alongside upgrade and recovery validation.
+**Addresses:** K12, K13, K18 and K22 in the [assessment](assessment.md), alongside upgrade and recovery validation.
 
 ## 6.1 Staging Cluster
 
 - [ ] Provision a second Kubernetes cluster (one control plane and one worker) on the second host from Phase 4.1.
-- [ ] Configure ArgoCD ApplicationSet discovery with a separate staging overlay or branch.
+- [ ] Configure Argo CD ApplicationSet discovery with a separate staging overlay or branch.
 - [ ] Establish a staging → production promotion workflow.
 - [ ] Use staging for Kubernetes upgrades and Cilium version changes before production.
 - [ ] Rehearse bootstrap, worker replacement and application restores.
 - [ ] Give staging distinct credentials, application endpoints and writable storage paths.
 
-The second host provides capacity for a persistent staging cluster. Use the existing [restore lab](../runbooks/restore-lab.md) on disposable VMs while that hardware work is underway, and carry its bootstrap and acceptance checks into staging.
+The second host provides capacity for a persistent staging cluster. Until then, [recovery drills](../runbooks/recovery-drills.md) build a fresh cluster for each drill. They keep doing so once staging exists, because a standing environment drifts ([ADR-037](../decisions/037-disposable-recovery-drills.md)).
 
 ## 6.2 Runtime Security with Falco
 
@@ -38,7 +38,6 @@ Use staging for destructive experiments. Expand production experiments only when
 
 ## 6.4 Supply Chain Security
 
-- [ ] Confirm the next Renovate run discovers the intended chart and image dependencies.
 - [ ] Scan relevant workload images as well as source manifests, keeping exceptions scoped.
 - [ ] Add Kyverno cosign verification for images with supported publisher identities and signatures; define treatment of unsigned dependencies before enforcement.
 - [ ] Evaluate Harbor as a pull-through registry cache with vulnerability scanning.
