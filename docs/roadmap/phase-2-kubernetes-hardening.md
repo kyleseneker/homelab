@@ -20,7 +20,7 @@ Production and shared image defaults use Kubernetes 1.35.10. The lab runs 1.36.5
 - [ ] Measure egress and management reachability before tightening policies in working namespaces.
 - [ ] Inventory provisioning API-token permissions, endpoint TLS trust and floating tool/runtime versions; reduce broad credentials and replace trust bypasses with configured CA trust.
 - [ ] Verify Secret rotation updates dependent workloads, including reloads or restarts where required.
-- [ ] Prove Secret encryption in recovery ([ADR-036](../decisions/036-etcd-secret-encryption.md)): Secrets from a production snapshot read back through the API in the first [ADR-037](../decisions/037-disposable-recovery-drills.md) control-plane drill, and the first rebuild drill passes `kubeadm init` with encryption enabled.
+- [ ] Prove Secret encryption in a rebuild ([ADR-036](../decisions/036-etcd-secret-encryption.md)): the first [ADR-037](../decisions/037-disposable-recovery-drills.md) rebuild drill passes `kubeadm init` with encryption enabled.
 - [ ] Evaluate an image registry allowlist after enumerating the current image sources. A permitted registry is not proof of trustworthy provenance.
 
 ## 2.3 Budget resources and maintenance

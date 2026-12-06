@@ -181,67 +181,72 @@ The offsite [recovery set](../infrastructure/etcd-backup.md#restore) holds the c
 
     ```bash
     python3 scripts/prepare-etcd-recovery.py \
-      --manifest <download>/recovery-<timestamp>.json --output .lab/etcd-recovery
-    install -m 0600 .lab/recovery-credentials/etcd-encryption.credentials .lab/etcd-recovery/
+      --manifest <download>/recovery-<timestamp>.json --output .lab/etcd-recovery-<timestamp>
+    install -m 0600 .lab/recovery-credentials/etcd-encryption.credentials .lab/etcd-recovery-<timestamp>/
     ```
 
 3. Copy the directory to the node as `/var/tmp/etcd-recovery`, owned by root with mode 0700:
 
     ```bash
-    tar -C .lab/etcd-recovery -cf - . | ssh <node> \
-      'sudo install -d -m 0700 /var/tmp/etcd-recovery && sudo tar -C /var/tmp/etcd-recovery -xf -'
+    tar -C .lab/etcd-recovery-<timestamp> -cf - . | ssh <node> \
+      'sudo install -d -m 0700 /var/tmp/etcd-recovery && sudo tar --no-same-owner -C /var/tmp/etcd-recovery -xf -'
     ```
 
-4. On the node, restore the identity. The KMS plugin's manifest goes in place now; the other four manifests stay in the recovery directory until etcd is restored:
+4. On the node, open a root shell with `sudo -i`, since the recovery directory is root's, and run the remaining steps there. Restore the identity. The KMS plugin's manifest goes in place now; the other four manifests stay in the recovery directory until etcd is restored:
 
     ```bash
     cd /var/tmp/etcd-recovery
-    sudo tar -xzf pki.tar.gz -C /etc/kubernetes
-    sudo cp -a control-plane/etc/kubernetes/{controller-manager.conf,scheduler.conf,kubeadm-config.yml,audit,encryption} /etc/kubernetes/
-    sudo cp -a control-plane/var/lib/kubelet/{config.yaml,kubeadm-flags.env} /var/lib/kubelet/
-    sudo cp -a control-plane/etc/default/kubelet /etc/default/kubelet
-    sudo install -d -m 0700 /etc/aws-encryption-provider
-    sudo install -m 0600 etcd-encryption.credentials /etc/aws-encryption-provider/credentials
-    sudo cp -a control-plane/etc/kubernetes/manifests/aws-encryption-provider.yaml /etc/kubernetes/manifests/
-    sudo diff control-plane/etc/containerd/config.toml /etc/containerd/config.toml
+    tar --no-same-owner -xzf pki.tar.gz -C /etc/kubernetes
+    cp -a control-plane/etc/kubernetes/{controller-manager.conf,scheduler.conf,kubeadm-config.yml,audit,encryption} /etc/kubernetes/
+    cp -a control-plane/var/lib/kubelet/{config.yaml,kubeadm-flags.env} /var/lib/kubelet/
+    cp -a control-plane/etc/default/kubelet /etc/default/kubelet
+    install -d -m 0700 /etc/aws-encryption-provider
+    install -m 0600 etcd-encryption.credentials /etc/aws-encryption-provider/credentials
+    cp -a control-plane/etc/kubernetes/manifests/aws-encryption-provider.yaml /etc/kubernetes/manifests/
+    diff control-plane/etc/containerd/config.toml /etc/containerd/config.toml
     ```
 
-    The template's containerd configuration should match the archived one; keep the template's.
+    A node keeps the containerd configuration it was built with, so the archived file can be an older schema version than the template's. Check that `SystemdCgroup` and `sandbox` do not differ, and keep the template's.
 
 5. Regenerate the admin and kubelet credentials, which the backup leaves out, and start the kubelet. The version comes from the restored API server manifest, so kubeadm does not look it up online:
 
     ```bash
-    K8S_VERSION="$(sudo sed -n 's|.*image: registry.k8s.io/kube-apiserver:||p' control-plane/etc/kubernetes/manifests/kube-apiserver.yaml)"
-    sudo kubeadm init phase kubeconfig admin \
+    K8S_VERSION="$(sed -n 's|.*image: registry.k8s.io/kube-apiserver:||p' control-plane/etc/kubernetes/manifests/kube-apiserver.yaml)"
+    kubeadm init phase kubeconfig admin \
       --apiserver-advertise-address 192.168.10.50 --kubernetes-version "$K8S_VERSION"
-    sudo kubeadm init phase kubeconfig kubelet \
+    kubeadm init phase kubeconfig kubelet \
       --apiserver-advertise-address 192.168.10.50 --kubernetes-version "$K8S_VERSION" \
       --node-name homelabk8s01-node-1
-    sudo systemctl restart kubelet
+    systemctl restart kubelet
     curl -fsS http://127.0.0.1:8083/healthz
     ```
 
     The kubelet starts the KMS plugin, whose health check prints `ok` once it reaches AWS.
 
-6. Restore etcd with [step 4](#etcd-restore-control-plane-corruption) above, taking the image and member values from `control-plane/etc/kubernetes/manifests/etcd.yaml`. Pull the image first with `sudo crictl pull "$ETCD_IMAGE"`, since `ctr run` does not pull. There is no old data directory to keep, so move the restored one into place and start etcd:
+6. Restore etcd with [step 4](#etcd-restore-control-plane-corruption) above, taking the image and member values from `control-plane/etc/kubernetes/manifests/etcd.yaml`. Pull the image first with `ctr -n k8s.io images pull "$ETCD_IMAGE"`: `ctr run` does not pull, and the template has no `crictl`. The restore's bind mount leaves an empty `/var/lib/etcd` behind. `mv -T` replaces an empty directory and refuses one with data in it. Check the data before starting etcd:
 
     ```bash
-    sudo mv /var/lib/etcd-restore /var/lib/etcd
-    sudo cp control-plane/etc/kubernetes/manifests/etcd.yaml /etc/kubernetes/manifests/
+    mv -T /var/lib/etcd-restore /var/lib/etcd
+    ls /var/lib/etcd
+    du -h /var/lib/etcd/member/snap/db
+    cp control-plane/etc/kubernetes/manifests/etcd.yaml /etc/kubernetes/manifests/
     ```
 
-7. Once etcd is healthy, return the other manifests and check that Secrets decrypt:
+    `ls` must show only `member`, and the database must be about the snapshot's size. etcd also starts healthy on an empty directory, and the API server then builds a new, empty cluster that passes every health check, `kms-providers` included.
+
+7. Give etcd a few seconds, then return the other manifests and check that Secrets decrypt:
 
     ```bash
     for component in kube-apiserver kube-controller-manager kube-scheduler; do
-      sudo cp "control-plane/etc/kubernetes/manifests/${component}.yaml" /etc/kubernetes/manifests/
+      cp "control-plane/etc/kubernetes/manifests/${component}.yaml" /etc/kubernetes/manifests/
     done
-    sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
-    sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw='/readyz?verbose' | grep kms-providers
-    sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get secrets -A --no-headers | wc -l
+    until curl -ksf https://127.0.0.1:6443/readyz >/dev/null; do sleep 2; done
+    kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw='/readyz?verbose' | grep kms-providers
+    kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
+    kubectl --kubeconfig /etc/kubernetes/admin.conf get secrets -A --no-headers | wc -l
     ```
 
-    Listing every Secret decrypts each one, so a count without errors proves the KMS path. Surviving workers reconnect on their own: the CA and address are unchanged. Inspect reconciliation as in the etcd restore's last step, then delete `/var/tmp/etcd-recovery` and the workstation copy, which hold the cluster's keys.
+    `kms-providers` must report `ok`. Listing every Secret decrypts each one, so a count without errors proves the KMS path. The nodes must show their original ages: an admin request refused as forbidden, or nodes only minutes old, mean etcd started empty. Surviving workers reconnect on their own: the CA and address are unchanged. Inspect reconciliation as in the etcd restore's last step, then delete `/var/tmp/etcd-recovery` and the workstation copy, which hold the cluster's keys.
 
 ### Isolated etcd and API Verification
 
@@ -348,8 +353,8 @@ private output and the verifier scripts to the lab over administrative SSH.
 The verifier and the drills below predate Secret encryption. They give the recovered
 API server no route to AWS KMS, so on a snapshot with encrypted Secrets the API
 never reports ready and Secrets cannot be read. [ADR-037](../decisions/037-disposable-recovery-drills.md)
-replaces them with drills that follow this runbook on disposable clusters, and its
-first control-plane drill proves decryption.
+replaces them with drills that follow this runbook on disposable clusters, and the
+[control-plane drill](recovery-drills.md#control-plane-drill) proves decryption.
 
 This proves offsite datastore and API recovery using the backed-up PKI and host
 configuration, without fetching component configuration from production. Node

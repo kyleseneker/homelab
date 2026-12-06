@@ -53,7 +53,7 @@ Encrypt Secrets with a KMS v2 provider backed by AWS KMS, using the Kubernetes p
 
 - The nightly etcd restore test gains a fence: every value under `/registry/secrets/` in the restored snapshot must carry the KMS v2 prefix. A plaintext Secret fails the run.
 - An alert fires when the API server's KMS health check fails or its KMS calls return errors.
-- The restore lab's control-plane drills include the plugin, its image and its credentials.
+- The control-plane recovery drill ([ADR-037](037-disposable-recovery-drills.md)) restores the plugin, its image and its credentials, and reads a production snapshot's Secrets back through the API.
 
 ## Alternatives Considered
 
@@ -76,8 +76,8 @@ Encrypt Secrets with a KMS v2 provider backed by AWS KMS, using the Kubernetes p
 - The API server needs AWS when it starts. After a restart without AWS it serves every other resource but cannot read or write Secrets, and reports not ready until the plugin reaches KMS. The KMS check is not part of liveness, so the kubelet does not restart it. A control-plane reboot during an internet outage leaves Secrets unavailable until the outage ends.
 - About three minutes after the plugin turns unhealthy, the API server rejects new Secret writes until it recovers. Reads continue. Short drops, such as the router's firmware updates, stay inside that window.
 - The homelab builds and patches a container image for the first time, and the image must be pullable when the control-plane node boots.
-- An etcd restore needs the plugin and a working credential for the production key before the API server can serve Secrets. The disaster recovery runbook, the recovery helpers and the restore lab gain that step.
-- The nightly etcd restore test proves each snapshot is encrypted, not that it decrypts. Decryption is proven in the restore lab.
+- An etcd restore needs the plugin and a working credential for the production key before the API server can serve Secrets. The disaster recovery runbook, the recovery helpers and the recovery drills gain that step.
+- The nightly etcd restore test proves each snapshot is encrypted, not that it decrypts. Decryption is proven by the control-plane recovery drill.
 - Velero backups still hold the Secrets of the namespaces they include, decrypted. Encryption in etcd covers the etcd snapshots only.
 - The provider's name is written into every stored value and cannot change without rewriting every Secret again.
 - KMS adds a small monthly charge for the key and its requests.

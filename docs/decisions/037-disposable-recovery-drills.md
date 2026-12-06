@@ -73,6 +73,6 @@ At the end of each drill the operator pushes its outcome and the elapsed time of
 - Each drill takes longer, since building the cluster is part of it. That build time is measured, and it is part of any real rebuild's RTO.
 - The registry cache and the forward proxy are new host services to maintain, used only during drills. The proxy's list has to follow production's sources, so CI fails when a chart repository or download is missing from it.
 - Upgrade rehearsals start from production's version each time, instead of from a lab already ahead of production.
-- The lab-specific drill scripts, their tests and runbook sections, and the lab's application definitions are removed once the first drills under this decision pass. Until then there is no working control-plane drill, which is already the case.
-- The first control-plane drill closes ADR-036's remaining step: a production snapshot with encrypted Secrets decrypts in recovery. The first rebuild drill exercises `kubeadm init` with encryption enabled.
+- The lab-specific drill scripts, their tests and runbook sections, and the lab's application definitions are removed once the control-plane and rebuild drills under this decision pass.
+- The control-plane drill proves ADR-036's recovery path: a production snapshot's encrypted Secrets decrypt on a replaced node. The rebuild drill exercises `kubeadm init` with encryption enabled.
 - Drills still share the Proxmox host's failure domain, so losing the host is not tested. That needs a drill onto other compute.
