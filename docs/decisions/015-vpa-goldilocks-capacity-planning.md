@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-All workloads in the cluster have manually estimated resource requests and limits. Without usage data, these are educated guesses -- potentially over-provisioned (wasting memory on a 64GB single-host cluster) or under-provisioned (risking OOM kills). There is no systematic way to know whether requests match actual consumption, or to track cluster-wide capacity headroom over time.
+All workloads in the cluster have manually estimated resource requests and limits. Without usage data, these are educated guesses. They may be over-provisioned, wasting memory on a 64GB single-host cluster, or under-provisioned, risking OOM kills. There is no systematic way to know whether requests match actual consumption, or to track cluster-wide capacity headroom over time.
 
 ## Decision
 
@@ -14,7 +14,7 @@ Deploy the Kubernetes Vertical Pod Autoscaler (VPA) in recommend-only mode along
 
 ### Components
 
-- **VPA Recommender** (official `autoscaler/vertical-pod-autoscaler` chart): Runs in `kube-system`, computes CPU and memory recommendations based on actual usage patterns. The updater and admission controller are disabled -- no pods are ever mutated automatically.
+- **VPA Recommender** (official `autoscaler/vertical-pod-autoscaler` chart): Runs in `kube-system`, computes CPU and memory recommendations based on actual usage patterns. The updater and admission controller are disabled, so no pods are ever mutated automatically.
 - **Goldilocks** (Fairwinds chart): Runs in `goldilocks` namespace with `on-by-default: true`, automatically creating VPA CRs for all workloads in all namespaces (excluding `kube-node-lease` and `kube-public`). Provides a dashboard for viewing per-workload recommendations.
 - **Grafana dashboards**: Cluster Capacity Overview (requested vs allocatable vs used, with utilization gauges) and Namespace Resource Breakdown (per-namespace tables with efficiency percentages, stacked timeseries).
 
@@ -23,7 +23,7 @@ Deploy the Kubernetes Vertical Pod Autoscaler (VPA) in recommend-only mode along
 - **Manual VPA CRs per workload**: More GitOps-pure since every VPA CR is explicit in the repo. However, the cluster has 28+ Deployments and 8+ StatefulSets. Maintaining individual VPA manifests that duplicate workload names creates significant boilerplate and must stay in sync as workloads are added or removed. Goldilocks eliminates this maintenance burden.
 - **Fairwinds VPA Helm chart**: A third-party packaging option. The SIG Autoscaling chart keeps the application and chart under the same upstream project's ownership.
 - **VPA with updater enabled**: VPA can automatically adjust resource requests by evicting and recreating pods. On a single-host homelab with single-replica services, pod eviction causes downtime. Recommend-only mode provides the data without the disruption.
-- **Prometheus queries only (no VPA)**: Raw `container_cpu_usage_seconds_total` and `container_memory_working_set_bytes` metrics are available, but VPA adds value through its recommendation algorithm that accounts for usage patterns, percentiles, and confidence intervals over time -- more sophisticated than manual eyeballing of dashboards.
+- **Prometheus queries only (no VPA)**: Raw `container_cpu_usage_seconds_total` and `container_memory_working_set_bytes` metrics are available, but VPA adds value through its recommendation algorithm that accounts for usage patterns, percentiles, and confidence intervals over time, which is more than eyeballing dashboards gives.
 - **Grafana community dashboards**: Several popular dashboards exist on grafana.com (IDs 5228, 5499, 13125). These use older panel types and lack request efficiency calculations. The built-in `k8s-resources-cluster` and `k8s-resources-namespace` dashboards from kube-prometheus-stack provide detailed drill-down views but not the high-level capacity overview with headroom gauges that operators need for planning.
 
 ## Rationale
@@ -32,7 +32,7 @@ Deploy the Kubernetes Vertical Pod Autoscaler (VPA) in recommend-only mode along
 - **Official VPA chart**: The chart at `https://kubernetes.github.io/autoscaler` is maintained by SIG Autoscaling alongside VPA, reducing reliance on separate downstream packaging.
 - **Goldilocks for automation**: Featured on the CNCF blog and recommended by AWS for right-sizing. It solves the exact problem of managing VPA CR lifecycle across a growing cluster. The `on-by-default: true` flag ensures new workloads are covered without any additional configuration.
 - **Complementary dashboards**: Goldilocks answers "what should each workload request?" while the Grafana dashboards answer "how much cluster headroom remains?" and "which namespaces consume the most resources?" These are different questions requiring different views.
-- **Minimal overhead**: VPA recommender (~64Mi), Goldilocks controller (~64Mi), and Goldilocks dashboard (~64Mi) total ~192Mi -- less than 0.3% of the 64GB cluster.
+- **Minimal overhead**: VPA recommender (~64Mi), Goldilocks controller (~64Mi), and Goldilocks dashboard (~64Mi) total ~192Mi, less than 0.3% of the 64GB cluster.
 
 ## Consequences
 

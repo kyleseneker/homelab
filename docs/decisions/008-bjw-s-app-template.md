@@ -10,7 +10,7 @@ Each application needs Kubernetes manifests for Deployment/StatefulSet, Service,
 
 ## Decision
 
-Use the [bjw-s app-template](https://bjw-s-labs.github.io/helm-charts) Helm chart for general application workloads. Use purpose-built charts for operators and plain Kubernetes manifests for backup and configuration resources. Application-specific configuration is provided via a `values.yml` file in each app's directory, referenced by the ApplicationSet's multi-source template.
+Use the [bjw-s app-template](https://bjw-s-labs.github.io/helm-charts) Helm chart for general application workloads. An app whose project publishes its own chart, such as Seerr or Recyclarr, uses that chart. Use purpose-built charts for operators and plain Kubernetes manifests for backup and configuration resources. Application-specific configuration is provided via a `values.yml` file in each app's directory, referenced by the ApplicationSet's multi-source template.
 
 ## Alternatives Considered
 

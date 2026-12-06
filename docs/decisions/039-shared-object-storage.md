@@ -6,21 +6,20 @@ Accepted
 
 ## Context
 
-[ADR-025](025-garage-velero-local-backups.md) brought in Garage as Velero's local backup target, so it runs in the `backups` namespace beside Velero, the etcd backup and the restore tests. [ADR-038](038-loki-object-storage.md) made Loki a second tenant with its own bucket, key and quota. Garage now serves a running workload as well as backups, but everything around it still treats it as part of the backup system:
+[ADR-025](025-garage-velero-local-backups.md) brings in Garage as Velero's local backup target, and [ADR-038](038-loki-object-storage.md) makes Loki a second tenant with its own bucket, key and quota. Garage serves a running workload as well as backups. Run as part of the backup system, in the `backups` namespace beside Velero, the etcd backup and the restore tests, it has these problems:
 
 - Every pod in `backups` can reach Garage's S3 and admin ports, including jobs that never use it.
 - Garage's admin token and every tenant's key sit in a Secret in `backups`. Anything that may create pods in a namespace can mount its Secrets, and the restore test's account may create pods there. Only an admission policy confines that account to its sandbox.
-- Garage has one admin token, and it can do everything. The setup job holds it.
+- Garage has one admin token, and it can do everything.
 - Nothing shows how full a bucket is. Garage's metrics have no per-bucket usage, so Loki filling its quota would show up only when its flushes start failing.
 
 ## Decision
 
-- **Namespace**: Garage, its volumes, its secrets and its setup job move to a `garage` namespace, named after the product like the cluster's other platform services (`vault`, `kyverno`, `cert-manager`). Of the backup tools, only Velero's cluster-wide account can reach it. Velero skips the namespace's volumes, as it skips `backups` today, so Garage's data is never copied into itself or offsite.
+- **Namespace**: Garage, its volumes, its secrets and its setup job live in a `garage` namespace, named after the product like the cluster's other platform services (`vault`, `kyverno`, `cert-manager`). Of the backup tools, only Velero's cluster-wide account can reach it. Velero skips the namespace's volumes, as it skips `backups`, so Garage's data is never copied into itself or offsite.
 - **Tenants**: Each consumer gets its own bucket and an access key that works only on that bucket, with read and write rights but not ownership. A bucket gets a quota when its consumer does not bound its own growth. The setup job's tenant list is the one place tenants are declared, and their keys come from Vault.
 - **Network**: The namespace denies ingress by default. Each tenant's pods may reach the S3 port. Only Prometheus may reach the admin port from outside the namespace, to scrape metrics.
 - **Admin tokens**: The full admin token stays with the setup job. Anything else that reads the admin API gets its own token, scoped to the endpoints it calls.
 - **Usage**: A scheduled job reads each bucket's size and quota from the admin API and pushes them to the Pushgateway, as the restore tests do. An alert fires when a bucket passes 80% of its quota.
-- **Move**: The volumes are rebound in the new namespace, not copied. Velero's local location and Loki point at the new endpoint.
 
 ## Alternatives Considered
 
@@ -38,8 +37,6 @@ Accepted
 
 ## Consequences
 
-- The move stops Garage for a few minutes. Velero's local backups and Loki's flushes wait, so it runs outside the nightly backup and restore-test window, and Loki's write-ahead log holds new logs until Garage is back.
 - Garage remains one node with its data on the NAS. An outage affects every tenant at once.
 - Garage's metadata volume is `local-path`, so Garage stays pinned to the node that holds it.
-- Runbooks and recovery procedures that name the old endpoint change with it.
 - Bucket usage is only as fresh as the job's last run.

@@ -6,11 +6,9 @@ Accepted
 
 ## Context
 
-Smart home devices (thermostats, cameras, appliances, media players and similar) join the household Wi-Fi on the Default VLAN (192.168.1.0/24). That VLAN also carries phones and laptops, and the NAS that serves every NFS-backed volume in the cluster. The NAS's management interface cannot leave it ([ADR-016](016-vlan-segmentation.md)). Most smart devices depend on vendor clouds, run firmware that cannot be inspected, and are patched on the vendor's schedule. A compromised device on Default reaches every household client and the NAS directly, without passing the gateway firewall.
+Smart home devices (thermostats, cameras, appliances, media players and similar) join the household Wi-Fi on the Default VLAN (192.168.1.0/24). That VLAN also carries phones and laptops. Most smart devices depend on vendor clouds, run firmware that cannot be inspected, and are patched on the vendor's schedule. A compromised device on Default reaches every household client directly, without passing the gateway firewall.
 
 Many of these devices also have 2.4 GHz-only radios. Some fail to join an SSID that advertises WPA3 transition mode or several bands at once, which the household SSID does.
-
-The IoT VLAN was configured on the Dream Router 7 on 2026-08-03. This record documents that design.
 
 ## Decision
 
@@ -32,7 +30,7 @@ The DHCP scope leaves 192.168.20.2 -- .99 and .201 -- .254 free for fixed addres
 
 A dedicated IoT SSID is broadcast from every access point: 2.4 GHz only, WPA2-PSK without WPA3 transition mode, PMF optional and client isolation off. The household and homelab SSIDs keep 2.4/5/6 GHz with WPA2/WPA3 transition. The IoT SSID uses the settings older radios need, so the household SSID does not have to. Because WPA2-PSK lets anyone who captures a handshake guess the key offline, the IoT SSID uses a long random pre-shared key, or UniFi per-device keys, distinct from the household key.
 
-No switch port carries VLAN 20. The MS-01's trunk (port 2) explicitly excludes it, so no homelab host has an interface on the IoT network.
+VLAN 20 reaches the MS-01's trunk (port 2) only for the workers' attachment NICs, which are access ports on it ([ADR-028](028-multus-iot-attachments.md)). Neither the Proxmox host nor any node has an address on the IoT network.
 
 ### Firewall
 
@@ -55,10 +53,10 @@ The gateway's mDNS proxy covers the Default and IoT networks, with the predefine
 
 ## Alternatives Considered
 
-- **Keep smart devices on Default**: No configuration and no cross-VLAN discovery to manage. It leaves the least trusted devices in the same broadcast domain as household clients and the NAS's data and management interface.
+- **Keep smart devices on Default**: No configuration and no cross-VLAN discovery to manage. It leaves the least trusted devices in the same broadcast domain as household clients.
 - **Guest network with client isolation**: Isolates devices from the LAN in one setting, but also from each other. Local control between devices, hubs and controllers on the same network depends on that traffic.
-- **Per-device rules on Default**: The gateway firewall only sees routed traffic. Devices on the same VLAN still reach household clients and the NAS directly, and every new device needs its own rule. ADR-016 rejected the same fragility for management interfaces.
-- **Use the Homelab VLAN**: Internal to Homelab is allowed in full, and that VLAN carries the Proxmox host and cluster nodes. It trades household exposure for hypervisor exposure.
+- **Per-device rules on Default**: The gateway firewall only sees routed traffic. Devices on the same VLAN still reach household clients directly, and every new device needs its own rule. ADR-016 rejected the same fragility for management interfaces.
+- **Use the Homelab VLAN**: That VLAN carries the Proxmox host, the cluster nodes and the NAS. It trades household exposure for hypervisor exposure.
 - **Several IoT networks** (for example, separate cloud-only and local-control VLANs): Finer containment, at the cost of more SSIDs, zones and rules for a small device count. Revisit if a device class needs stronger isolation.
 
 ## Rationale
@@ -66,7 +64,7 @@ The gateway's mDNS proxy covers the Default and IoT networks, with the predefine
 - **Zone defaults do the isolation**: The new zone inherits the default-deny matrix the Homelab and Management zones already use. One allow rule is the only addition, so isolation does not depend on getting a list of block rules right.
 - **Household use is unchanged**: Allowing Internal to IoT in full keeps phones and tablets controlling and casting to devices as before. The zone default stops IoT-initiated connections in the other direction.
 - **A separate SSID, not a weaker household SSID**: IoT compatibility settings stay on the network that needs them.
-- **No trunk to the hypervisor**: Leaving VLAN 20 off the MS-01's port keeps the IoT network away from the Proxmox bridge until a workload there needs an interface on it.
+- **No host address on VLAN 20**: The MS-01's trunk carries VLAN 20 only to access-port NICs on the workers, under the hypervisor enforcement in [ADR-016](016-vlan-segmentation.md#hypervisor-enforcement), so neither the Proxmox host nor a node joins the IoT network.
 
 ## Consequences
 

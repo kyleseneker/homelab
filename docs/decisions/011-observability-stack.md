@@ -30,7 +30,7 @@ Loki's chart comes from the grafana-community repository ([ADR-027](027-loki-com
 - **Alloy as log collector**: Grafana's recommended replacement for Promtail. Provides Kubernetes pod log discovery with automatic label enrichment (namespace, pod, container) and JSON parsing for structured audit logs.
 - **Unified Grafana**: One UI for metrics (Prometheus datasource) and logs (Loki datasource). Grafana is pre-configured with both datasources and Authentik SSO (ADR-010).
 - **Alertmanager → Slack**: Alert routing sends severity warning+ alerts to Slack with grouping by alertname and namespace. Critical alerts suppress corresponding warnings via inhibition rules.
-- **Retention sizing**: Prometheus retains up to 15 days of metrics, with a 15GB block-size cap and a 20Gi local-path claim. The size cap leaves room for the WAL and head block. Loki retains 7 days of logs in a Garage bucket with a 20 GiB quota.
+- **Retention sizing**: Prometheus retains up to 30 days of metrics, with an 18GB block-size cap and a 20Gi local-path claim. The size cap leaves room for the WAL and head block. Loki retains 7 days of logs in a Garage bucket with a 20 GiB quota.
 
 ## Consequences
 

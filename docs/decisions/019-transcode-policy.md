@@ -29,8 +29,8 @@ it builds ffmpeg arguments.
 
 The flow's Save File stage replaces the original file in place. The community flow ships a
 stage that moves its output to a `done` directory and then deletes the original, which suits
-a staging pipeline but not a library whose paths Radarr and Jellyfin own -- a processed file
-disappears from both. That node is replaced with `replaceOriginalFile` and the delete removed.
+a staging pipeline but not a library whose paths Radarr and Jellyfin own. A processed file
+would disappear from both. That node is replaced with `replaceOriginalFile` and the delete removed.
 The review branch still moves a copy aside for inspection, which is safe because it never
 deletes the original.
 
@@ -53,8 +53,7 @@ size of a node's root disk.
 ## Alternatives Considered
 
 - **Native HEVC**: drop `x265 (HD)` from the unwanted formats, accept HEVC on acquisition and
-  keep Tdarr re-encoding. Internally consistent, and the storage saving is real -- four films
-  gave back 38 GB. Rejected because it discards the reason the score exists: a 1080p HEVC
+  keep Tdarr re-encoding. Internally consistent, and the storage saving is real. Rejected because it discards the reason the score exists: a 1080p HEVC
   release is usually a re-encode of an x264 source, and re-encoding locally reproduces that
   loss rather than avoiding it.
 - **Re-encode only what the profiles ignore** (4K, or sources above a bitrate ceiling): keeps
@@ -92,5 +91,5 @@ size of a node's root disk.
 - Cache traffic crosses the network twice per file, read and written over NFS. That is slower
   than local cache and is accepted: no node has the capacity to hold a UHD remux.
 - Reversing this means removing `x265 (HD)` from the unwanted formats in
-  `recyclarr/configmap.yml` first, then setting `disable_video` to `'false'`. Doing it in the
+  `k8s/components/recyclarr-config/configmap.yml` first, then setting `disable_video` to `'false'`. Doing it in the
   other order recreates the loop.

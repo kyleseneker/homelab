@@ -12,7 +12,7 @@ All internal services run behind HTTPS on `*.homelab.local` subdomains. The clus
 
 Use cert-manager with a three-stage self-signed CA chain: a `SelfSigned` ClusterIssuer creates a root CA certificate (`homelab-ca`, ECDSA P-256), which backs a `CA` ClusterIssuer (`homelab-ca-issuer`) that issues all per-service certificates. Clients (browsers, OS) import the root CA to trust the internal PKI.
 
-cert-manager must be healthy before any Gateway or application that needs TLS. Ordering is not enforced by sync waves -- ArgoCD retries a failed sync with backoff until the issuer chain exists.
+cert-manager must be healthy before any Gateway or application that needs TLS. Sync waves do not enforce the ordering. Argo CD retries a failed sync with backoff until the issuer chain exists.
 
 ## Alternatives Considered
 
@@ -31,6 +31,6 @@ cert-manager must be healthy before any Gateway or application that needs TLS. O
 
 ## Consequences
 
-- Every client device must import the `homelab-ca` root certificate to avoid browser warnings. The trust procedure is documented in the "Trust the CA" getting-started guide.
+- Every client device must import the `homelab-ca` root certificate to avoid browser warnings.
 - If the CA certificate expires or is lost, all issued certificates become invalid. The CA cert should be included in the cluster backup strategy.
 - Certificates are only trusted internally. Any service exposed externally in the future would need a separate ACME-based issuer.

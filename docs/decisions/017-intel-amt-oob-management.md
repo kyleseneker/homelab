@@ -6,11 +6,11 @@ Accepted
 
 ## Context
 
-The MS-01 runs Proxmox VE and hosts all Kubernetes VMs. If Proxmox hangs or the host becomes unresponsive, the only recovery option is physical access -- walking to the network closet to power cycle the machine or attach a keyboard and monitor. This is inconvenient during normal operation and makes the homelab unmanageable during travel.
+The MS-01 runs Proxmox VE and hosts all Kubernetes VMs. If Proxmox hangs or the host becomes unresponsive, the only recovery option is physical access, walking to the network closet to power cycle the machine or attach a keyboard and monitor. This is inconvenient during normal operation and makes the homelab unmanageable during travel.
 
-The MS-01's Intel Core i9-13900H includes vPro Enterprise with Intel AMT, which provides IPMI-like out-of-band management: remote power control (on, off, reset, graceful shutdown), serial-over-LAN console, and KVM remote desktop -- all independent of the host OS. AMT operates on a dedicated Management Engine (ME) that remains active as long as the system has standby power from the PSU.
+The MS-01's Intel Core i9-13900H includes vPro Enterprise with Intel AMT, which provides IPMI-like out-of-band management: remote power control (on, off, reset, graceful shutdown), serial-over-LAN console, and KVM remote desktop, all independent of the host OS. AMT operates on a dedicated Management Engine (ME) that remains active as long as the system has standby power from the PSU.
 
-The Management VLAN (VLAN 99, 192.168.99.0/24) is already in place with firewall rules restricting access to the workstation and WireGuard VPN clients (ADR-016). This provides the network isolation needed to safely expose AMT.
+The Management VLAN (VLAN 99, 192.168.99.0/24) has firewall rules restricting access to the workstation and WireGuard VPN clients (ADR-016). This provides the network isolation needed to safely expose AMT.
 
 ## Decision
 
@@ -46,58 +46,22 @@ The host OS must keep nic1 administratively up. While Linux has the port down, t
 
 ### Host Console
 
-KVM captures the integrated GPU, which is passed through to a Kubernetes VM, so it shows firmware setup, GRUB and early boot but never a host shell. Serial-over-LAN is the host console: the `pve_serial_console` role sends the kernel console to the AMT serial port (`ttyS4`) and runs a login prompt on it. Both use the TLS redirection port 16995, which stays closed until the redirection port is enabled in MeshCommander.
+KVM captures the integrated GPU, which is passed through to a Kubernetes VM, so it shows firmware setup, GRUB and early boot but never a host shell. Serial-over-LAN is the host console. The `pve_serial_console` role sends the kernel console to the AMT serial port (`ttyS4`) and runs a login prompt on it. Both use the TLS redirection port 16995, which stays closed until the redirection port is enabled in MeshCommander ([console runbook](../runbooks/intel-amt-console.md)).
 
 ### Switch Port Configuration
 
 Two switch ports are required for the MS-01:
 
-1. **nic0 port** (Proxmox host): Native VLAN = Homelab (10), tagged VLAN = Management (99).
+1. **nic0 port** (Proxmox host): Native VLAN = Homelab (10), tagged VLANs Management (99) and IoT (20) ([ADR-016](016-vlan-segmentation.md)).
 2. **nic1 port** (AMT): Access port on Management VLAN (99), with tagged VLAN management set to Block All. AMT sends only untagged traffic, and blocking tagged frames keeps the host from reaching other VLANs through this port.
 
-### MEBx Setup Steps
+### Provisioning
 
-Enter MEBx via DEL at POST, then Setup > MEBx. Log in with the MEBx password.
-
-```
-Intel(R) AMT Configuration
-├── Manageability Feature Selection        → Enabled
-├── SOL/Storage Redirection/KVM
-│   ├── SOL                                → Enabled
-│   ├── Storage Redirection                → Disabled
-│   ├── KVM Feature Selection              → Enabled
-├── User Consent
-│   ├── User Opt-in                        → None
-│   └── Opt-in Configurable from Remote IT → Enable
-├── Password Policy                        → Anytime
-├── Network Setup
-│   ├── ME Network Name Settings
-│   │   └── FQDN                           → ms01-amt.homelab.local (Dedicated)
-│   └── TCP/IP Settings
-│       └── Wired LAN IPV4 Configuration
-│           ├── DHCP Mode                  → Disabled
-│           ├── IP Address                 → 192.168.99.5
-│           ├── Subnet Mask                → 255.255.255.0
-│           └── Default Gateway            → 192.168.99.1
-└── Activate Network Access                → Y (do this last)
-```
-
-Notes:
-- **TLS is enforced by hardware.** CSME 16.1+ (Raptor Lake) permanently disables insecure ports 16992, 16994, and 623. There is no MEBx option to toggle this.
-- **Manual provisioning activates Admin Control Mode**, so User Consent can be None. Client Control Mode, used by host-based provisioning, always requires consent for KVM.
-- **Activate Network Access** transitions AMT from pre-provisioned to operational. Do this after all other settings are configured.
-
-### Verification
-
-1. Cable nic1 to a switch port configured as an access port on VLAN 99
-2. From the workstation, browse to `https://192.168.99.5:16993` and accept the self-signed certificate
-3. Log in with username `admin` and the MEBx password
-4. Test a power action (e.g., graceful restart) to confirm remote control works
-5. Start MeshCommander as described in the [console runbook](../runbooks/intel-amt-console.md). Enable the redirection port, Serial-over-LAN and KVM; port 16995 stays closed until the redirection port is on
+AMT is provisioned manually in MEBx, with the settings above. Manual provisioning activates Admin Control Mode, which is what allows User Consent to be None. Client Control Mode, used by host-based provisioning, always requires consent for KVM. CSME 16.1 and later (Raptor Lake) permanently disable the insecure ports 16992, 16994 and 623, and MEBx has no option to turn them back on.
 
 ### Access Methods
 
-- **Web UI**: `https://192.168.99.5:16993` -- browser-based management console for power control and settings
+- **Web UI**: `https://192.168.99.5:16993`, a browser-based management console for power control and settings
 - **MeshCommander**: Open-source client for KVM, Serial-over-LAN, and power control, run in a container per the [console runbook](../runbooks/intel-amt-console.md). The web UI cannot open either console
 - **Serial-over-LAN**: The host console, with kernel messages and a login prompt on `ttyS4`
 - **KVM**: Firmware setup, GRUB and early boot only, because the integrated GPU belongs to a VM once the host boots
@@ -116,7 +80,7 @@ No additional firewall rules are needed. AMT is unreachable from the Default VLA
 ## Alternatives Considered
 
 - **Proxmox watchdog timer only**: A software watchdog can reboot a hung host automatically, but cannot help with kernel panics, boot failures, BIOS issues, or situations requiring interactive console access. AMT covers all of these.
-- **Smart plug for remote power cycle**: The USP PDU Pro already provides remote outlet switching, which can force a power cycle. However, this is a blunt instrument -- it cannot distinguish between a hung OS and a kernel panic, cannot provide console access for debugging, and a cold power cut risks filesystem corruption. AMT provides graceful shutdown and interactive console.
+- **Smart plug for remote power cycle**: The USP PDU Pro already provides remote outlet switching, which can force a power cycle. However, this is a blunt instrument. It cannot distinguish between a hung OS and a kernel panic, cannot provide console access for debugging, and a cold power cut risks filesystem corruption. AMT provides graceful shutdown and interactive console.
 - **Dedicated IPMI/BMC add-in card**: Provides similar functionality but requires the PCIe x16 slot, adds cost, and duplicates capabilities the CPU already has via vPro.
 - **Shared AMT-capable NIC**: Host networking and AMT could share nic1, with the switch's native VLAN carrying AMT's untagged traffic. A dedicated connection keeps emergency management independent of the host bridge configuration.
 

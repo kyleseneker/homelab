@@ -6,7 +6,7 @@ Proposed
 
 ## Context
 
-The household needs a home automation platform for device control, dashboards, monitoring and integrations. Home Assistant supports two installation types: Home Assistant OS, which is recommended and includes the Supervisor and its apps (formerly add-ons), and Home Assistant Container. Container "doesn't have access to apps", and has "no out-of-the-box support" for Thread or Z-Wave ([installation](https://www.home-assistant.io/installation/)). Core and Supervised installs lost support after 2025.12 ([deprecation](https://home-assistant.io/blog/2025/05/22/deprecating-core-and-supervised-installation-methods-and-32-bit-systems/)).
+The household needs a home automation platform for device control, dashboards, monitoring and integrations. Home Assistant supports two installation types: Home Assistant OS, which is recommended and includes the Supervisor and its apps (formerly add-ons), and Home Assistant Container. Container "doesn't have access to apps", and has "no out-of-the-box support" for Thread or Z-Wave ([installation](https://www.home-assistant.io/installation/)). Core and Supervised installs are no longer supported ([deprecation](https://home-assistant.io/blog/2025/05/22/deprecating-core-and-supervised-installation-methods-and-32-bit-systems/)).
 
 The official container runs as root, and its documentation runs it privileged with host networking ([Linux installation](https://www.home-assistant.io/installation/linux)). The cluster's Kyverno policies require non-root containers with read-only root filesystems outside a few excluded namespaces ([ADR-014](014-kyverno-policy-engine.md)).
 
@@ -14,7 +14,7 @@ Home Assistant will hold credentials for every system it integrates with, and wi
 
 - Long-lived access tokens carry the full rights of the user who created them, for ten years, with no scoping. Non-admin users can still call services that control entities ([auth models](https://github.com/home-assistant/core/blob/dev/homeassistant/auth/models.py), [permissions](https://contributors.home-assistant.io/core/internals/permissions/)).
 - Until onboarding completes, whoever first reaches the web UI creates the owner account ([onboarding views](https://github.com/home-assistant/core/blob/dev/homeassistant/components/onboarding/views.py)).
-- Since 2026.8, HTTP server settings (trusted proxies, listen addresses) are configured in the UI. Existing YAML is imported once and then ignored ([HTTP integration](https://www.home-assistant.io/integrations/http/)).
+- HTTP server settings (trusted proxies, listen addresses) are configured in the UI. Existing YAML is imported once and then ignored ([HTTP integration](https://www.home-assistant.io/integrations/http/)).
 - Integration credentials and OAuth refresh tokens are stored unencrypted under `/config/.storage`.
 
 Current smart home devices are Wi-Fi devices that mostly depend on vendor clouds. Discovery and local control need a presence on the IoT VLAN, which [ADR-028](028-multus-iot-attachments.md) provides.
@@ -94,7 +94,7 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
 
 ### Prerequisites
 
-The gateway restrictions in [ADR-016](016-vlan-segmentation.md#firewall-rules) and [ADR-026](026-iot-vlan.md) are in place before Home Assistant gets its VLAN 20 address. The IoT-to-Gateway restriction keeps that address away from the UniFi console and SSH.
+Home Assistant's VLAN 20 address depends on the gateway restrictions in [ADR-016](016-vlan-segmentation.md#firewall-rules) and [ADR-026](026-iot-vlan.md). The IoT-to-Gateway restriction keeps that address away from the UniFi console and SSH.
 
 ## Alternatives Considered
 
@@ -109,7 +109,7 @@ The gateway restrictions in [ADR-016](016-vlan-segmentation.md#firewall-rules) a
 
 ## Consequences
 
-- Home automation now depends on the cluster's control plane, Cilium, Multus and Kyverno. A worker drain, Cilium upgrade or admission outage interrupts automations. Once the household relies on them, schedule disruptive platform work with that in mind.
+- Home automation depends on the cluster's control plane, Cilium, Multus and Kyverno. A worker drain, Cilium upgrade or admission outage interrupts automations. Once the household relies on them, schedule disruptive platform work with that in mind.
 - `local-path` pins Home Assistant to one worker that has the VLAN 20 NIC. Draining that worker stops Home Assistant until it returns.
 - Home Assistant concentrates credentials: vendor clouds, a read-only UniFi account, and control of physical devices. Its compromise is a household-security incident. The pod's own isolation, the restricted credentials and the network filters limit what that compromise reaches.
 - Any IoT device can reach whatever ports the Proxmox filter admits, or impersonate an address on VLAN 20. Home Assistant's authentication and encrypted device protocols are the boundary on that side.
@@ -118,4 +118,4 @@ The gateway restrictions in [ADR-016](016-vlan-segmentation.md#firewall-rules) a
 - The Prometheus scrape token can control devices. Anyone who can read its Secret, or Prometheus's generated configuration, holds that control.
 - `ha.home.seneker.io` has a publicly trusted certificate but resolves only through UniFi DNS, so companion apps reach Home Assistant only on the home network or over the VPN ([ADR-030](030-public-domain-and-certificates.md)).
 - HTTP and network adapter settings live in UI state, not Git. A restore brings them back from backup, and the app doc records their intended values.
-- A native backup restores Home Assistant's configuration and history only. Companion services follow their own backup paths, and a restore drill belongs in the restore lab's checks.
+- A native backup restores Home Assistant's configuration and history only. Companion services follow their own backup paths. The restore tests check the native backups ([ADR-034](034-restore-testing.md)).

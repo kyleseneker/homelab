@@ -2,11 +2,11 @@
 
 ## Status
 
-Accepted. Amended 2026-11-08: a single `*.home.seneker.io` record in the UniFi gateway replaced the per-service records, so a new route needs no DNS change.
+Accepted. Replaces [ADR-005](005-cert-manager-self-signed-ca.md) and [ADR-020](020-ca-trust-distribution.md).
 
 ## Context
 
-Homelab services are named `*.homelab.local` and use certificates from the internal CA ([ADR-005](005-cert-manager-self-signed-ca.md)), with trust distributed inside the cluster by trust-manager ([ADR-020](020-ca-trust-distribution.md)). Every client device has to install and trust that root CA. Household members' phones and TVs will not have a private CA installed, so the services cannot become household services as they stand.
+An internal CA with `*.homelab.local` names ([ADR-005](005-cert-manager-self-signed-ca.md)) needs every client device to install and trust its root CA, and in-cluster clients need the CA distributed to them ([ADR-020](020-ca-trust-distribution.md)). Household members' phones and TVs will not have a private CA installed, so services behind it cannot become household services.
 
 Two further constraints apply:
 - **Apple's certificate rules**: Apple platforms reject a TLS server certificate without the serverAuth extended key usage, even from a trusted private CA ([Apple requirements](https://support.apple.com/en-us/103769)).
@@ -30,11 +30,9 @@ Serve homelab services under `home.seneker.io`, a subdomain of the household dom
 - **One certificate**: `*.home.seneker.io` plus the bare `home.seneker.io`, which a wildcard does not match, serves the Gateway's HTTPS listeners for the domain, requested with the `server auth` usage. Gateway certificates are explicit `Certificate` resources, because cert-manager's Gateway integration applies a single issuer per Gateway. Individual service names never appear in Certificate Transparency logs, and the certificate cannot impersonate a public site under `seneker.io`.
 - **Credentials**: A dedicated IAM user whose policy allows changes only to TXT records named `_acme-challenge.home.seneker.io` in that zone. The policy uses Route 53's record-name and record-type condition keys ([Route 53 IAM conditions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/specifying-rrset-conditions.html)), plus reads of record sets and change status. A compromised cluster cannot alter any other record in the zone, including the public sites'. The access key is stored in Vault and synced into the `cert-manager` namespace by External Secrets ([ADR-007](007-vault-eso-secrets.md)).
 
-### Migration and the internal CA
+### The internal CA
 
-- **Both names in parallel**: During migration the Gateway serves the existing `*.homelab.local` listener with its internal-CA certificate alongside a `*.home.seneker.io` listener with the Let's Encrypt certificate. HTTPRoutes carry both hostnames, except that an Authentik proxy provider answers on one hostname, so the old names of SSO-protected apps redirect to the new ones.
-- **What moves**: Configuration that embeds a hostname moves to the new name. That covers Authentik's provider URLs and redirect URIs, the ArgoCD and Grafana OIDC clients, Blackbox probes, Homepage links and the documentation.
-- **What is retired after**: Once nothing uses the old names, the `homelab.local` names, the internal CA chain, the trust-manager Bundle and the CA trust guide are removed. In-cluster clients and the Blackbox exporter then trust Let's Encrypt through their images' system root stores, which each consumer must be verified to ship. This ADR then replaces ADR-005 and ADR-020.
+No service uses a `homelab.local` name, and the cluster runs no internal CA or trust-manager. In-cluster clients and the Blackbox exporter trust Let's Encrypt through their images' system root stores, which each consumer must be verified to ship.
 
 ## Alternatives Considered
 
@@ -53,8 +51,7 @@ Serve homelab services under `home.seneker.io`, a subdomain of the household dom
 - **Renewal depends on outside services**: Let's Encrypt and Route 53 must be reachable when a certificate renews. Renewal starts a month before expiry, so a short outage has no effect, and the existing certificate expiry alerts still apply.
 - **The wildcard key covers everything**: Whoever can read the Gateway's TLS Secret can impersonate every service, so access to that Secret is administrative access.
 - **Clients must use the gateway's DNS**: Devices using their own encrypted DNS or a relay may not see internal-only records. If that matters for a household device, a public wildcard record pointing at the private gateway address would fix it, revealing only an RFC 1918 address.
-- **The domain becomes a dependency**: If it lapses, every service breaks. Auto-renew is managed in Terraform, and Route 53 sends renewal notices to the registrant.
+- **The domain is a dependency**: If it lapses, every service breaks. Auto-renew is managed in Terraform, and Route 53 sends renewal notices to the registrant.
 - **`.io` has a long-term question**: It is a country-code domain whose territory is changing sovereignty. Retirement would come with a five-to-ten-year runway, and split-horizon DNS keeps a move to another domain a rename.
-- **Some details become public**: The domain, its wildcard certificate and its WHOIS record are public. Contact privacy hides the registrant except state and country.
+- **Some details are public**: The domain, its wildcard certificate and its WHOIS record are public. Contact privacy hides the registrant except state and country.
 - **Credentials and limits**: Terraform state holds the IAM access key, like the existing keys. Let's Encrypt rate limits make the staging issuer the place to test changes.
-- **The migration touches every service**: Every route and every hostname-dependent configuration changes, so it proceeds service by service with both names live.

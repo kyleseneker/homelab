@@ -16,8 +16,8 @@ The API is on the console, so [ADR-016](016-vlan-segmentation.md) opens 192.168.
 
 ## Alternatives Considered
 
-- **Continuous ICMP probes from the cluster ([smokeping_prober](https://github.com/SuperQ/smokeping_prober))**: Once-a-second latency and loss to the gateway, the NAS and public resolvers, measured independently of the gateway. Run alongside unpoller, it duplicated the gateway's own internet checks for alerting purposes; what it added was second-level detail on the wired and internet path, while the lag that matters comes from Wi-Fi, which probes from wired nodes cannot see.
-- **Gateway syslog to Loki**: The Dream Router can push its activity log as CEF over UDP syslog. It omits the syslog priority header, so Alloy accepts it only in its experimental `raw` format, which needs a dedicated instance at `--stability.level=experimental`, a LoadBalancer address with `externalTrafficPolicy: Local`, and an ingress exception from `world`. Run alongside unpoller, it carried the same network events with receive-time timestamps; the only additions were UniFi OS account events (admins and users added, removed or deactivated).
+- **Continuous ICMP probes from the cluster ([smokeping_prober](https://github.com/SuperQ/smokeping_prober))**: Once-a-second latency and loss to the gateway, the NAS and public resolvers, measured independently of the gateway. For alerting it duplicates the gateway's own internet checks. It adds second-level detail on the wired and internet path, but the lag that matters comes from Wi-Fi, which probes from wired nodes cannot see.
+- **Gateway syslog to Loki**: The Dream Router can push its activity log as CEF over UDP syslog. It omits the syslog priority header, so Alloy accepts it only in its experimental `raw` format, which needs a dedicated instance at `--stability.level=experimental`, a LoadBalancer address with `externalTrafficPolicy: Local`, and an ingress exception from `world`. It carries the same network events as unpoller with receive-time timestamps, and adds only UniFi OS account events (admins and users added, removed or deactivated).
 - **SNMP from the UniFi devices**: The switch and access points sit on the Management and Default VLANs, which the cluster cannot reach, and their agents carry no Wi-Fi client data.
 - **An administrator API key for unpoller**: Works, but unpoller only reads, and a View Only key cannot change the network if it leaks.
 - **NetFlow/IPFIX**: Shows which devices used the bandwidth, not when the network failed. It remains a later addition.
@@ -32,7 +32,7 @@ The API is on the console, so [ADR-016](016-vlan-segmentation.md) opens 192.168.
 ## Consequences
 
 - The nodes, and host-network pods on them, reach the console's login page. Cilium policies do not cover host-network pods; the console's own login is the remaining protection there.
-- unpoller accepts only the pinned certificate, which expires on 2027-08-26. When the console regenerates it, `UnpollerAbsent` fires until the new certificate is pinned.
+- unpoller accepts only the pinned certificate. When the console regenerates it, `UnpollerAbsent` fires until the new certificate is pinned.
 - Everything depends on the gateway. While it reboots or hangs, metrics and events stop; `UniFiDeviceRestarted` and `UnpollerAbsent` report it afterwards, and the external heartbeat covers a full outage.
 - Internet latency is the gateway's average, refreshed every minute or two, so few-second blips on the internet path are not visible.
 - Events arrive in Loki in batches every two minutes.

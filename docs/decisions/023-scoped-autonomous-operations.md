@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. OpenClaw was an experiment and has since been removed, so this boundary no longer applies.
+Accepted. OpenClaw was an experiment and is no longer deployed, so this boundary applies to nothing in the cluster.
 
 ## Context
 

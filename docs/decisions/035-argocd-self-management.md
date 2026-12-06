@@ -21,8 +21,6 @@ Both use automated sync with prune, self-heal, retry and server-side apply, the 
 
 Neither Application has the resources finalizer, so deleting one leaves what it manages in place. The Argo CD CRDs, the `argocd` Namespace and the ApplicationSet carry `argocd.argoproj.io/sync-options: Delete=false,Prune=false`, so a cascading delete or a render that drops them cannot remove them. Removing the CRDs would delete every Application, and removing the ApplicationSet would delete every generated Application with its resources.
 
-The restore lab keeps its manual bootstrap. Its overlay drops both Applications, because `make lab-argocd` installs a different Argo CD configuration and the lab's restore tooling expects every lab Application to belong to the `restore-lab` project.
-
 ## Alternatives Considered
 
 - **Manual bootstrap with drift detection**: `make k8s-bootstrap` applies every change, a drift script compares Git with the cluster, and an alert fires when the running version differs from the pin. Every Argo CD upgrade and setting change needs a person to notice and apply it.
@@ -34,8 +32,8 @@ The restore lab keeps its manual bootstrap. Its overlay drops both Applications,
 
 - **Upgrades are ordinary changes**: A Renovate bump to the install manifest deploys on merge and posts the same Slack notifications as any other sync.
 - **Settings stay in Git**: Self-heal reverts manual edits to Argo CD's ConfigMaps, RBAC and route, as it does for every other component.
-- **Drift shows in Argo CD**: The two Applications go OutOfSync like any other, which replaces the version alert and the drift script.
-- **Recovery stays the same**: `make k8s-bootstrap` still installs Argo CD from Git, now on a new cluster or after a failure.
+- **Drift shows in Argo CD**: The two Applications go OutOfSync like any other, so no separate version alert or drift script is needed.
+- **Recovery stays simple**: `make k8s-bootstrap` installs Argo CD from Git on a new cluster or after a failure.
 
 ## Consequences
 

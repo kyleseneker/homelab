@@ -8,7 +8,7 @@ Accepted
 
 Home automation workloads ([ADR-029](029-home-assistant.md)) need to sit on the IoT VLAN ([ADR-026](026-iot-vlan.md)). Device discovery (mDNS, SSDP), HomeKit and Matter use link-local multicast. Matter's controller needs Wi-Fi devices and Thread border routers on its own VLAN, and its documentation advises against mDNS forwarders ([Matter integration](https://www.home-assistant.io/integrations/matter/), [matter.js server OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md)). Routing to VLAN 20 through the gateway reaches devices by unicast but not by discovery.
 
-Nothing in the cluster can reach VLAN 20 today. Pods use Cilium's VXLAN overlay, which does not carry LAN multicast into pods. Each node VM has one NIC, `eth0`, on the Homelab VLAN, and the MS-01's switch port excludes VLAN 20.
+Pods use Cilium's VXLAN overlay, which does not carry LAN multicast into pods, and a node's own NIC, `eth0`, is on the Homelab VLAN. Neither reaches VLAN 20.
 
 Cilium does not give a pod more than one interface. A maintainer states that "Cilium doesn't support having multiple interfaces for a single pod" ([cilium/cilium#23483](https://github.com/cilium/cilium/issues/23483)), and its documentation has no Multus guidance. Cilium removes other CNI configuration files by default (`cni.exclusive: true`, [Kubernetes configuration](https://docs.cilium.io/en/stable/network/kubernetes/configuration/)). The workers ship the reference CNI plugins from `kubernetes-cni`, including `macvlan`, `ipvlan`, `vlan`, `host-device`, `static` and `tuning`.
 
@@ -16,7 +16,7 @@ Trunking VLAN 20 to the host relies on [ADR-016's hypervisor enforcement](016-vl
 
 Several defaults matter for the boundary this design creates:
 
-- **Pods inherit IPv4 forwarding.** New network namespaces copy the node's IPv4 `all` and `default` settings, so pods start with `ip_forward=1`; IPv6 is reset to defaults ([`devconf_inherit_init_net`](https://github.com/torvalds/linux/blob/v6.8/Documentation/admin-guide/sysctl/net.rst)). A worker's pods confirmed this. A new interface also takes IPv6 link-local addressing and Router Advertisement processing by default.
+- **Pods inherit IPv4 forwarding.** New network namespaces copy the node's IPv4 `all` and `default` settings, so pods start with `ip_forward=1`; IPv6 is reset to defaults ([`devconf_inherit_init_net`](https://github.com/torvalds/linux/blob/v6.8/Documentation/admin-guide/sysctl/net.rst)). A new interface also takes IPv6 link-local addressing and Router Advertisement processing by default.
 - **Cilium only guards its own interface.** It drops endpoint packets with a foreign source IP by default ([`enableSourceIPVerification`](https://github.com/cilium/cilium/blob/main/pkg/defaults/defaults.go)), but only on the interface it manages.
 - **Multus can bypass Cilium entirely.** It always honors the `v1.multus-cni.io/default-network` annotation, which replaces a pod's primary network. No option disables it, and namespace isolation does not apply to it ([configuration reference](https://github.com/k8snetworkplumbingwg/multus-cni/blob/master/docs/configuration.md), [k8sclient.go](https://github.com/k8snetworkplumbingwg/multus-cni/blob/master/pkg/k8sclient/k8sclient.go)). Even with isolation on, definitions in the `default` namespace stay usable from every namespace.
 - **The upstream manifest grants wide RBAC.** Its ClusterRole allows `update` on every pod in the cluster.
@@ -75,7 +75,7 @@ Namespaces that may hold definitions are labelled `home.seneker.io/iot-attachmen
     - Allow only the plain name-list form, without `namespace`, `default-route`, `ips`, `mac` or `interface` keys.
 - **On definitions:** allow them only in those namespaces, and require macvlan in bridge mode on the VLAN 20 NIC with one static address from 192.168.20.10 -- .49, a fixed locally administered MAC and no gateway, routes or runtime capabilities, followed by the `tuning` plugin. Reject other plugin types, such as `host-device`, `vlan`, `ipvlan` and `bridge`, and any other parent interface.
 - **On status writes:** the Multus ServiceAccount may change only the `network-status` annotation; spec, status, labels, owners and other annotations must stay the same.
-- **RBAC:** only cluster administrators and ArgoCD may create definitions. The upstream CRDs add no aggregated roles.
+- **RBAC:** only cluster administrators and Argo CD may create definitions. The upstream CRDs add no aggregated roles.
 
 ## Alternatives Considered
 
@@ -88,12 +88,12 @@ Namespaces that may hold definitions are labelled `home.seneker.io/iot-attachmen
 
 ## Consequences
 
-- Multus sits in the sandbox-creation path for every pod on every node. A failed Multus daemon stops new pods on that node, including unrelated workloads. It needs a node-critical priority class, resource requests, and an alert alongside Cilium's.
-- Upstream does not support this combination. Each Cilium upgrade must re-verify pod creation through Multus and an attachment on VLAN 20, and the [Kubernetes upgrade runbook](../runbooks/upgrading-kubernetes.md) gains that check. With `cni.exclusive: false`, Cilium no longer removes stray CNI configurations.
+- Multus sits in the sandbox-creation path for every pod on every node. A failed Multus daemon stops new pods on that node, including unrelated workloads. It runs at node-critical priority with resource requests, and alerts alongside Cilium.
+- Upstream does not support this combination. Each Cilium upgrade must re-verify pod creation through Multus and an attachment on VLAN 20, and the [Kubernetes upgrade runbook](../runbooks/upgrading-kubernetes.md) includes that check. With `cni.exclusive: false`, Cilium no longer removes stray CNI configurations.
 - The Multus DaemonSet runs privileged with host networking, the host PID namespace and host mounts. It lives in `kube-system`, which the general Kyverno policies exclude; the Multus policies above do not.
 - Traffic on an attachment bypasses CiliumNetworkPolicy and Hubble, and traffic within VLAN 20 never passes the UniFi zone firewall. The Proxmox NIC filter is the only network control between IoT devices and an attached pod. An attached pod also bridges the IoT network to its own Cilium-side permissions, so attach only pods that need it and keep their Cilium-side policies narrow.
 - Addresses on VLAN 20 are not authenticated. Any IoT device can claim an attachment's address or impersonate one by ARP. Protocols between attached workloads and devices should authenticate and encrypt where they can.
-- This design depends on ADR-016's hypervisor enforcement, with its console and rehearsal requirements.
-- The restore lab has no VLAN 20. It can rehearse the Cilium setting and Multus pod creation, but not the attachment itself.
+- This design depends on ADR-016's hypervisor enforcement, and changes to it need the AMT console or a revert timer, as ADR-016 sets out.
+- Recovery drills run on an isolated bridge with no VLAN 20 ([ADR-037](037-disposable-recovery-drills.md)). They can exercise the Cilium setting and Multus pod creation, but not the attachment itself.
 - Attached pods can only run on workers with the VLAN 20 NIC. Each needs a recorded address in its definition and in the Proxmox filter.
 - Node rebuilds pick up the second NIC, its sysctls and its nftables table from Terraform and Ansible.

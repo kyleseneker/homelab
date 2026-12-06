@@ -18,8 +18,8 @@ manifests can reconstruct.
 ## Decision
 
 Reconcile application configuration with a purpose-built Kubernetes operator,
-[kyleseneker/arrchitect](https://github.com/kyleseneker/arrchitect) (Arrchitect), under the API
-group `arrchitect.dev/v1alpha1`.
+[kyleseneker/arrchitect](https://github.com/kyleseneker/arrchitect) (Arrchitect), under the
+`arrchitect.dev` API group.
 
 Configuration is declared in CRs beside the manifests that deploy the app, and a controller
 converges the app's live state toward them. Recyclarr owns quality definitions, profiles, custom
@@ -27,9 +27,10 @@ formats and naming; the operator owns application wiring and its other declared 
 
 ### Taxonomy
 
-Fifteen kinds in one API group, one per application: Sonarr, Radarr, Lidarr, Readarr,
+One API group with a kind for each of fifteen applications: Sonarr, Radarr, Lidarr, Readarr,
 Prowlarr, FlareSolverr, Bazarr, qBittorrent, SABnzbd, Jellyfin, Plex, Seerr, Maintainerr, Tdarr
-and Autobrr. One chart and manager run them all, and the chart's `apps` values turn off the
+and Autobrr. The four PVR apps also have download-client and indexer kinds, so those can be
+declared as separate resources. One chart and manager run them all, and the chart's `apps` values turn off the
 applications that are not deployed, along with their CRDs, RBAC and controllers.
 
 Indexers are declared only against Prowlarr. Prowlarr's own sync fans them into Sonarr and
@@ -47,7 +48,7 @@ Radarr, which removes the largest ordering hazard between instances.
   requeues without returning an error, which keeps it out of exponential backoff while an
   application restarts.
 - **A per-CR `deletionPolicy`** (`orphan` or `delete`). Only `delete` adds a finalizer, and it
-  has a give-up path, so a dead application cannot wedge `kubectl delete` or an ArgoCD prune.
+  has a give-up path, so a dead application cannot wedge `kubectl delete` or an Argo CD prune.
 - **`driftPolicy: observe`** records drift without writing, so a CR can be adopted against a
   live instance and measured before the operator is given write authority.
 
@@ -77,8 +78,8 @@ assumed.
   mappings, because the Terraform providers for these applications already exist. Rejected on
   two grounds: it teaches composition rather than controllers, which inverts the learning goal
   this cluster exists for, and Kyverno's `require-resource-limits` in Enforce mode rejects
-  Crossplane's synthesised provider Deployments until `crossplane-system` is excluded --
-  weakening an admission policy to install a tool is a poor trade.
+  Crossplane's synthesised provider Deployments until `crossplane-system` is excluded.
+  Weakening an admission policy to install a tool is a poor trade.
 - **Recyclarr and Configarr alone.** Recyclarr is retained for TRaSH-based quality and naming
   configuration. Configarr covers some additional application settings, but neither replaces
   the operator's broader media-service coverage. Using overlapping reconciliation for the same

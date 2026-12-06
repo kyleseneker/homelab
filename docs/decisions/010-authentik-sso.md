@@ -20,10 +20,10 @@ Use Authentik as the centralized identity provider with three authentication mec
 
 ## Rationale
 
-- **One identity source, three integration modes**: The proxy outpost handles apps without native SSO (the \*arr stack, qBittorrent, Tdarr, Goldilocks, Prometheus, Alertmanager). OIDC handles apps that support it natively (Grafana, ArgoCD). LDAP handles Jellyfin, whose TV and mobile clients send a username and password rather than following a browser redirect. Every person has one Authentik account, and disabling it removes access everywhere.
+- **One identity source, three integration modes**: The proxy outpost handles apps without native SSO (the \*arr stack, qBittorrent, Tdarr, Goldilocks, Prometheus, Alertmanager). OIDC handles apps that support it natively (Grafana, Argo CD). LDAP handles Jellyfin, whose TV and mobile clients send a username and password rather than following a browser redirect. Every person has one Authentik account, and disabling it removes access everywhere.
 - **Routing, not annotations**: An HTTPRoute has no equivalent to a subrequest auth hook, so a protected app's route points at the outpost Service and the outpost proxies to the app after authenticating. It dispatches on the `Host` header, so one outpost serves every protected app and no ext_authz filter is required.
 - **Single sign-on through the Authentik session**: No cookie domain is configured, so the embedded outpost sets a per-host cookie for each protected app. Signing in to one app establishes the Authentik session at `auth.home.seneker.io`, which the other apps reuse without re-authentication.
-- **Group-based RBAC**: Authentik groups map to application roles (e.g., ArgoCD `role:admin`), centralizing access control.
+- **Group-based RBAC**: Authentik groups map to application roles (e.g., Argo CD `role:admin`), centralizing access control.
 - **Lightweight deployment**: Single replica with PostgreSQL. Lower resource footprint than Keycloak.
 
 ## Consequences

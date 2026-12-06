@@ -14,7 +14,7 @@ Use Cilium as the CNI with kube-proxy replacement, Gateway API support, and L2 a
 
 ## Alternatives Considered
 
-- **Flannel + ingress-nginx + MetalLB**: The original stack. Simpler individual components but three separate installations, three upgrade cycles, and limited network policy support. The cluster previously used this combination before migrating.
+- **Flannel + ingress-nginx + MetalLB**: Simpler individual components, but three separate installations, three upgrade cycles, and limited network policy support.
 - **Calico**: Strong network policy support but no Gateway API or L2 announcement features, requiring additional components for ingress and LoadBalancer IPs.
 - **Traefik**: Good ingress controller but doesn't solve CNI or LoadBalancer IP allocation.
 

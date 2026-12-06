@@ -28,7 +28,7 @@ Use HashiCorp Vault as the secrets backend with External Secrets Operator (ESO) 
 
 ## Consequences
 
-- Vault is a stateful service that must be backed up as part of the cluster backup strategy.
+- Vault is a stateful service that must be backed up as part of the cluster backup strategy. [ADR-024](024-vault-integrated-storage.md) sets its storage and snapshots.
 - Auto-unseal depends on an initialized Vault database; recovery of a lost database requires restoring its backup.
 - Secret-access auditing requires an explicitly enabled Vault audit device.
 - AWS KMS dependency means the `vault-aws-kms` Secret must be manually created during cluster bootstrapping before Vault can start.
