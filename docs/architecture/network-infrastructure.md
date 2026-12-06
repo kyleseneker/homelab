@@ -86,7 +86,7 @@ USW-16-PoE, from the switch MAC forwarding table and port configuration:
 | 5 | USP PDU Pro | Management (99) |
 | 7 | UNAS Pro | Homelab (10) |
 
-Port 2 carries both the Proxmox host and every Kubernetes VM, since the VMs bridge onto `vmbr0`. A cable in the wrong port therefore takes the entire cluster off the Homelab VLAN while leaving the host running -- the machine stays up and reachable from its own console, but nothing on the network can see it.
+Port 2 carries both the Proxmox host and every Kubernetes VM, since the VMs bridge onto `vmbr0`. A cable in the wrong port takes the whole cluster off the Homelab VLAN. The machine stays up and reachable from its own console, but nothing on the network can see it.
 
 ## Firewall Rules
 
@@ -117,7 +117,7 @@ The Management, Homelab and IoT zones block all traffic to and from other zones 
 | 15 | Homelab -- 192.168.10.10 (NAS), UDP source ports 5353, 10001 | Gateway -- 192.168.10.1 | Allow | The NAS answers the gateway's UniFi device discovery and mDNS queries |
 | 16 | IoT -- 192.168.20.10 (Home Assistant), UDP source port 5353 | Gateway -- 192.168.20.1 | Allow | Home Assistant answers the mDNS proxy's one-shot queries |
 
-Rules 7 -- 12 match only new connections, so replies to traffic in the other direction are unaffected. Rules 7 -- 10 leave ICMP allowed. They implement the console boundary in [ADR-016](../decisions/016-vlan-segmentation.md#firewall-rules) and [ADR-026](../decisions/026-iot-vlan.md).
+Rules 7 to 12 match only new connections, so replies to traffic in the other direction are unaffected. Rules 7 to 10 leave ICMP allowed. They implement the console boundary in [ADR-016](../decisions/016-vlan-segmentation.md#firewall-rules) and [ADR-026](../decisions/026-iot-vlan.md).
 
 Rule 14 is evaluated ahead of rule 8, so the nodes reach the console's HTTPS port on 192.168.10.1 and nothing else beyond rule 8's services; the console's other addresses and port 80 stay blocked. Pod traffic leaves the cluster from node addresses, so the `deny-gateway-console` Cilium policy keeps every pod except unpoller off it ([unpoller](../infrastructure/unpoller.md#access-to-the-console)).
 
@@ -129,9 +129,9 @@ The extenders' management addresses are on the Default VLAN, but they also bridg
 
 Rule 13 is evaluated ahead of rule 5, so no household browser or app sends Home Assistant credentials in plaintext over VLAN 20. Rule 5 is one-way. The IoT zone default only returns traffic to Internal, so smart devices cannot open connections into the household network, the cluster and the NAS, or Management. Nothing permits Homelab, Management or Vpn into IoT.
 
-Within Internal -> Homelab, the order is rules 11, 12, then 1. Rules 11 and 12 refuse new household connections anywhere except the gateway VIP on 80 and 443, so rule 1 carries only those and the replies to connections Homelab starts. Administration happens from the Homelab Wi-Fi or the VPN. The limit uses block rules because an allow rule restricted by address and port did not match traffic in this zone pair. UniFi appends new policies to the end of a zone pair, so the order is set explicitly, through the Integration API (`firewall/policies/ordering`) or the UI.
+Within Internal -> Homelab, the order is rules 11, 12, then 1. Rules 11 and 12 refuse new household connections anywhere except the gateway VIP on 80 and 443, so rule 1 carries only those and the replies to connections Homelab starts. Administration happens from the Homelab Wi-Fi or the VPN. The limit uses block rules because an allow rule restricted by address and port does not match traffic in this zone pair. UniFi appends new policies to the end of a zone pair, so the order is set explicitly, through the Integration API (`firewall/policies/ordering`) or the UI.
 
-The NAS shares the Homelab VLAN with the nodes, so NFS never reaches the firewall, including the NFSv3 lock grants and reboot notifications the NAS opens back to the nodes on dynamic ports. Rule 2 is scoped rather than zone-wide: it permits only the Homelab DHCP block, which excludes the Proxmox host and the Kubernetes nodes -- neither the hypervisor nor pod traffic masquerading behind a node IP can reach the Management VLAN. Each node's NIC carries a Proxmox anti-spoofing filter, so a node can send only from its own address and the Cilium L2 pool, never from a workstation-block address ([ADR-016](../decisions/016-vlan-segmentation.md#hypervisor-enforcement)). The host's bridge filters VLANs and each node NIC is an access port on the native VLAN, so a node cannot reach the Management VLAN at Layer 2 either; rule 2's boundary holds below the firewall.
+The NAS shares the Homelab VLAN with the nodes, so NFS never reaches the firewall, including the NFSv3 lock grants and reboot notifications the NAS opens back to the nodes on dynamic ports. Rule 2 permits only the Homelab DHCP block, not the whole zone. That block excludes the Proxmox host and the Kubernetes nodes, so neither the hypervisor nor pod traffic masquerading behind a node IP can reach the Management VLAN. Each node's NIC carries a Proxmox anti-spoofing filter, so a node can send only from its own address and the Cilium L2 pool, never from a workstation-block address ([ADR-016](../decisions/016-vlan-segmentation.md#hypervisor-enforcement)). The host's bridge filters VLANs and each node NIC is an access port on the native VLAN, so a node cannot reach the Management VLAN at Layer 2 either; rule 2's boundary holds below the firewall.
 
 Scoping rule 2 to the DHCP block rather than a single address is deliberate. The workstation uses a rotating private Wi-Fi address, so a MAC-pinned reservation or single-IP rule stops matching whenever the address rotates. Any address the workstation can be issued falls inside the block.
 
@@ -147,13 +147,14 @@ The nodes and the host share 192.168.10.0/24, so the zone firewall never sees tr
 |------|---------|--------------|
 | 22, 8006, 3128 | SSH, web UI and API, SPICE proxy | `management` set: 192.168.10.160/27, 192.168.3.0/24, 192.168.99.0/24 |
 | 3493, 9100 | NUT, node-exporter | Nodes 192.168.10.50 -- .52, which pod traffic is masqueraded behind |
+| 3129, 5001 -- 5008, NTP | [Drill fence](../infrastructure/drill-fence.md) proxy, registry caches and time on 172.26.0.1 | Drill machines on `vmbr1` (172.26.0.0/24) |
 | ICMP | Ping | Anywhere |
 
 Everything else, rpcbind (111) included, is dropped. `local_network` is set to 192.168.99.0/24, because Proxmox adds it to the `management` set and would otherwise detect the whole Homelab VLAN.
 
 ### Management Access
 
-Tested 2026-11-21, the NAS rows again after its move on 2026-11-22 and the gateway rows after rule 14 the same day, from the workstation (192.168.10.160/27), node-2 and a pod in a namespace without network policies:
+The rules above give this access from the workstation block (192.168.10.160/27), a node, and a pod in a namespace without network policies:
 
 | Endpoint | Workstation | Node | Pod |
 |----------|-------------|------|-----|
@@ -181,7 +182,7 @@ New services need no DNS change: an HTTPRoute on the Gateway is enough. The Gate
 
 `seneker.io` is a public domain in Route 53, but `home.seneker.io` names exist only in these local records; public DNS returns nothing for them. The public zone carries only the ACME challenge record and deliberately public sites.
 
-See [Networking - Application Hostnames](networking.md#application-hostnames) for the full hostname list.
+See [Service URLs](../reference/service-urls.md) for the full hostname list.
 
 ### Multicast DNS
 
@@ -214,6 +215,7 @@ flowchart LR
 |---------|------|---------|
 | Default VLAN | 192.168.1.0/24 | Client access |
 | Homelab VLAN | 192.168.10.0/24 | Node IPs, NAS, Cilium L2 VIPs |
+| IoT VLAN | 192.168.20.0/24 | Multus attachments for selected pods, such as Home Assistant ([ADR-028](../decisions/028-multus-iot-attachments.md)) |
 | Management VLAN | 192.168.99.0/24 | Infrastructure management (not used by Kubernetes) |
 | Pod network | 10.0.0.0/8 | Kubernetes pod CIDR (Cilium cluster-pool, /24 per node) |
 | Service network | 10.96.0.0/12 | Kubernetes service CIDR |

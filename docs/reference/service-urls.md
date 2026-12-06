@@ -6,7 +6,7 @@ These are the hostnames routed by the Cilium Gateway API (`homelab-gateway`), re
 
 | Service | URL |
 |---------|-----|
-| ArgoCD | `https://argocd.home.seneker.io` |
+| Argo CD | `https://argocd.home.seneker.io` |
 | Homepage | `https://home.seneker.io` |
 | Home Assistant | `https://ha.home.seneker.io` |
 | Jellyfin | `https://jellyfin.home.seneker.io` |
@@ -33,7 +33,7 @@ Not routed by the gateway; these are separate devices with their own certificate
 |---------|-----|---------|
 | Proxmox VE | `https://proxmox.home.seneker.io:8006` | Homelab VLAN (192.168.10.2) |
 | Proxmox node-exporter | `http://192.168.10.2:9100/metrics` | Homelab VLAN |
-| Intel AMT (MS-01) | `https://192.168.99.5:16993` | Management VLAN -- see [ADR-017](../decisions/017-intel-amt-oob-management.md) |
+| Intel AMT (MS-01) | `https://192.168.99.5:16993` | Management VLAN, see [ADR-017](../decisions/017-intel-amt-oob-management.md) |
 | UNAS Pro | `https://192.168.10.10` | Homelab VLAN |
 
 ## Internal URLs (Kubernetes Service DNS)

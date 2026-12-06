@@ -25,13 +25,17 @@ All operational commands are defined as Makefile targets. Proxmox targets (`pve-
 |---------|-------------|
 | `make packer-init` | Initialize Packer plugins |
 | `make packer-validate` | Validate Packer template |
-| `make packer-build` | Build K8s node VM template on Proxmox |
+| `make packer-build` | Build the K8s node VM template on Proxmox with a temporary build token |
 
 ## Proxmox
 
 | Command | Description |
 |---------|-------------|
-| `make pve-configure` | Configure Proxmox host (repos, IOMMU, cloud-init, API token) |
+| `make pve-configure` | Configure the Proxmox host (repos, IOMMU, network, UPS, host metrics, API token, HCP Terraform agent) |
+| `make pve-firewall` | Apply only the Proxmox datacenter and host firewall ([ADR-016](../decisions/016-vlan-segmentation.md)) |
+| `make pve-network` | Apply only host networking; needs console access ([ADR-016](../decisions/016-vlan-segmentation.md)) |
+| `make pve-node-exporter` | Install node-exporter and the NVMe collector on the host |
+| `make pve-ups` | Configure the UPS driver, NUT server and shutdown monitor |
 | `make pve-ssh` | SSH into Proxmox host |
 
 ## Kubernetes
@@ -43,36 +47,35 @@ All operational commands are defined as Makefile targets. Proxmox targets (`pve-
 | `make k8s-infra` | Provision K8s VMs on Proxmox |
 | `make k8s-configure` | Bootstrap K8s cluster via Ansible |
 | `make k8s-control-plane` | Apply control-plane settings only: API server flags, audit policy, KMS plugin and Secret encryption |
-| `make k8s-deploy` | Ordered deploy: VMs + cluster + kubeconfig + ArgoCD |
+| `make k8s-deploy` | Ordered deploy: VMs + cluster + kubeconfig + Argo CD |
 | `make k8s-destroy` | Tear down all K8s VMs |
-| `make k8s-bootstrap` | Install ArgoCD and its self-managing Applications on a new cluster, or repair a broken install |
+| `make k8s-bootstrap` | Install Argo CD and its self-managing Applications on a new cluster, or repair a broken install |
 | `make k8s-backup` | Trigger an on-demand Velero backup |
 | `make k8s-backup-status` | Show Velero backup and schedule status |
 | `make k8s-restore` | List available Velero backups for restore |
 | `make k8s-kubeconfig` | Copy kubeconfig from control plane to local machine |
 | `make k8s-ssh-cp` | SSH into control plane |
 | `make k8s-node-disk` | Cap node journals and set kubelet image cleanup, one node at a time ([node disk limits](../infrastructure/alerting.md#node-health)) |
+| `make k8s-iot-nic` | Configure the workers' IoT VLAN NIC for Multus attachments ([ADR-028](../decisions/028-multus-iot-attachments.md)) |
 | `make cilium-upgrade` | Upgrade Cilium with Gateway API and L2 announcements on an existing cluster |
 
-## Restore Lab
+## Recovery Drills
 
-Use these dedicated targets for `homelabrestore01`; do not pass the lab to the production bootstrap. See the [restore lab runbook](../runbooks/restore-lab.md) for first-time workspace setup.
+Drills build disposable machines behind the drill fence ([ADR-037](../decisions/037-disposable-recovery-drills.md)). See [Recovery Drills](../runbooks/recovery-drills.md) and [Drill Fence](../infrastructure/drill-fence.md).
 
 | Command | Description |
 |---------|-------------|
-| `make lab-host` | Configure the isolated bridge, firewall and scoped API identity |
-| `make lab-init` | Initialize the separate Terraform workspace |
-| `make lab-plan` | Preview lab VM changes |
-| `make lab-infra` | Provision the two lab VMs |
-| `make lab-configure` | Bootstrap Kubernetes without production storage or applications |
-| `make lab-argocd` | Install the lab ArgoCD overlay with endpoint/node guards |
-| `make lab-apps` | Apply isolation policies and reconcile only lab Applications |
-| `make lab-tunnel` | Forward the lab API to localhost:16443 through Proxmox |
-| `make lab-kubeconfig` | Fetch credentials into `.lab/kubeconfig` |
-| `make lab-status` | Check lab node readiness |
-| `make lab-ssh` | SSH to the lab control plane through Proxmox |
-| `make lab-disconnect` | Close the API tunnel |
-| `make lab-destroy` | Destroy only lab VMs, retaining the host setup and credentials |
+| `make drill-fence` | Fence the drill bridge with the forward proxy, registry caches and time (apply `pve-firewall` first) |
+| `make drill-fence-check` | Prove the fence from a scratch address on its bridge |
+| `make lab-host` | Create the drill provisioning identity on Proxmox and check the template |
+| `make lab-permissions` | Restore the drill identity's scoped ACLs after deleting a VM |
+| `make lab-init` | Initialize the drill Terraform workspace (`terraform/hosts/homelabrestore01`) |
+| `make drill-up` | Create a drill's machines (`DRILL=control-plane`) |
+| `make drill-node` | Fit the drill machines to the fence (`TAGS=drill_kms_proxy` after restoring the KMS plugin) |
+| `make drill-ssh` | SSH to a drill machine through Proxmox (`DRILL_HOST=172.26.0.20`, optional `CMD`) |
+| `make drill-down` | Destroy every drill machine |
+
+The other `lab-*` targets (`lab-plan`, `lab-infra`, `lab-prepare`, `lab-configure`, `lab-argocd`, `lab-apps`, `lab-tunnel`, `lab-disconnect`, `lab-kubeconfig`, `lab-ssh`, `lab-status`, `lab-destroy`) drove the retired standing restore lab. They stay in the Makefile until roadmap [Phase 1.3](../roadmap/phase-1-foundations.md) removes them. Do not use them.
 
 ## Validation
 
@@ -95,13 +98,13 @@ Run `make k8s-render` before pushing any change under `k8s/`. It is the only che
 
 ## AWS
 
-Provisions the KMS keys for Vault auto-unseal and etcd Secret encryption, and the IAM users that use them, offsite Velero backups and the restore test.
+`terraform/aws` holds the KMS keys for Vault auto-unseal and etcd Secret encryption, the offsite backup bucket, and the IAM users for those keys, offsite backups and the restore test.
 
 | Command | Description |
 |---------|-------------|
 | `make aws-init` | Initialize Terraform for AWS resources |
 | `make aws-plan` | Preview AWS resource changes |
-| `make aws-apply` | Provision the AWS KMS key and IAM user for Vault auto-unseal |
+| `make aws-apply` | Apply the AWS resources |
 
 ## Examples
 
@@ -114,7 +117,7 @@ make CLUSTER=homelabk8s02 k8s-deploy
 
 ## Credentials and context
 
-Make defaults `KUBECONFIG` to the repository's kubeconfig. Set it explicitly when using another cluster; `CLUSTER` selects Terraform/inventory paths but does not verify the API server identity. The ordered deployment fetches its kubeconfig before applying bootstrap resources.
+Make defaults `KUBECONFIG` to the repository's kubeconfig. Set it explicitly when using another cluster; `CLUSTER` selects Terraform and inventory paths but does not verify the API server identity. `make k8s-deploy` fetches its kubeconfig before applying bootstrap resources.
 
 Vault helper commands own and clean up their port-forward. If port 8200 is occupied they fail without stopping the other process; set `VAULT_PORT` to an available local port. Export the token without placing it in shell history. The helper prompts for the secret value without echoing it; scripts can export `VAL` instead:
 

@@ -1,6 +1,6 @@
 # Configuration Reference
 
-This page documents every file you need to edit before deploying the homelab. Values like IP addresses, credentials, and resource allocations are specific to your environment and must be configured manually.
+This page lists the files to edit before deploying the homelab. IP addresses, credentials and resource allocations are specific to your environment.
 
 ## Packer
 
@@ -43,19 +43,13 @@ cp packer/k8s-node/k8s-node.auto.pkrvars.hcl.example packer/k8s-node/k8s-node.au
 
 The installer configuration is attached as a temporary `cidata` ISO. Packer needs `xorriso`, `mkisofs`, or macOS `hdiutil` locally; no HTTP server or inbound installer network access is required. The installer accepts only the supplied SSH key. The final playbook removes that key, installer network configuration, cloud-init state, and machine/SSH host identities before conversion to a template. Clone access comes from Terraform's cloud-init SSH key.
 
-The adjacent `restore-lab.pkrvars.hcl.example` provides the lab bridge, installer address, and bastion settings; keep its private copy and credentials under ignored `.lab/`. For an isolated bridge without DHCP, provide `build_network` as a Netplan YAML string and configure the SSH bastion. Build on an unused VM ID; keep the previous template until the replacement passes clone and reboot checks.
+To build on an isolated bridge without DHCP, provide `build_network` as a Netplan YAML string and configure the SSH bastion. `restore-lab.pkrvars.hcl.example` holds those settings for the retired restore lab and is pending removal ([ADR-037](../decisions/037-disposable-recovery-drills.md)). Keep the previous template until its replacement passes clone and reboot checks.
 
 ## Terraform
 
 **File:** `terraform/hosts/homelabk8s01/terraform.tfvars`
 
-Copy the example file to get started:
-
-```bash
-cp terraform/hosts/homelabk8s01/terraform.tfvars.example terraform/hosts/homelabk8s01/terraform.tfvars
-```
-
-Nodes are defined as a map. Each entry specifies the VM role, IP address, Proxmox VM ID, CPU cores, and memory. Worker nodes can optionally include tags and PCI device passthrough:
+`terraform.tfvars.example` shows the minimal shape. Nodes are defined as a map. Each entry specifies the VM role, IP address, Proxmox VM ID, CPU cores and memory, and optionally the disk size, tags and PCI device passthrough:
 
 ```hcl
 nodes = {
@@ -67,11 +61,12 @@ nodes = {
     memory = 8192
   }
   homelabk8s01-node-2 = {
-    role   = "worker"
-    ip     = "192.168.10.51/24"
-    vm_id  = 201
-    cores  = 4
-    memory = 24576
+    role      = "worker"
+    ip        = "192.168.10.51/24"
+    vm_id     = 201
+    cores     = 4
+    memory    = 16384
+    disk_size = 64
   }
   homelabk8s01-node-3 = {
     role         = "worker"
@@ -79,6 +74,7 @@ nodes = {
     vm_id        = 202
     cores        = 4
     memory       = 24576
+    disk_size    = 64
     tags         = ["gpu"]
     pci_mappings = ["igpu"]
   }
@@ -87,7 +83,9 @@ nodes = {
 
 The configured backend is HCP Terraform (`kyleseneker/homelab-homelabk8s01`). Store `proxmox_api_token` as a sensitive workspace variable. A locally ignored `.tfvars` file is useful for local CLI configuration; remote runs need the corresponding workspace variables and an agent pool with network access to Proxmox. `ssh_public_key` contains the key text, not a filesystem path.
 
-The `tags` and `pci_mappings` fields are used to pass an Intel iGPU through to a worker node for hardware transcoding in Jellyfin and Tdarr. The `pci_mappings` value references a Proxmox PCI device mapping created by the `pve-configure` playbook.
+The `tags` and `pci_mappings` fields pass the Intel iGPU through to a worker for hardware transcoding in Jellyfin and Tdarr. `pci_mappings` references a Proxmox PCI device mapping created by `make pve-configure`.
+
+The file also sets each NIC's VLAN (`nic_vlan_id`), the Cilium L2 pool ranges each NIC may send from (`l2_pool_cidrs`, [ADR-016](../decisions/016-vlan-segmentation.md#hypervisor-enforcement)), and the workers' IoT NIC with its Multus attachments (`iot_nic`, [ADR-028](../decisions/028-multus-iot-attachments.md)).
 
 ## Ansible
 
@@ -140,17 +138,20 @@ The following manifest files contain environment-specific values that must be ed
 | `k8s/clusters/homelabk8s01/apps/media/prereqs/shared-data-pv.yml` | NAS IP address **and export path** for the shared media PersistentVolume |
 | `k8s/clusters/homelabk8s01/apps/media/downloads/values.yml` | VPN server region |
 | `k8s/clusters/homelabk8s01/infrastructure/velero/values.yml` | Offsite S3 bucket name and region |
-| `k8s/clusters/homelabk8s01/infrastructure/etcd-backup/cronjob.yml` | Offsite S3 bucket for etcd snapshots |
-| `k8s/bootstrap/applicationsets/` | Git repository URL for ArgoCD, in `cluster-apps.yml` and both Application manifests |
+| `k8s/clusters/homelabk8s01/infrastructure/etcd-backup/cronjob.yml`, `vault/backup.yml`, `restore-test/cronjob-etcd-offsite.yml`, `restore-test/cronjob-vault.yml` | Offsite S3 bucket for the etcd and Vault snapshots |
+| `k8s/bootstrap/applicationsets/` | Git repository URL for Argo CD, in `cluster-apps.yml` and both Application manifests |
+| Throughout `k8s/` | The `home.seneker.io` domain, in routes, certificates, issuers and policies (`git grep seneker.io -- k8s`) |
 
 !!! warning "The NAS export path contains a volume UUID"
     `shared-data-pv.yml` hardcodes a UniFi volume UUID that will be different on any replacement NAS. The same path is set independently in `ansible/inventory/<cluster>/group_vars/all.yml` as `nfs_nas_export_path`; both must agree.
 
 ### Proxmox bootstrap secrets and template ownership
 
-Store `vault_tfc_agent_token` and `vault_pve_ups_upsmon_password` in `ansible/inventory/homelabpve01/group_vars/all/vault.yml` using Ansible Vault. Use at least 16 letters, digits, underscores or hyphens for the UPS credential. The UPS server listens on the host LAN address for monitoring; a public/default primary-monitor password is unsafe.
+Store `vault_tfc_agent_token` and `vault_pve_ups_upsmon_password` in `ansible/inventory/homelabpve01/group_vars/all/vault.yml` using Ansible Vault. Use at least 16 letters, digits, underscores or hyphens for the UPS credential. The UPS server listens on the host LAN address for monitoring, so a public or default password is unsafe.
 
-Packer creates template `9000`. The raw cloud-image role is optional (`pve_cloud_init_enabled=true`) and uses `9001`; its clones need `packer_template=false` so Ansible installs the base packages and Kubernetes prerequisites. It must never overwrite the Packer template. Patching policy is [ADR-032](../decisions/032-os-patching.md). `pve_patch_window` runs the host's full upgrade on the first Sunday of each month at 03:30 (`pve_patch_window_schedule`) and reboots only if a package changed. It skips the window while a UPS reports battery power, and with `pve_patch_window_kernel_series` set, it pins the newest installed kernel of that series before rebooting. `pve_repos_upgrade_packages=true` runs the same upgrade on demand from the playbook. Between windows, `pve_unattended_upgrades` installs Debian security updates daily, and only those: Proxmox packages, regular Debian updates and the NUT backport repository wait for the window, and the host never reboots itself.
+Packer creates template `9000`. The raw cloud-image role is optional (`pve_cloud_init_enabled=true`) and uses `9001`; its clones need `packer_template=false` so Ansible installs the base packages and Kubernetes prerequisites. It must never overwrite the Packer template.
+
+Patching policy is [ADR-032](../decisions/032-os-patching.md). `pve_patch_window` runs the host's full upgrade on the first Sunday of each month at 03:30 (`pve_patch_window_schedule`) and reboots only if a package changed. It skips the window while a UPS reports battery power. With `pve_patch_window_kernel_series` set, it pins the newest installed kernel of that series before rebooting. `pve_repos_upgrade_packages=true` runs the same upgrade on demand from the playbook. Between windows, `pve_unattended_upgrades` installs only Debian security updates, daily. Proxmox packages, regular Debian updates and the NUT backport repository wait for the window, and the host never reboots itself.
 
 ## AWS
 
@@ -158,7 +159,7 @@ Packer creates template `9000`. The raw cloud-image role is optional (`pve_cloud
 
 Provisions the KMS key that backs Vault's auto-unseal, the KMS key and IAM user the API server's KMS plugin uses to encrypt Secrets in etcd ([ADR-036](../decisions/036-etcd-secret-encryption.md)), the IAM user Velero uses for offsite backups and a user the [restore test](../infrastructure/restore-test.md) uses to fetch the etcd and Vault snapshot copies and to unseal a scratch Vault with the KMS key. Copy `terraform.tfvars.example` and run `make aws-init && make aws-apply`. The resulting key ID and access keys go into the `vault-aws-kms` Secret and into Vault at `infrastructure/velero-offsite`, `infrastructure/etcd-backup` and `infrastructure/restore-test`. The etcd encryption access key goes into the Ansible vault as `vault_k8s_kms_access_key_id` and `vault_k8s_kms_secret_access_key`, because the control plane needs it before Vault runs.
 
-Both KMS keys and the backup bucket have Terraform `prevent_destroy` guards. Removing their resource blocks or changing state bypasses that guard; it is not a substitute for tested recovery or cloud-side retention. The bucket denies requests over plaintext HTTP. Generated IAM access-key secrets are present in sensitive Terraform state, so protect HCP Terraform access and bootstrap credentials.
+Both KMS keys and the backup bucket have Terraform `prevent_destroy` guards. Removing their resource blocks or changing state bypasses that guard, so it does not replace tested recovery or cloud-side retention. The bucket denies requests over plaintext HTTP. Generated IAM access-key secrets are present in sensitive Terraform state, so protect HCP Terraform access and bootstrap credentials.
 
 !!! tip
-    After editing these files, commit the changes to your Git repository. ArgoCD will pick up the new configuration on its next sync cycle.
+    After editing these files, commit the changes to your Git repository. Argo CD will pick up the new configuration on its next sync cycle.

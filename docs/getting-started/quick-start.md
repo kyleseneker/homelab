@@ -1,6 +1,6 @@
 # Quick Start
 
-A walkthrough from a configured Proxmox host to the Kubernetes platform managed by ArgoCD. The repository currently pins Kubernetes 1.35.10; complete the [staged upgrade plan](../runbooks/upgrading-kubernetes.md) before treating this as a supported fresh-install baseline.
+A walkthrough from a configured Proxmox host to the Kubernetes platform managed by Argo CD. Platform versions are pinned in `ansible/group_vars/all/vars.yml`. Check the Kubernetes pin against [Upgrading Kubernetes](../runbooks/upgrading-kubernetes.md) before building a new cluster on it.
 
 ## 1. Install Dependencies
 
@@ -8,7 +8,7 @@ A walkthrough from a configured Proxmox host to the Kubernetes platform managed 
 make deps
 ```
 
-This installs the required Ansible Galaxy collections. All other tools (Terraform, Ansible, kubectl, vault CLI, Velero CLI) must be installed manually -- see [Prerequisites](../getting-started/prerequisites.md).
+This installs the required Ansible Galaxy collections. Install the other tools by hand; see [Prerequisites](prerequisites.md).
 
 ## 2. Configure Proxmox Host Inventory
 
@@ -24,12 +24,10 @@ ansible/inventory/homelabpve01/hosts.yml
 make pve-configure
 ```
 
-This playbook configures repositories, automatic Debian security updates, IOMMU, networking, UPS shutdown, host metrics, the HCP Terraform agent, and the Proxmox API token. It can reboot the host when IOMMU settings change. Full upgrades run in a monthly patch window on the host (`pve_patch_window`), or on demand with `pve_repos_upgrade_packages=true`; configuring the host never upgrades it. Store `vault_tfc_agent_token` and `vault_pve_ups_upsmon_password` in the inventory Ansible Vault before running it; the UPS password must be at least 16 letters, digits, underscores or hyphens.
-
-Packer owns the default template ID `9000`. The legacy raw cloud-image role is disabled by default; explicit opt-in uses `9001` and requires `packer_template=false` when configuring its clones.
+This playbook configures networking, the host firewall, repositories and patching, IOMMU, UPS shutdown, host metrics, the HCP Terraform agent and the Proxmox API token. It can reboot the host when IOMMU settings change. Configuring the host never upgrades its packages; [Configuration](configuration.md#proxmox-bootstrap-secrets-and-template-ownership) describes the patch window. Store `vault_tfc_agent_token` and `vault_pve_ups_upsmon_password` in Ansible Vault before running it.
 
 !!! warning
-    The role stores a new API token in `/root/.terraform-api-token` on the Proxmox host; it does not print the secret. Put the token in the HCP Terraform workspace as a sensitive variable and in the ignored Packer variable file for template builds.
+    The role stores a new API token in `/root/.terraform-api-token` on the Proxmox host; it does not print the secret. Put the token in the HCP Terraform workspace as a sensitive variable. Template builds use their own temporary token.
 
 ## 4. Build the K8s Node VM Template
 
@@ -39,7 +37,7 @@ Configure Packer variables:
 cp packer/k8s-node/k8s-node.auto.pkrvars.hcl.example packer/k8s-node/k8s-node.auto.pkrvars.hcl
 ```
 
-Edit `packer/k8s-node/k8s-node.auto.pkrvars.hcl` with your Proxmox API credentials, node name, ISO URL, storage pools, and build SSH public key/private key path. Choose an unused template ID. See the [Configuration](configuration.md#packer) page for details.
+Edit `packer/k8s-node/k8s-node.auto.pkrvars.hcl` with your Proxmox URL, node name, ISO and storage pools. `make packer-build` supplies the API token and build SSH key. See the [Configuration](configuration.md#packer) page for details.
 
 Build the template:
 
@@ -48,18 +46,14 @@ make packer-init
 make packer-build
 ```
 
-This creates a K8s-ready VM template on Proxmox with Ubuntu 24.04, containerd, kubeadm, NFS client, and iGPU drivers pre-installed. Before conversion, Packer locks the build password, requires SSH keys, removes installer network configuration, and resets cloud-init, SSH host keys, and machine identity. Terraform will clone this template in the next step. Boot a disposable clone and verify its assigned IP, SSH public-key login, unique machine/host keys, and locked password before using a newly built template.
+This creates template `9000` with Ubuntu 24.04, containerd, kubeadm, the NFS client and iGPU drivers. Before conversion, Packer locks the build password, requires SSH keys, removes installer network configuration, and resets cloud-init, SSH host keys and machine identity. Terraform clones this template in the next step. Before using a newly built template, boot a disposable clone and check its IP, SSH key login, unique host keys and locked password.
 
 !!! note
     The template build takes roughly 10--15 minutes. The Packer build boots the ISO, runs Ubuntu autoinstall, then provisions the VM with Ansible roles before converting it to a template.
 
 ## 5. Configure Terraform
 
-```bash
-cp terraform/hosts/homelabk8s01/terraform.tfvars.example terraform/hosts/homelabk8s01/terraform.tfvars
-```
-
-Edit `terraform/hosts/homelabk8s01/terraform.tfvars` and fill in:
+Edit `terraform/hosts/homelabk8s01/terraform.tfvars` (`terraform.tfvars.example` shows the minimal shape) and fill in:
 
 - The Proxmox endpoint and node name (store `proxmox_api_token` as a sensitive HCP Terraform workspace variable)
 - VM IP addresses
@@ -86,7 +80,7 @@ Initialize both HCP Terraform workspaces with `terraform login`, `make k8s-init`
 
 Several K8s manifest files contain values specific to your environment (IP addresses, Git repo URL, timezone). See the [Configuration](configuration.md#kubernetes-manifests) page for the full list of files to edit.
 
-Provision the AWS KMS key and offsite S3 bucket before deploying Vault (`make aws-plan`, then `make aws-apply`). Follow the [Vault bootstrap instructions](../infrastructure/vault.md) to supply `vault-aws-kms` in the `vault` namespace before expecting Vault to become Ready. KMS bootstrap credentials cannot come from an ExternalSecret backed by the Vault they must unseal.
+Provision the AWS KMS keys and offsite S3 bucket with `make aws-plan`, then `make aws-apply`. Before deploying, put the etcd encryption access key in Ansible Vault as `vault_k8s_kms_access_key_id` and `vault_k8s_kms_secret_access_key` ([Configuration &rarr; AWS](configuration.md#aws)). Follow the [Vault bootstrap instructions](../infrastructure/vault.md) to supply `vault-aws-kms` in the `vault` namespace before expecting Vault to become Ready. KMS bootstrap credentials cannot come from an ExternalSecret backed by the Vault they must unseal.
 
 ## 8. Deploy Everything
 
@@ -94,23 +88,22 @@ Provision the AWS KMS key and offsite S3 bucket before deploying Vault (`make aw
 make k8s-deploy
 ```
 
-This single command will:
+This command:
 
-1. Provision VMs with Terraform
-2. Bootstrap Kubernetes with kubeadm, the vendored Gateway API CRDs, and Cilium via Ansible
-3. Retrieve the cluster kubeconfig
-4. Install ArgoCD and the ApplicationSet
+1. Provisions VMs with Terraform
+2. Bootstraps Kubernetes with kubeadm, the vendored Gateway API CRDs and Cilium through Ansible
+3. Retrieves the cluster kubeconfig into `./kubeconfig`
+4. Installs Argo CD and the Applications that manage it and the ApplicationSet
 
 ## 9. Get Kubeconfig and Initialize Vault
 
-Retrieve the kubeconfig from the cluster:
+Point kubectl at the kubeconfig `make k8s-deploy` retrieved (`make k8s-kubeconfig` fetches it again):
 
 ```bash
-make k8s-kubeconfig
 export KUBECONFIG=$(pwd)/kubeconfig
 ```
 
-Wait for Vault and ESO to be deployed by ArgoCD, then initialize Vault:
+Wait for Argo CD to deploy Vault and ESO, then initialize Vault:
 
 ```bash
 # Wait for Vault pod to be running
@@ -148,7 +141,7 @@ kubectl get externalsecret --all-namespaces
 
 All ExternalSecrets should show `SecretSynced` status.
 
-## 11. Access ArgoCD
+## 11. Access Argo CD
 
 Open [https://argocd.home.seneker.io](https://argocd.home.seneker.io) in your browser.
 
@@ -159,9 +152,7 @@ kubectl -n argocd get secret argocd-initial-admin-secret \
   -o jsonpath="{.data.password}" | base64 -d; echo
 ```
 
-Log in with username `admin` and the password from the command above. From the ArgoCD dashboard you can monitor the sync status of all applications as they deploy.
+Log in with username `admin` and the password from the command above. From the Argo CD dashboard you can monitor the sync status of all applications as they deploy.
 
 !!! note
     If your browser shows a certificate error, `home-gateway-tls` may not be issued yet. See [Certificate Issues](../runbooks/troubleshooting.md#certificate-issues).
-
-ArgoCD notification credentials are reconciled separately by the `argocd-notifications` Application. The initial `k8s/bootstrap/argocd` resources must not require ESO APIs: ESO is installed only after the ApplicationSet is created. This avoids a missing-CRD bootstrap cycle on a fresh cluster.

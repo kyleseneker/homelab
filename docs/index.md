@@ -1,6 +1,6 @@
 # Homelab
 
-Infrastructure-as-code for a self-hosted Kubernetes homelab. Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisions VMs, Ansible bootstraps Kubernetes clusters, and ArgoCD manages workloads via GitOps.
+Infrastructure-as-code for a self-hosted Kubernetes homelab. Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisions VMs, Ansible bootstraps Kubernetes clusters, and Argo CD manages workloads via GitOps.
 
 ## At a Glance
 
@@ -10,14 +10,14 @@ Infrastructure-as-code for a self-hosted Kubernetes homelab. Ansible configures 
 
 | Cluster | Nodes | Purpose |
 |---------|-------|---------|
-| homelabk8s01 | [1 control plane + 2 workers](reference/hardware.md#vm-allocation) | Media stack |
+| homelabk8s01 | [1 control plane + 2 workers](reference/hardware.md#vm-allocation) | Media stack, Home Assistant |
 
 | Network | Details |
 |---------|---------|
 | Router | [UniFi Dream Router 7](architecture/network-infrastructure.md) |
 | Switch | USW-16-PoE (16x GbE PoE + 2x 1G SFP) |
 | Storage | [UNAS Pro](reference/hardware.md#unas-pro) (1x 8TB WD Red Plus, NFS) |
-| VLANs | [Default (192.168.1.0/24), Homelab (192.168.10.0/24), Management (192.168.99.0/24)](architecture/network-infrastructure.md#vlans) |
+| VLANs | [Default (192.168.1.0/24), Homelab (192.168.10.0/24), IoT (192.168.20.0/24), Management (192.168.99.0/24)](architecture/network-infrastructure.md#vlans) |
 
 ## How It All Fits Together
 
@@ -39,7 +39,7 @@ flowchart LR
 
     subgraph gitops [GitOps]
         Git["Git Repo"]
-        ArgoCD["ArgoCD"]
+        ArgoCD["Argo CD"]
     end
 
     subgraph workloads [Workloads]
@@ -66,8 +66,9 @@ flowchart LR
 |---------|-----------------|
 | [Getting Started](getting-started/quick-start.md) | Prerequisites, deployment walkthrough, configuration reference |
 | [Architecture](architecture/overview.md) | System design, GitOps flow, networking, storage, monitoring |
-| [Apps](apps/index.md) | Per-app details for the media stack, Homepage, Exportarr, and Uptime Kuma |
+| [Apps](apps/index.md) | Per-app details for the media stack, Arrchitect, Home Assistant, Homepage and Uptime Kuma |
 | [Infrastructure](infrastructure/index.md) | Every infrastructure component: charts, config, and integration |
 | [Runbooks](runbooks/disaster-recovery.md) | Operational procedures: DR, upgrades, troubleshooting |
+| [Decisions](decisions/001-kubeadm-cluster-bootstrap.md) | Architecture decision records |
 | [Reference](reference/commands.md) | Makefile commands, service URLs, repo layout, hardware inventory |
 | [Roadmap](roadmap/index.md) | Assessment, phased improvement plan, long-term vision |

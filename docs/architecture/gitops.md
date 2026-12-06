@@ -1,10 +1,10 @@
-# GitOps with ArgoCD
+# GitOps with Argo CD
 
-ArgoCD reconciles discovered cluster infrastructure and applications declaratively. Terraform and Ansible own the VM and Kubernetes bootstrap. `make k8s-bootstrap` installs ArgoCD on a new cluster, and from then on ArgoCD manages its own installation and the root ApplicationSet. Every infrastructure component and application is defined as an ArgoCD `Application` custom resource in Git. Changes flow from a `git push` to live cluster state without manual intervention.
+Terraform and Ansible own the VMs and the Kubernetes bootstrap. `make k8s-bootstrap` installs Argo CD on a new cluster, and from then on Argo CD manages its own installation, the root ApplicationSet and every Application it generates. A `git push` reaches the cluster with no manual step.
 
 ## ApplicationSet Pattern
 
-The homelab uses an **ApplicationSet** with a **Git File Generator** to discover `config.yml` files and generate independent Applications per component. Each app syncs in isolation -- no cross-app blocking.
+The homelab uses an **ApplicationSet** with a **Git File Generator** to discover `config.yml` files and generate independent Applications per component. Each app syncs in isolation, so one cannot block another.
 
 ```mermaid
 flowchart TD
@@ -56,20 +56,18 @@ Each app directory contains up to three files consumed by the ApplicationSet:
 2. **Values ref**: Git repo reference for the values file
 3. **Kustomize source** (optional): Supporting resources from the same directory
 
-**Git-directory apps** (`sourceType: git` -- network-policies, gateway, gateway-api, kyverno-policies, etcd-backup, media-prereqs, media-config, config-backup) produce single-source Applications pointing to a git path.
-
-All directory sources use `sourceType: git`, including local-path-provisioner. ArgoCD detects `kustomization.yml` in the target directory and builds it.
+**Git-directory apps** (`sourceType: git`, such as gateway, network-policies, etcd-backup, restore-test and media-prereqs) produce single-source Applications pointing at `gitPath`. Argo CD builds the `kustomization.yml` it finds there.
 
 !!! warning "The `.yml` extension is load-bearing"
-    The generator glob is `k8s/clusters/homelabk8s01/**/config.yml`. A file named `config.yaml` is not discovered, no Application is generated, and nothing reports an error -- the component simply never deploys.
+    The generator glob is `k8s/clusters/homelabk8s01/**/config.yml`. A file named `config.yaml` is not discovered. No Application is generated, nothing reports an error, and the component never deploys.
 
 ## Independent Syncs
 
 Each Application syncs independently. ApplicationSet-generated apps have no cross-app sync dependencies. A broken app does not block fixes to other apps.
 
-The cost of that independence is that **there is no ordering mechanism at all**. `argocd.argoproj.io/sync-wave` orders resources *within* one Application's sync; it does nothing between Applications, because the applicationset-controller creates them directly with no parent Application syncing them. Any wave annotation on a generated Application -- there is still one in `local-path-provisioner/config.yml` -- is inert.
+The cost of that independence is that **there is no ordering mechanism at all**. `argocd.argoproj.io/sync-wave` orders resources *within* one Application's sync. It does nothing between Applications, because the applicationset-controller creates them directly and no parent Application syncs them. A wave annotation on a generated Application, such as the one in `local-path-provisioner/config.yml`, is inert.
 
-Ordering emerges from failure and retry instead. An app targeting the `media` namespace before `media-prereqs` has created it fails, backs off, and succeeds on a later attempt. With `retry: limit 10` and backoff from 10s to 3m, dependencies can converge after transient failures. Convergence is not guaranteed: missing secret material, Vault initialization or dependencies that outlive the retry budget require intervention and a new sync.
+Ordering comes from failure and retry instead. An app targeting the `media` namespace before `media-prereqs` has created it fails, backs off and succeeds on a later attempt. With `retry: limit 10` and backoff from 10s to 3m, dependencies converge after transient failures. Missing secret material, an uninitialized Vault or a dependency that outlasts the retry budget still needs intervention and a new sync. [Deployment Ordering](../infrastructure/index.md#deployment-ordering) shows the dependency layers.
 
 ## Namespace Strategy
 
@@ -80,18 +78,20 @@ Two patterns based on whether a namespace is shared:
 
 ## Self-Management
 
-Two Applications outside the ApplicationSet keep ArgoCD's own configuration in Git ([ADR-035](../decisions/035-argocd-self-management.md)):
+Two Applications outside the ApplicationSet keep Argo CD's own configuration in Git ([ADR-035](../decisions/035-argocd-self-management.md)):
 
 | Application | Source | Manages |
 |-------------|--------|---------|
 | `argocd` | `k8s/bootstrap/argocd` | The pinned upstream install, its patches and the HTTPRoute |
 | `cluster-apps` | `k8s/bootstrap/applicationsets` | The ApplicationSet and both Applications, itself included |
 
-Changes under `k8s/bootstrap` deploy on merge like any other change, and a Renovate bump to the install manifest in `k8s/components/argocd` upgrades ArgoCD the same way. Upgrade one minor version at a time.
+Changes under `k8s/bootstrap` deploy on merge like any other change, and a Renovate bump to the install manifest in `k8s/components/argocd` upgrades Argo CD the same way. Upgrade one minor version at a time.
 
-Neither Application has the resources finalizer. The ArgoCD CRDs, the `argocd` Namespace and the ApplicationSet are annotated `Delete=false,Prune=false`, so a cascading delete or a render that drops them cannot take every Application with them. If a bad change leaves ArgoCD unable to sync its own fix, run `make k8s-bootstrap` from a fixed commit.
+Both Applications and `make k8s-bootstrap` apply server-side, because the ApplicationSet CRD exceeds the size limit of the last-applied-configuration annotation.
 
-The restore lab is not self-managed. Its overlay drops both Applications, and `make lab-argocd` upgrades its ArgoCD; see [Restore Lab](../runbooks/restore-lab.md).
+Neither Application has the resources finalizer. The Argo CD CRDs, the `argocd` Namespace and the ApplicationSet are annotated `Delete=false,Prune=false`, so a cascading delete or a render that drops them cannot take every Application with them. If a bad change leaves Argo CD unable to sync its own fix, run `make k8s-bootstrap` from a fixed commit.
+
+The `k8s/bootstrap/argocd` resources must not need ESO APIs, because ESO arrives only after the ApplicationSet exists. Argo CD's notification credentials therefore come from the separate `argocd-notifications` Application.
 
 ## Git Push to Cluster State
 
@@ -101,7 +101,7 @@ The following diagram illustrates the complete lifecycle of a change:
 sequenceDiagram
     participant dev as Developer
     participant git as Git Repository
-    participant argo as ArgoCD
+    participant argo as Argo CD
     participant cluster as Kubernetes Cluster
 
     dev->>git: git push (modify config.yml, values.yml, or resources)
@@ -127,15 +127,4 @@ All Applications are configured with automated sync:
 
 ## Adding a New Application
 
-To add a new application to the cluster:
-
-1. Create a directory under `k8s/clusters/homelabk8s01/apps/` (or `infrastructure/` for infra components)
-2. Add a `config.yml` with app metadata (name, namespace, chart info, sync options)
-3. Add a `values.yml` with Helm chart values
-4. If the app has supporting resources (PDBs, ExternalSecrets, HTTPRoutes), add them and create a `kustomization.yml` listing them
-5. Commit and push -- the ApplicationSet discovers and deploys the new Application automatically
-
-!!! tip "No Registration Required"
-    The ApplicationSet's Git File Generator automatically discovers new `config.yml` files. There is no need to modify the ApplicationSet definition or any parent manifest.
-
-ArgoCD notification credentials are reconciled separately by the `argocd-notifications` Application. The initial `k8s/bootstrap/argocd` resources must not require ESO APIs: ESO is installed only after the ApplicationSet is created. This avoids a missing-CRD bootstrap cycle on a fresh cluster.
+The generator discovers new `config.yml` files on its own, so nothing else needs registering. [Adding a New Application](../runbooks/adding-an-app.md) walks through the files to create.

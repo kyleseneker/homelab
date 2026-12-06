@@ -1,6 +1,6 @@
 # Networking
 
-This document covers the networking stack from external client access down to individual pods, including load balancing, gateway routing, TLS termination, DNS, and the VPN sidecar architecture.
+The Kubernetes networking stack from client to pod: load balancing, gateway routing, TLS, network policies and the VPN sidecar. [Network Infrastructure](network-infrastructure.md) covers the physical network, VLANs, firewall and DNS.
 
 ## Network Architecture
 
@@ -23,47 +23,11 @@ Cilium serves as both the CNI and the gateway controller. [Multus](../infrastruc
 | `https-home` | `*.home.seneker.io` | `home-gateway-tls`, from Let's Encrypt |
 | `https-home-root` | `home.seneker.io`, which serves Homepage | `home-gateway-tls` |
 
-A wildcard listener does not match the bare `home.seneker.io`, so it has its own listener. Services use their `home.seneker.io` names, which every device trusts without extra setup.
-
-Each application defines an HTTPRoute that binds to the gateway and routes by hostname:
-
-```yaml
-route:
-  main:
-    enabled: true
-    kind: HTTPRoute
-    parentRefs:
-      - group: gateway.networking.k8s.io
-        kind: Gateway
-        name: homelab-gateway
-        namespace: default
-        sectionName: https-home
-    hostnames:
-      - <app>.home.seneker.io
-```
-
-The HTTP listeners on port 80, `http-home` and `http-home-root`, only redirect to HTTPS, through a separate HTTPRoute (`gateway/http-redirect.yml`).
-
-### Key Resources
-
-| Resource | Kind | Purpose |
-|----------|------|---------|
-| `homelab-gateway` | Gateway | Central entry point for all HTTPS traffic |
-| `homelab-pool` | CiliumLoadBalancerIPPool | Allocates IPs from `192.168.10.200-250` |
-| `homelab-l2` | CiliumL2AnnouncementPolicy | Advertises allocated IPs via ARP on the LAN |
-| Per-app routes | HTTPRoute | Hostname-based routing to each application service |
+A wildcard listener does not match the bare `home.seneker.io`, so it has its own listener. Services use their `home.seneker.io` names, which every device trusts without extra setup. Each application binds an HTTPRoute to a listener and routes by hostname. The HTTP listeners on port 80 only redirect to HTTPS. [Cilium Gateway](../infrastructure/cilium-gateway.md) has the resources and a route example.
 
 ## Cilium L2 Announcements
 
-Cilium replaces MetalLB for LoadBalancer IP allocation. It operates in Layer 2 mode, responding to ARP requests on the local network to advertise virtual IPs from the `homelab-pool`.
-
-- **IP Address Pool:** `192.168.10.200` - `192.168.10.250`
-- **Mode:** L2 ARP announcement
-- **Consumers:** The `homelab-gateway` Gateway and any LoadBalancer Service
-
-| Address | Consumer |
-|---------|----------|
-| 192.168.10.201 | `homelab-gateway`, HTTP and HTTPS |
+Cilium allocates LoadBalancer IPs from `homelab-pool` (`192.168.10.200` to `192.168.10.250`) and announces them in Layer 2 mode, answering ARP requests on each node's primary NIC. The Gateway holds 192.168.10.201 for HTTP and HTTPS.
 
 !!! note "L2 Limitations"
     In L2 mode, all traffic for a given VIP is handled by a single node (the current ARP responder). Failover occurs when the node becomes unavailable, at which point another node takes over the VIP.
@@ -76,44 +40,22 @@ Cilium replaces MetalLB for LoadBalancer IP allocation. It operates in Layer 2 m
 
 ## DNS
 
-Service names resolve only on the home network and the VPN. The UniFi gateway holds one A record per hostname, pointing to the Cilium L2 VIP assigned to `homelab-gateway`. Public DNS for `home.seneker.io` holds no host records, so the names do not resolve anywhere else. Add a UniFi record with each new route.
-
-### Application Hostnames
-
-| Application | Hostname |
-|------------|----------|
-| Jellyfin | `jellyfin.home.seneker.io` |
-| Sonarr | `sonarr.home.seneker.io` |
-| Radarr | `radarr.home.seneker.io` |
-| Prowlarr | `prowlarr.home.seneker.io` |
-| Bazarr | `bazarr.home.seneker.io` |
-| Seerr | `seerr.home.seneker.io` |
-| qBittorrent | `qbit.home.seneker.io` |
-| Tdarr | `tdarr.home.seneker.io` |
-| Homepage | `home.seneker.io` |
-| Uptime Kuma | `status.home.seneker.io` |
-| Authentik | `auth.home.seneker.io` |
-| Grafana | `grafana.home.seneker.io` |
-| Prometheus | `prometheus.home.seneker.io` |
-| Alertmanager | `alertmanager.home.seneker.io` |
-| Vault | `vault.home.seneker.io` |
-| Goldilocks | `goldilocks.home.seneker.io` |
-| ArgoCD | `argocd.home.seneker.io` |
+Service names resolve only on the home network and the VPN, through a UniFi wildcard record that points at the Gateway's address. A new route needs no DNS change. See [Network Infrastructure](network-infrastructure.md#dns) for the records and [Service URLs](../reference/service-urls.md) for every hostname.
 
 ## Network Policies
 
 Every pod outside `kube-system` starts in default deny in both directions, with only cluster DNS allowed. Namespace and workload policies explicitly allow the gateway, same-namespace traffic and required cross-namespace paths. See the [Network Policies infrastructure page](../infrastructure/network-policies.md) for the full policy breakdown per namespace.
 
 !!! warning "Policy coverage and management-network boundaries"
-    Policies allow DNS, API and application paths explicitly. Some exceptions still allow `world` on HTTPS or broad cluster access, and `kube-system` has no policies. This does not substitute for firewall isolation of Proxmox and NAS management. Verify positive and negative connection tests before tightening those boundaries.
+    Policies allow DNS, API and application paths explicitly. Some exceptions allow `world` on HTTPS or broad cluster access, and `kube-system` has no policies. This does not substitute for firewall isolation of Proxmox and NAS management. Verify positive and negative connection tests before tightening those boundaries.
 
 ## VPN Sidecar Architecture
 
-qBittorrent runs alongside a Gluetun VPN container in a shared pod. Both containers share a single network namespace, meaning all egress traffic from qBittorrent routes through the VPN tunnel.
+qBittorrent runs beside a Gluetun VPN sidecar in the `downloads` pod. The containers share one network namespace, so all of qBittorrent's egress goes through the VPN tunnel.
 
 ```mermaid
 flowchart TD
-    subgraph vpnPod["Pod: gluetun-qbit"]
+    subgraph vpnPod["Pod: downloads"]
         gluetun["Gluetun Container\n(PIA VPN)"]
         qbit["qBittorrent Container"]
         gluetun ---|"shared network\nnamespace"| qbit
@@ -131,18 +73,7 @@ flowchart TD
     internet -->|"dynamic port\n(PIA port forwarding)"| gluetun
 ```
 
-### Gluetun Configuration
-
-| Setting | Value |
-|---------|-------|
-| VPN Provider | Private Internet Access (PIA) |
-| Server Region | CA Montreal |
-| Capability | `NET_ADMIN` (required for VPN tunnel creation) |
-| Firewall - qBittorrent | Port 8080 |
-| Port Forwarding | `VPN_PORT_FORWARDING=on` (PIA assigns port dynamically) |
-| Credentials | ExternalSecret (`vpn-credentials`, synced from Vault) |
-
-Gluetun creates the VPN tunnel interface and configures iptables firewall rules. The `NET_ADMIN` capability is required for tunnel and firewall management. Because the containers share a network namespace, qBittorrent automatically uses the VPN tunnel for all outbound connections.
+Gluetun creates the tunnel interface and its firewall rules, which is why it needs `NET_ADMIN`. [Downloads](../apps/downloads.md) holds its configuration.
 
 !!! warning "Kill Switch"
-    If the VPN tunnel drops, Gluetun's built-in firewall rules prevent any traffic from leaving the pod outside the tunnel. This acts as a kill switch ensuring download traffic is never exposed on the local network.
+    If the VPN tunnel drops, Gluetun's firewall keeps any traffic from leaving the pod outside the tunnel, so download traffic never leaves through the home connection.

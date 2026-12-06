@@ -1,6 +1,6 @@
 # Repository Layout
 
-Annotated directory tree showing the purpose of each section of the repository.
+Annotated directory tree. Entries marked "Retired lab" belong to the standing restore lab retired under [ADR-037](../decisions/037-disposable-recovery-drills.md); they stay until roadmap [Phase 1.3](../roadmap/phase-1-foundations.md) removes them.
 
 ```
 homelab/
@@ -9,34 +9,60 @@ homelab/
 ├── docs-requirements.txt            # MkDocs dependencies
 ├── renovate.json                    # Renovate dependency update config
 ├── docs/                            # Documentation source
-├── .lab/                            # Ignored lab key, kubeconfig and tunnel socket
+├── .lab/                            # Ignored drill key, known hosts and recovery files
 ├── scripts/
-│   ├── restore-lab-access.sh         # Isolated lab SSH and API access
-│   ├── bootstrap-restore-lab.py      # Guarded lab ArgoCD bootstrap
-│   ├── restore-lab-data.py           # Private lab rebuild inputs
 │   ├── vault-init.sh                # One-time Vault init + ESO K8s auth setup
+│   ├── vault-put-secret.sh          # Patch one Vault field (make vault-put-secret)
+│   ├── with-vault.sh                # Run a command against its own Vault port-forward
+│   ├── media-keys-adopt.sh          # Copy live media app API keys into Vault
+│   ├── vault-snapshot-auth.sh       # Vault identity for the snapshot CronJob
+│   ├── vault-restore-test-auth.sh   # Vault AppRole for the restore test's canary
+│   ├── packer-build.sh              # Packer build with a temporary Proxmox token
 │   ├── render-manifests.sh          # Render every ApplicationSet manifest offline
+│   ├── check-appset-contract.py     # Validate config.yml values the ApplicationSet consumes
+│   ├── gen-crd-schemas.sh           # Generate kubeconform schemas from Arrchitect, Gateway API and Cilium CRDs
 │   ├── check-alert-metrics.sh       # Verify alert selectors match live Prometheus series
-│   └── gen-crd-schemas.sh           # Generate kubeconform schemas from Arrchitect, Gateway API and Cilium CRDs
+│   ├── drill-report.py              # Push a recovery drill's result to the Pushgateway
+│   ├── export-recovery-credentials.py # Export AWS recovery credentials from HCP Terraform
+│   ├── prepare-etcd-recovery.py     # Prepare inputs from a downloaded etcd recovery set
+│   ├── restore-kopia-offsite.py     # Read an offsite Velero snapshot with recovered credentials
+│   ├── vault-offsite-copy.py        # Upload and verify a Vault archive in S3
+│   ├── vault-file-backup.py         # Copy the retained pre-Raft Vault file backend
+│   ├── verify-etcd-recovery.py      # Retired lab: verify an etcd set on the lab control plane
+│   ├── recovery_controllers.py      # Retired lab: helpers for verify-etcd-recovery.py
+│   ├── recovery_runtime.py          # Retired lab: helpers for verify-etcd-recovery.py
+│   ├── verify-native-control-plane.py      # Retired lab
+│   ├── quarantine-recovered-workloads.py   # Retired lab
+│   ├── bootstrap-recovered-control-plane.py # Retired lab
+│   ├── restore-vault-auth.py        # Retired lab: Vault auth in the lab's restored Vault
+│   ├── restore-lab-access.sh        # Retired lab: SSH and API access
+│   ├── bootstrap-restore-lab.py     # Retired lab: guarded Argo CD bootstrap
+│   └── restore-lab-data.py          # Retired lab: rebuild inputs
+├── tests/                           # Unit tests for scripts, roles and manifests
+│   └── kyverno/                     # Kyverno CLI policy tests
 ├── packer/
 │   └── k8s-node/                    # K8s node VM template
 │       ├── k8s-node.pkr.hcl         # Packer build config (proxmox-iso)
 │       ├── variables.pkr.hcl        # Variable definitions
 │       ├── k8s-node.auto.pkrvars.hcl.example  # Example variables
+│       ├── restore-lab.pkrvars.hcl.example    # Retired lab: isolated-bridge build variables
 │       ├── playbook.yml             # Ansible provisioner playbook
-│       └── http/                    # Ubuntu autoinstall config
+│       └── http/                    # Ubuntu autoinstall config, attached as a cidata ISO
 │           ├── user-data
 │           └── meta-data
 ├── terraform/
 │   ├── modules/proxmox-vm/          # Reusable VM module
-│   ├── hosts/<cluster>/             # Per-cluster VM provisioning
-│   │   ├── terraform.tfvars.example # Example variables
-│   │   ├── variables.tf             # Variable definitions
-│   │   ├── main.tf                  # VM provisioning
-│   │   ├── providers.tf             # Provider config
-│   │   ├── versions.tf              # Version constraints
-│   │   └── outputs.tf               # Terraform outputs
-│   └── aws/                         # KMS key for Vault unseal, IAM user for offsite backup
+│   ├── hosts/
+│   │   ├── homelabk8s01/            # Production VMs
+│   │   │   ├── terraform.tfvars     # Cluster values
+│   │   │   ├── terraform.tfvars.example # Minimal example
+│   │   │   ├── variables.tf         # Variable definitions
+│   │   │   ├── main.tf              # VM provisioning
+│   │   │   ├── providers.tf         # Provider config
+│   │   │   ├── versions.tf          # Version constraints and HCP Terraform workspace
+│   │   │   └── outputs.tf           # Terraform outputs
+│   │   └── homelabrestore01/        # Recovery drill machines (make drill-up)
+│   └── aws/                         # KMS keys, offsite bucket and IAM users
 ├── ansible/
 │   ├── ansible.cfg                  # Ansible configuration
 │   ├── requirements.yml             # Galaxy collections
@@ -49,13 +75,14 @@ homelab/
 │   │   ├── containerd-upgrade.yml   # Rolling containerd upgrade
 │   │   ├── drill-fence.yml          # Drill fence on the Proxmox host
 │   │   ├── drill-node.yml           # Fit drill machines to the fence
-│   │   ├── restore-lab-host.yml     # Drill provisioning identity
-│   │   ├── restore-lab-prepare.yml  # Lab prerequisites without initializing Kubernetes
-│   │   └── restore-lab.yml          # Isolated K8s bootstrap without NFS
+│   │   ├── restore-lab-host.yml     # Drill provisioning identity (make lab-host)
+│   │   ├── restore-lab-prepare.yml  # Retired lab: prerequisites
+│   │   └── restore-lab.yml          # Retired lab: K8s bootstrap
 │   ├── inventory/
-│   │   ├── <pve-host>/              # Proxmox host inventory + vaulted vars
+│   │   ├── homelabpve01/            # Proxmox host inventory + vaulted vars
+│   │   ├── homelabk8s01/            # K8s node inventory + cluster vars
 │   │   ├── drill/                   # Recovery drill machines
-│   │   └── <cluster>/               # K8s node inventory + cluster vars
+│   │   └── homelabrestore01/        # Retired lab inventory
 │   ├── roles/
 │   │   ├── base/                    # Common node setup
 │   │   ├── igpu/                    # Intel iGPU driver setup
@@ -63,126 +90,88 @@ homelab/
 │   │   ├── k8s_prereqs/             # Container runtime, kubeadm
 │   │   ├── k8s_control_plane/       # kubeadm init, API server settings, KMS plugin, Cilium
 │   │   ├── k8s_worker/              # kubeadm join
+│   │   ├── k8s_upgrade/             # Staged Kubernetes upgrade
+│   │   ├── containerd_upgrade/      # Rolling containerd upgrade
+│   │   ├── k8s_node_disk/           # Journal caps and kubelet image cleanup
+│   │   ├── k8s_iot_nic/             # Workers' IoT VLAN NIC for Multus
+│   │   ├── node_unattended_upgrades/ # Daily Ubuntu security and regular updates on nodes
+│   │   ├── node_apt_metrics/        # Pending-update metrics for node-exporter
 │   │   ├── pve_repos/               # Proxmox repo config
 │   │   ├── pve_unattended_upgrades/ # Daily Debian security updates only
 │   │   ├── pve_patch_window/        # Monthly full upgrade and reboot
 │   │   ├── pve_api_token/           # Proxmox API token
-│   │   ├── pve_cloud_init/          # Cloud-init template
+│   │   ├── pve_cloud_init/          # Optional raw cloud-image template
 │   │   ├── pve_iommu/               # IOMMU/VFIO setup
 │   │   ├── pve_pci_mapping/         # PCI device mapping
 │   │   ├── pve_network/             # Bridges and VLAN subinterfaces
+│   │   ├── pve_firewall/            # Datacenter and host firewall
 │   │   ├── pve_serial_console/      # Host console on AMT Serial-over-LAN
 │   │   ├── pve_isolate_cpus/        # Keep faulty CPUs out of scheduling (isolcpus)
 │   │   ├── pve_cpufreq/             # CPU governor, energy preference and frequency cap
 │   │   ├── pve_guests_retry/        # Retry guest autostart when it fails
 │   │   ├── pve_coredump/            # Keep crash dumps (systemd-coredump)
-│   │   ├── node_unattended_upgrades/ # Daily Ubuntu security and regular updates on nodes
-│   │   ├── node_apt_metrics/        # Pending-update metrics for node-exporter
-│   │   ├── drill_node/              # Fit drill machines to the drill fence
 │   │   ├── pve_drill_fence/         # Drill bridge, its firewall, forward proxy, registry caches and time
 │   │   ├── pve_restore_lab/         # Drill provisioning identity and template check
+│   │   ├── drill_node/              # Fit drill machines to the drill fence
 │   │   ├── pve_ups/                 # NUT server for the CyberPower UPS
 │   │   ├── pve_node_exporter/       # Host node-exporter and NVMe collector
 │   │   ├── pve_disable_ksm/         # Disable KSM (ksmd oops wedges guests)
 │   │   ├── pve_disable_wireless/    # Disable the unused AX211 radio
-│   │   └── tfc_agent/               # Terraform Cloud agent
+│   │   └── tfc_agent/               # HCP Terraform agent
 │   └── group_vars/all/
-│       └── vars.yml                 # Global variables
+│       └── vars.yml                 # Global variables and platform version pins
 ├── k8s/
-│   ├── bootstrap/                   # Applied with kubectl, NOT reconciled by ArgoCD
-│   │   ├── argocd/                  # ArgoCD installation
-│   │   │   ├── kustomization.yml    # Kustomize overlay
-│   │   │   └── ingress.yml          # ArgoCD HTTPRoute
-│   │   ├── restore-lab/             # Lab ArgoCD and ApplicationSet overlays
-│   │   └── applicationsets/         # ApplicationSet definitions
-│   │       ├── kustomization.yml    # Kustomize wrapper
-│   │       └── cluster-apps.yml     # Git File Generator ApplicationSet
+│   ├── bootstrap/                   # Applied by make k8s-bootstrap, then reconciled by Argo CD
+│   │   ├── argocd/                  # Argo CD installation overlay and HTTPRoute
+│   │   ├── applicationsets/         # Root ApplicationSet and the two self-managing Applications
+│   │   └── restore-lab/             # Retired lab overlays
 │   ├── components/
-│   │   ├── argocd/                  # Shared pinned ArgoCD installation
+│   │   ├── argocd/                  # Pinned upstream Argo CD install
 │   │   ├── gateway-api/             # Gateway API CRDs
-│   │   └── kyverno-policies/        # Shared ValidatingPolicy manifests
-│   └── clusters/<cluster>/
-│       ├── infrastructure/          # Platform components
-│       │   ├── vault/
-│       │   │   ├── config.yml       # App metadata for ApplicationSet
-│       │   │   ├── values.yml       # Helm values
-│       │   │   ├── kustomization.yml # Supporting resources list
-│       │   │   ├── pdb.yml          # Supporting resource
-│       │   │   └── httproute.yml    # Supporting resource
-│       │   ├── external-secrets/
-│       │   ├── cert-manager/
-│       │   ├── gateway/             # Gateway + L2 pool + HTTP redirect
-│       │   ├── gateway-api/         # Gateway API CRD installation
-│       │   ├── metrics-server/
-│       │   ├── nfs-provisioner/
-│       │   ├── local-path-provisioner/
-│       │   ├── intel-gpu-operator/
-│       │   ├── intel-gpu-plugin/
-│       │   ├── kube-prometheus-stack/
-│       │   ├── loki/
-│       │   ├── alloy/
-│       │   ├── nut-exporter/
-│       │   ├── snmp-exporter/       # UNAS Pro SNMPv3 metrics
-│       │   ├── garage/
-│       │   ├── velero/
-│       │   ├── etcd-backup/
-│       │   ├── authentik/
-│       │   ├── reloader/
-│       │   ├── descheduler/
-│       │   ├── vpa/
-│       │   ├── goldilocks/
-│       │   ├── kyverno/
-│       │   ├── kyverno-policies/
-│       │   └── network-policies/    # Cluster baseline, shared namespace rules, admin denies
-│       └── apps/                    # User-facing applications
-│           ├── homepage/
-│           ├── uptime-kuma/
-│           ├── arrchitect/          # Media app configuration operator
-│           └── media/
-│               ├── prereqs/         # Shared namespace, PV, ConfigMap, API keys
-│               ├── media-config/    # Arrchitect custom resources
-│               ├── config-backup/   # Nightly SQLite dumps to NFS
-│               ├── jellyfin/
-│               ├── sonarr/
-│               ├── radarr/
-│               ├── prowlarr/
-│               ├── bazarr/
-│               ├── seerr/
-│               ├── downloads/
-│               ├── recyclarr/
-│               ├── tdarr/
-│               ├── unpackerr/
-│               ├── flaresolverr/
-│               └── exportarr/
+│   │   ├── kyverno-policies/        # Shared ValidatingPolicy manifests
+│   │   ├── local-path-provisioner/  # Local-path provisioner manifests
+│   │   └── recyclarr-config/        # Shared Recyclarr configuration
+│   └── clusters/
+│       ├── homelabk8s01/
+│       │   ├── infrastructure/      # Platform components, one directory per Application
+│       │   │   ├── vault/
+│       │   │   │   ├── config.yml   # App metadata for ApplicationSet
+│       │   │   │   ├── values.yml   # Helm values
+│       │   │   │   ├── kustomization.yml # Supporting resources list
+│       │   │   │   └── ...          # Supporting resources
+│       │   │   ├── alloy/  argocd-notifications/  authentik/  blackbox-exporter/
+│       │   │   ├── cert-manager/  descheduler/  etcd-backup/  external-secrets/
+│       │   │   ├── garage/  gateway/  gateway-api/  goldilocks/
+│       │   │   ├── intel-gpu-operator/  intel-gpu-plugin/  kube-prometheus-stack/
+│       │   │   ├── kured/  kyverno/  kyverno-policies/  local-path-provisioner/
+│       │   │   ├── loki/  metrics-server/  multus/  network-policies/
+│       │   │   ├── nfs-provisioner/  nut-exporter/  pushgateway/  reloader/
+│       │   │   └── restore-test/  snmp-exporter/  unpoller/  velero/  vpa/
+│       │   └── apps/                # User-facing applications
+│       │       ├── arrchitect/      # Media app configuration operator
+│       │       ├── home-assistant/
+│       │       ├── homepage/
+│       │       ├── uptime-kuma/
+│       │       └── media/
+│       │           ├── prereqs/     # Shared namespace, PV, ConfigMap, API keys
+│       │           ├── media-config/ # Arrchitect custom resources
+│       │           ├── config-backup/ # Nightly SQLite dumps to NFS
+│       │           └── bazarr/  downloads/  exportarr/  flaresolverr/  jellyfin/
+│       │               prowlarr/  radarr/  recyclarr/  seerr/  sonarr/  tdarr/  unpackerr/
+│       └── homelabrestore01/        # Retired lab Applications
 ├── .github/workflows/
-│   ├── validate.yml                 # Lint, kubeconform, secret scan, manifest render
+│   ├── validate.yml                 # Format, lint and validate; manifest render and schemas; Trivy; unit, Kyverno and docs builds
 │   └── docs.yml                     # Build and publish the MkDocs site
 ├── .pre-commit-config.yaml          # Pre-commit hooks
 ├── .yamllint.yml                    # YAML lint rules
 ├── .ansible-lint                    # Ansible lint rules
 ├── .editorconfig                    # Editor settings
 ├── .gitignore                       # Git ignore rules
-├── .trivyignore                     # Trivy false positive suppressions
+├── .terraformignore                 # Files excluded from HCP Terraform uploads
+├── .trivyignore.yaml                # Trivy false positive suppressions
 ├── CONTRIBUTING.md                  # Contribution guide
+├── LICENSE
 └── README.md                        # Project overview
 ```
 
-## Design Decisions
-
-**ApplicationSet with Git File Generator.** A single ApplicationSet discovers `config.yml` files via the glob `k8s/clusters/homelabk8s01/**/config.yml` and generates an Application per component. Each app has its own `config.yml` (metadata), `values.yml` (Helm values), and optionally a `kustomization.yml` (supporting resources). This gives full per-app control over chart versions, sync options, and namespace targeting while allowing independent syncs -- a broken app never blocks fixes to other apps.
-
-The file extension is load-bearing: the generator matches `config.yml`, not `config.yaml`. A file named with the other extension is silently ignored.
-
-**Three source types.** `config.yml` sets `sourceType` to one of:
-
-| `sourceType` | Produces | Used by |
-|--------------|----------|---------|
-| `helm` | Multi-source Application: chart repo + `values.yml` from git + optional kustomize dir | Most components |
-| `git` | Single-source Application pointing at `gitPath` | Plain manifests: gateway, network policies, etcd-backup, media-prereqs |
-| `kustomize` | Single-source Application over a kustomize directory | local-path-provisioner |
-
-**Separation of infrastructure and apps.** Infrastructure components (Vault, External Secrets, cert-manager, Cilium Gateway, storage provisioners, monitoring) are the dependencies user-facing applications rest on. Nothing enforces the ordering -- see [Deployment Ordering](../infrastructure/index.md#deployment-ordering) -- but the split keeps the dependency direction legible.
-
-**Namespace strategy.** Single-app namespaces use `CreateNamespace=true` on the Application, requiring no separate namespace manifest. The shared `media` namespace is owned by a dedicated `media/prereqs` Application that manages the namespace, shared PV, and shared ConfigMap.
-
-**ArgoCD manages `k8s/bootstrap/` itself.** `make k8s-bootstrap` applies it with `kubectl apply -k` on a new cluster. From then on the `argocd` and `cluster-apps` Applications reconcile it from Git like any other component ([ADR-035](../decisions/035-argocd-self-management.md)). Both apply server-side, because the ApplicationSet CRD exceeds the last-applied-configuration annotation limit. `k8s/bootstrap/restore-lab/` is not self-managed. Its overlay drops both Applications, and `make lab-argocd` and `make lab-apps` apply it.
+[GitOps](../architecture/gitops.md) explains how the ApplicationSet turns `k8s/clusters/homelabk8s01/` into Applications.

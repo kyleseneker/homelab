@@ -1,11 +1,11 @@
 # Contributing
 
-Thanks for your interest in this project! While this is a personal homelab repo, contributions, suggestions, and bug reports are welcome.
+This is a personal homelab repo, but suggestions, bug reports and contributions are welcome.
 
 ## Getting Started
 
 1. Fork the repository and clone your fork
-2. Install prerequisites listed in the [quick start guide](docs/getting-started/quick-start.md)
+2. Install the tools listed in [Prerequisites](docs/getting-started/prerequisites.md)
 3. Install pre-commit hooks:
    ```bash
    pre-commit install
@@ -19,20 +19,20 @@ Thanks for your interest in this project! While this is a personal homelab repo,
 
 1. Create a feature branch from `main`
 2. Make your changes
-3. Ensure pre-commit hooks pass (yamllint, trailing whitespace, gitleaks, terraform fmt)
-4. Validate Kubernetes manifests:
+3. Ensure pre-commit hooks pass (trailing whitespace, end-of-file, YAML syntax, yamllint, terraform fmt, gitleaks)
+4. Validate Kubernetes manifests and run the unit tests:
    ```bash
    make k8s-render
    python3 -m unittest discover -s tests -v
    ```
 5. Build documentation with `mkdocs build --strict` when editing docs.
-6. Open a pull request against `main`. Record what was verified locally and which deployment/recovery checks remain.
+6. Open a pull request against `main`. Record what was verified locally and which deployment or recovery checks remain.
 
 ## Conventions
 
-- **Kubernetes manifests** use the [bjw-s app-template](https://github.com/bjw-s-labs/helm-charts/tree/main/charts/library/common) Helm chart where possible
+- **Kubernetes manifests**: most application workloads use the [bjw-s app-template](https://github.com/bjw-s-labs/helm-charts/tree/main/charts/library/common) Helm chart. Operators and platform components use their upstream charts, and backup and configuration resources are plain manifests ([ADR-008](docs/decisions/008-bjw-s-app-template.md)).
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat(sonarr): add readOnlyRootFilesystem`)
-- **Secrets** never go in git — use Vault + External Secrets Operator (see [secrets docs](docs/architecture/secrets.md))
+- **Secrets** never go in git. Use Vault and External Secrets Operator (see [secrets docs](docs/architecture/secrets.md)).
 
 ## Documentation
 
@@ -44,4 +44,4 @@ make docs-serve
 
 ## Questions?
 
-Open an issue — happy to discuss ideas, architecture decisions, or suggestions.
+Open an issue to discuss ideas, architecture decisions or suggestions.

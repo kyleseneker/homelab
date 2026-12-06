@@ -13,25 +13,23 @@ A machine running **Proxmox VE** with:
 
 ### NAS
 
-A **Unifi NAS** (or compatible NFS server) with:
-
-- NFS enabled
-- An NFS export allowed from the K8s node subnet, with its actual export path recorded consistently in Ansible and Kubernetes (the current UniFi export includes a volume UUID)
+A **UniFi NAS** (or another NFS server) with an NFS export allowed from the Kubernetes node subnet. [Configuration](configuration.md#kubernetes-manifests) lists the files that record its export path.
 
 ## Credentials
 
 ### PIA VPN
 
-A **Private Internet Access** (PIA) VPN subscription. You will need your PIA username and password to create the VPN secret used by the Gluetun container in the *arr stack.
+A **Private Internet Access** (PIA) VPN subscription. Its username and password go into the VPN secret used by the Gluetun sidecar in the qBittorrent pod.
 
 ### AWS
 
-An **AWS account**. Two things depend on it and neither is optional:
+An **AWS account**. Nothing here is optional:
 
 - **Vault auto-unseal** uses a KMS key. Without it, Vault stays sealed after every pod restart and every secret in the cluster is unavailable.
-- **Offsite backups** use an S3 bucket for the weekly Velero backup and the nightly etcd snapshot.
+- **etcd Secret encryption** uses a second KMS key. The control plane encrypts Secrets with it from its first start ([ADR-036](../decisions/036-etcd-secret-encryption.md)).
+- **Offsite backups** use an S3 bucket for the weekly Velero backup and the daily etcd and Vault snapshots.
 
-`terraform/aws` provisions the KMS keys and the IAM users. Run it before the first `make k8s-configure`, because the control plane encrypts Secrets with one of those keys from its first start -- see [Configuration &rarr; AWS](configuration.md#aws).
+`terraform/aws` provisions the KMS keys, the bucket and the IAM users. Run it before the first `make k8s-configure`; see [Configuration &rarr; AWS](configuration.md#aws).
 
 ## Local Machine
 
@@ -45,7 +43,10 @@ Install the following tools on the machine you will run deployments from:
 | [kubectl](https://kubernetes.io/docs/tasks/tools/) | Interact with the Kubernetes cluster |
 | [Vault CLI](https://developer.hashicorp.com/vault/install) | Manage secrets in HashiCorp Vault |
 | [Velero CLI](https://velero.io/docs/main/basic-install/) | Manage cluster backups |
-| [Helm](https://helm.sh/docs/intro/install/) + [kustomize](https://kubectl.docs.kubernetes.io/installation/kustomize/) | Required by `make k8s-render` |
+| [Helm](https://helm.sh/docs/intro/install/), [kustomize](https://kubectl.docs.kubernetes.io/installation/kustomize/) and [kubeconform](https://github.com/yannh/kubeconform) | Required by `make k8s-render` |
+| [Cilium CLI](https://docs.cilium.io/en/stable/gettingstarted/k8s-install-default/#install-the-cilium-cli) | Required by `make cilium-upgrade` |
+| Python 3 with PyYAML | Repository scripts and unit tests |
+| `xorriso`, `mkisofs` or macOS `hdiutil` | Packer builds the installer seed ISO with one of them |
 | [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) | Retrieve offsite backups during disaster recovery |
 | SSH key pair | Used by Terraform and Ansible to access VMs |
 
@@ -54,6 +55,4 @@ Install the following tools on the machine you will run deployments from:
 
 ## Bootstrap dependencies
 
-Before `make pve-configure`, configure the host inventory, an HCP Terraform agent token, and a private UPS monitor password in Ansible Vault. The playbook configures IOMMU, host networking, UPS shutdown, the agent, and the Proxmox API token. Host networking changes and IOMMU reboots need a maintenance window and working console access.
-
-Packer builds template `9000` separately with `make packer-build`. Authenticate to HCP Terraform and configure its two workspaces before provisioning. The private Proxmox workspace needs the configured agent pool; AWS credentials and the KMS bootstrap Secret must exist before Vault can start. See the [Quick Start](quick-start.md).
+Before `make pve-configure`, set the host inventory and store an HCP Terraform agent token and a private UPS monitor password in Ansible Vault. The playbook changes host networking and can reboot for IOMMU, so run it in a maintenance window with console access. HCP Terraform needs its two workspaces and an agent pool that reaches the private Proxmox endpoint. The [Quick Start](quick-start.md) walks through each step.

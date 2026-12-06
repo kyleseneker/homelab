@@ -4,9 +4,9 @@
 [![docs](https://github.com/kyleseneker/homelab/actions/workflows/docs.yml/badge.svg)](https://github.com/kyleseneker/homelab/actions/workflows/docs.yml)
 [![license](https://img.shields.io/github/license/kyleseneker/homelab)](LICENSE)
 
-Infrastructure-as-code for my homelab. Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisions VMs, Ansible bootstraps Kubernetes clusters, and ArgoCD manages workloads via GitOps.
+Infrastructure-as-code for my homelab. Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisions VMs, Ansible bootstraps Kubernetes clusters, and Argo CD manages workloads via GitOps.
 
-**[Read the full documentation](https://kyleseneker.github.io/homelab/)** -- or run `make docs-serve` to browse locally.
+**[Read the full documentation](https://kyleseneker.github.io/homelab/)**, or run `make docs-serve` to browse locally.
 
 ## At a Glance
 
@@ -16,7 +16,7 @@ Infrastructure-as-code for my homelab. Ansible configures Proxmox hosts, Packer 
 
 | Cluster | Nodes | Purpose |
 |---------|-------|---------|
-| homelabk8s01 | 1 control plane + 2 workers | Media stack |
+| homelabk8s01 | 1 control plane + 2 workers | Media stack, Home Assistant |
 
 ## Architecture
 
@@ -38,7 +38,7 @@ flowchart LR
 
     subgraph gitops [GitOps]
         Git["Git Repo"]
-        ArgoCD["ArgoCD"]
+        ArgoCD["Argo CD"]
     end
 
     subgraph workloads [Workloads]
@@ -62,17 +62,17 @@ flowchart LR
 | Category | Components |
 |----------|------------|
 | VM Templates | Packer (proxmox-iso, Ubuntu autoinstall) |
-| Cluster | kubeadm, Cilium CNI |
-| GitOps | ArgoCD ApplicationSet, External Secrets Operator, Renovate |
-| Networking | Cilium Gateway API, Cilium L2, cert-manager |
-| Storage | NFS dynamic provisioning, local-path (SQLite workloads) |
+| Cluster | kubeadm, Cilium CNI, Multus (IoT VLAN attachments), etcd Secret encryption through AWS KMS |
+| GitOps | Self-managed Argo CD with an ApplicationSet, Renovate |
+| Networking | Cilium Gateway API, Cilium L2, cert-manager (Let's Encrypt) |
+| Storage | NFS dynamic provisioning, local-path (SQLite workloads), Garage (S3-compatible object storage) |
 | Secrets | HashiCorp Vault (AWS KMS auto-unseal) + External Secrets Operator |
-| Auth | Authentik SSO (OIDC for Grafana and ArgoCD) |
-| Monitoring | Prometheus, Grafana, Loki, Alloy, Alertmanager, Exportarr, NUT Exporter, Blackbox Exporter, Uptime Kuma |
-| Backups | Velero (MinIO on-site + AWS S3 offsite), etcd snapshots, SQLite config dumps |
+| Auth | Authentik SSO (proxy outpost, OIDC for Grafana and Argo CD, LDAP for Jellyfin) |
+| Monitoring | Prometheus, Grafana, Loki, Alloy, Alertmanager, Exportarr, NUT Exporter, SNMP Exporter, unpoller, Blackbox Exporter, Pushgateway, Uptime Kuma |
+| Backups | Velero (Garage on-site + AWS S3 offsite), etcd snapshots, Vault snapshots, application database dumps, nightly restore tests |
 | Capacity | VPA + Goldilocks (recommend-only) |
 | Policy | Kyverno admission policies |
-| Automation | Reloader, Descheduler, Renovate, Media Operator |
+| Automation | Reloader, Descheduler, kured, Renovate, Arrchitect |
 | Network Security | CiliumNetworkPolicies (namespace isolation) |
 | Hardware | Intel iGPU passthrough |
 
@@ -81,9 +81,9 @@ flowchart LR
 ```bash
 make deps              # install Ansible Galaxy collections
 make pve-configure     # configure Proxmox host
+make packer-init       # install Packer plugins
 make packer-build      # build K8s node VM template
-make k8s-deploy        # provision VMs + bootstrap K8s + install ArgoCD
-make k8s-kubeconfig    # copy kubeconfig locally
+make k8s-deploy        # provision VMs, bootstrap K8s, fetch kubeconfig, install Argo CD
 ```
 
 See the [full quick start guide](docs/getting-started/quick-start.md) for configuration steps and Vault setup.
@@ -94,7 +94,7 @@ See the [full quick start guide](docs/getting-started/quick-start.md) for config
 |---------|-------------|
 | [Getting Started](docs/getting-started/quick-start.md) | Prerequisites, deployment walkthrough, configuration reference |
 | [Architecture](docs/architecture/overview.md) | System design, GitOps flow, networking, storage, monitoring |
-| [Apps](docs/apps/index.md) | Per-app details for the media stack, Homepage, Exportarr, and Uptime Kuma |
+| [Apps](docs/apps/index.md) | Per-app details for the media stack, Arrchitect, Home Assistant, Homepage and Uptime Kuma |
 | [Infrastructure](docs/infrastructure/index.md) | Every infrastructure component: charts, config, and integration |
 | [Runbooks](docs/runbooks/disaster-recovery.md) | Operational procedures: DR, upgrades, troubleshooting |
 | [Decisions](docs/decisions/001-kubeadm-cluster-bootstrap.md) | Architecture decision records |
