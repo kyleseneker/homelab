@@ -167,6 +167,12 @@
     # machine can replace them here; existing nodes use k8s-upgrade.yml.
     allow_change_held_packages: "{{ not k8s_prereqs_kubelet_identity.stat.exists }}"
 
+# kubeadm stopped pulling in cri-tools in 1.31, and the recovery runbooks use crictl.
+- name: Install crictl
+  ansible.builtin.apt:
+    name: "cri-tools={{ k8s_prereqs_version_minor }}.*"
+    state: present
+
 - name: Hold kubeadm, kubelet, kubectl at current version
   ansible.builtin.dpkg_selections:
     name: "{{ item }}"

@@ -223,7 +223,7 @@ The offsite [recovery set](../infrastructure/etcd-backup.md#restore) holds the c
 
     The kubelet starts the KMS plugin, whose health check prints `ok` once it reaches AWS.
 
-6. Restore etcd with [step 4](#etcd-restore-control-plane-corruption) above, taking the image and member values from `control-plane/etc/kubernetes/manifests/etcd.yaml`. Pull the image first with `ctr -n k8s.io images pull "$ETCD_IMAGE"`: `ctr run` does not pull, and the template has no `crictl`. The restore's bind mount leaves an empty `/var/lib/etcd` behind. `mv -T` replaces an empty directory and refuses one with data in it. Check the data before starting etcd:
+6. Restore etcd with [step 4](#etcd-restore-control-plane-corruption) above, taking the image and member values from `control-plane/etc/kubernetes/manifests/etcd.yaml`. Pull the image first with `ctr -n k8s.io images pull "$ETCD_IMAGE"`, since `ctr run` does not pull. Templates built before `k8s_prereqs` installed `cri-tools` have no `crictl`, and `ctr` works on any node. The restore's bind mount leaves an empty `/var/lib/etcd` behind. `mv -T` replaces an empty directory and refuses one with data in it. Check the data before starting etcd:
 
     ```bash
     mv -T /var/lib/etcd-restore /var/lib/etcd

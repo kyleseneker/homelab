@@ -74,4 +74,4 @@ The first control-plane drill restored recovery set `20261205-161328` on 2026-12
 | Nodes | `homelabk8s01-node-1` Ready, its lease renewed by the drill's kubelet; the two workers kept their snapshot status |
 | Containment | The proxy saw only the KMS plugin's calls to KMS; the caches served only the images the node ran |
 
-The drill found five gaps in the procedure, all fixed in the runbook: files copied from a workstation kept its owner, the recovery directory needs a root shell, the template has no `crictl`, the containerd configuration differs in schema version, and the restore's empty `/var/lib/etcd` hid the restored data from etcd, which then came up healthy and empty.
+The drill found five gaps in the procedure, all fixed in the runbook: files copied from a workstation kept its owner, the recovery directory needs a root shell, the template had no `crictl` (`k8s_prereqs` now installs it), the containerd configuration differs in schema version, and the restore's empty `/var/lib/etcd` hid the restored data from etcd, which then came up healthy and empty.
