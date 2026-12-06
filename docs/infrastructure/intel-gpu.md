@@ -1,6 +1,6 @@
 # Intel GPU (Operator + Plugin)
 
-The Intel GPU stack enables iGPU passthrough for hardware-accelerated video transcoding in workloads such as Jellyfin and Tdarr.
+The Intel GPU stack advertises the passed-through iGPU to Kubernetes, so Jellyfin and Tdarr can transcode video in hardware.
 
 ## Details
 
@@ -13,29 +13,27 @@ The Intel GPU stack enables iGPU passthrough for hardware-accelerated video tran
 
 ## Key Configuration
 
-The stack is split into two ArgoCD Applications:
+The stack is split into two Argo CD Applications:
 
 ### Intel Device Plugins Operator
 
-Installs the operator that manages GPU device plugin lifecycle. Uses the shared ApplicationSet retry policy of limit 10 with exponential backoff (10s to 3m) and `SkipDryRunOnMissingResource=true` to handle CRD creation timing.
+Installs the operator that manages the GPU device plugin. Both Applications use `SkipDryRunOnMissingResource=true` and the ApplicationSet's retry policy, because the plugin's custom resource needs the operator's CRDs first.
 
 ### Intel Device Plugins GPU
 
 Deploys the `GpuDevicePlugin` custom resource that the operator reconciles into a DaemonSet.
 
-- **sharedDevNum**: `5` -- up to 5 pods can share the same GPU simultaneously.
+- **sharedDevNum**: `5`, so up to five pods share the GPU at once.
 - **nodeFeatureRule**: `false`
-- **Diff handling**: Server-side diff includes mutation webhooks for this Application. The whole `GpuDevicePlugin.spec` is not ignored: image, sharing and scheduling changes must remain visible to GitOps. The operator defaults a missing image and reconciles a DaemonSet; it does not own arbitrary changes to the desired CR spec.
-
-Both applications share the same retry policy and `SkipDryRunOnMissingResource` setting.
+- **Diff handling**: Server-side diff includes mutation webhooks for this Application. The `GpuDevicePlugin.spec` is not ignored, so image, sharing and scheduling changes stay visible to GitOps. The operator defaults a missing image and reconciles a DaemonSet. It does not own other changes to the CR spec.
 
 The operator and the plugin DaemonSet run under their own ServiceAccounts (`inteldeviceplugins-controller-manager` and `inteldeviceplugins-plugin`). Monitoring is exposed as a single `gpu.intel.com/monitoring` resource; no workload requests it.
 
 ### Upgrade Notes
 
-- **Removed webhook entries:** cert-manager's cainjector co-owns the `caBundle` of every entry in the operator's webhook configurations. When a chart release drops an entry, Argo's server-side apply cannot remove it and the sync fails with `webhooks[N].sideEffects: Required value`. Remove the dropped entries from the live configurations with a JSON patch, then let Argo retry. The 0.37.1 upgrade dropped the DLB and FPGA entries this way.
-- **Removed CRDs:** Argo applies the chart's CRDs without tracking them, so CRDs a release drops are not pruned. Delete them by hand once no custom resources use them, as was done for the FPGA and DLB CRDs dropped in 0.37.1.
-- **Changed plugin host paths:** the operator updates an existing plugin DaemonSet's volumes and mounts along with its image and args. When a release changes the plugin's host paths, as 0.37.2 did by moving the device mount to the host's `/dev`, update the `baseline-intel-gpu-plugin` Kyverno exception in the same change. Kyverno's `disallow-host-path` policy denies pods with paths the exception does not list, so the rolled plugin never starts and `gpu.intel.com/i915` allocatable drops to 0.
+- **Removed webhook entries:** cert-manager's cainjector co-owns the `caBundle` of every entry in the operator's webhook configurations. When a chart release drops an entry, Argo's server-side apply cannot remove it and the sync fails with `webhooks[N].sideEffects: Required value`. Remove the dropped entries from the live configurations with a JSON patch, then let Argo retry.
+- **Removed CRDs:** Argo applies the chart's CRDs without tracking them, so CRDs a release drops are not pruned. Delete them by hand once no custom resources use them.
+- **Changed plugin host paths:** the operator updates an existing plugin DaemonSet's volumes and mounts along with its image and args. When a release changes the plugin's host paths, update the `baseline-intel-gpu-plugin` Kyverno exception in the same change. Kyverno's `disallow-host-path` policy denies pods with paths the exception does not list, so the rolled plugin never starts and `gpu.intel.com/i915` allocatable drops to 0.
 
 ## Cluster Integration
 
@@ -49,10 +47,10 @@ resources:
     gpu.intel.com/i915: "1"
 ```
 
-The device plugin injects the allocated device into the container. Do not add a broad `/dev/dri` hostPath merely to request a GPU; the resource limit is the allocation boundary. Confirm the worker has the labels selected by the plugin and workload.
+The device plugin injects the allocated device into the container. The resource limit is the allocation boundary, so a `/dev/dri` hostPath is not how a workload requests a GPU. Confirm the worker carries the labels the plugin and the workload select.
 
 !!! note "PCI Passthrough"
-    The physical iGPU is passed through to the Kubernetes node VMs at the Terraform/Proxmox layer via the `pci_mappings` field in `terraform.tfvars`, which references a Proxmox PCI device mapping. The Intel GPU plugin only handles the in-cluster device advertisement.
+    Terraform passes the physical iGPU through to the worker VM tagged `gpu`. Its `pci_mappings` entry in `terraform/hosts/homelabk8s01/terraform.tfvars` names the Proxmox PCI device mapping `igpu`. The Intel GPU plugin only advertises the device inside the cluster.
 
 ## Upstream Documentation
 

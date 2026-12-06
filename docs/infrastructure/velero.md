@@ -1,6 +1,6 @@
 # Velero
 
-Velero provides backup and restore capabilities for Kubernetes resources and persistent volume data.
+Velero backs up and restores Kubernetes resources and persistent volume data ([ADR-013](../decisions/013-backup-strategy.md)).
 
 ## Details
 
@@ -9,32 +9,34 @@ Velero provides backup and restore capabilities for Kubernetes resources and per
 | Chart | `velero` |
 | Repository | <https://vmware-tanzu.github.io/helm-charts> |
 | Version | 12.2.5 |
-| Server | `velero/velero:v1.18.5` (pinned in values; the chart's default trails releases) |
+| Server | `velero/velero:v1.18.5`, pinned in values because the chart's default trails releases |
+| AWS plugin | `velero/velero-plugin-for-aws:v1.14.5`; Renovate updates it together with the server |
 | Namespace | `backups` (CreateNamespace=true) |
 
 ## Key Configuration
 
-### S3 Backend (Garage)
+### Backup Storage Locations
 
-- **Plugin**: `velero/velero-plugin-for-aws:v1.14.5` (provides S3 compatibility)
-- **Location**: `local` (default)
-- **Endpoint**: `http://garage.garage.svc.cluster.local:3900`
-- **Bucket**: `velero`
-- **Region**: `garage`
-- **s3ForcePathStyle**: `true`
-- **Credentials**: Sourced from the ExternalSecret `velero-local-credentials`, rendered from Vault `infrastructure/garage`
+| Setting | `local` (default) | `offsite` |
+|---------|-------------------|-----------|
+| Store | [Garage](garage.md) at `http://garage.garage.svc.cluster.local:3900`, path-style | AWS S3 |
+| Bucket | `velero` | `velero-offsite-homelab`, under the `velero` prefix |
+| Region | `garage` | `us-east-1` |
+| Credentials | ExternalSecret `velero-local-credentials`, from Vault `infrastructure/garage` | ExternalSecret `velero-offsite-credentials`, from Vault `infrastructure/velero-offsite` |
+
+The offsite bucket also holds the [etcd backup](etcd-backup.md) and the [Vault snapshots](vault.md#backup) at its top level, which is why the offsite location needs its prefix. Terraform in `terraform/aws` manages the bucket. It is versioned, its objects move to Standard-IA after 30 days, noncurrent versions expire after 90 days, and objects under `vault-raft-snapshots/` expire after 30 days. No volume snapshot location is configured.
 
 ### Volume Backup
 
-- **Default method**: File system backup via Kopia (`defaultVolumesToFsBackup: true`)
-- **Node agent**: Deployed as a DaemonSet on every node to handle file-system-level volume snapshots
+- **Default method**: File system backup through Kopia (`defaultVolumesToFsBackup: true`)
+- **Node agent**: A DaemonSet on every node, the control plane included, copies volume data at the file-system level
 
 ### Backup Schedules
 
 | Schedule | Cron | Scope | TTL |
 |----------|------|-------|-----|
 | `daily-stateful` | 03:00 UTC daily | `media`, `monitoring`, `auth`, `home-automation` namespaces to `local` | 7 days |
-| `weekly-full-cluster` | 04:00 UTC Sunday | All except `kube-system`, `kube-public`, `nfs-provisioner`, `backups`, to `local` | 30 days |
+| `weekly-full-cluster` | 04:00 UTC Sunday | All except `kube-system`, `kube-public`, `nfs-provisioner`, `backups`, `garage` and `restore-sandbox`, to `local` | 30 days |
 | `weekly-offsite` | 05:00 UTC Sunday | `media`, `monitoring`, `auth`, `home-automation`, `argocd`, `vault`, `external-secrets` to `offsite` | 30 days |
 
 ### Resources
@@ -46,17 +48,17 @@ Velero provides backup and restore capabilities for Kubernetes resources and per
 
 ## Cluster Integration
 
-Velero depends on Garage for its default backup storage location. The backup workflow is:
+Velero depends on Garage for its default backup storage location:
 
-1. Velero server creates a backup according to the defined schedules.
-2. Kubernetes resource manifests are serialized and stored in the Garage `velero` bucket.
-3. The node agent (DaemonSet) handles file-system-level backup of PersistentVolume data using Kopia.
-4. Both resource manifests and volume data are stored in Garage, which persists object data to NFS.
+1. The Velero server creates a backup on each schedule.
+2. It serializes the Kubernetes resources into the location's bucket.
+3. The node agent copies PersistentVolume data with Kopia into the same location.
+4. Garage keeps its object data on NFS.
 
 !!! warning "Restore prerequisites"
-    Recovery credentials must be available outside Vault. Offsite-only bootstrap does not require a working Garage or ESO. KMS auto-unseal requires existing Vault data; it does not recreate it. Follow the staged [disaster recovery procedure](../runbooks/disaster-recovery.md#complete-cluster-rebuild), and do not start ordinary workloads until their data is restored.
+    Recovery credentials must be available outside Vault. An offsite-only bootstrap does not need a working Garage or ESO. KMS auto-unseal needs existing Vault data and does not recreate it. Follow the staged [disaster recovery procedure](../runbooks/disaster-recovery.md#complete-cluster-rebuild), and do not start ordinary workloads until their data is restored.
 
-Local-path/hostPath data is not captured by file-system backup. SQLite/native dumps and mounted holder pods bridge part of that gap; live NFS databases still require application-consistency and restore validation. See [Backup Architecture](../architecture/backups.md).
+File-system backup cannot capture local-path or hostPath data. SQLite and native dumps on volumes that holder pods keep mounted cover part of that gap ([Local-Path Provisioner](local-path-provisioner.md)). Live databases on NFS still need application-consistent dumps. The [restore test](restore-test.md) restores every backup volume each night. See [Backup Architecture](../architecture/backups.md). The Velero alerts are listed in [Alerting](alerting.md#backup-health).
 
 ## Upstream Documentation
 

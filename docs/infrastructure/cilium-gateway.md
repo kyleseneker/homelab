@@ -1,11 +1,13 @@
 # Cilium Gateway API
 
-Cilium serves as both the CNI and the Gateway API controller, providing hostname-based HTTPS routing to backend services via HTTPRoute resources.
+Cilium is both the CNI and the Gateway API controller. It routes HTTPS by hostname to backend services through HTTPRoute resources.
 
 ## Details
 
 | Field | Value |
 |-------|-------|
+| Cilium | 1.20.4, installed by Ansible (`k8s_control_plane_cilium_version` in `ansible/playbooks/group_vars/all/vars.yml`) |
+| Gateway API CRDs | v1.6.3, standard channel |
 | Gateway Class | `cilium` |
 | Gateway Name | `homelab-gateway` |
 | Namespace | `default` |
@@ -33,20 +35,20 @@ The Cilium operator copies `home-gateway-tls` into the `cilium-secrets` namespac
 
 ### L2 Announcements
 
-Cilium's L2 announcement policy advertises LoadBalancer IPs via ARP on the local network, replacing MetalLB:
+Cilium's L2 announcement policy advertises LoadBalancer IPs over ARP on the local network:
 
 - **CiliumLoadBalancerIPPool (`homelab-pool`):** Allocates IPs from `192.168.10.200-250`.
-- **CiliumL2AnnouncementPolicy (`homelab-l2`):** Enables ARP-based IP advertisement for all LoadBalancer services.
+- **CiliumL2AnnouncementPolicy (`homelab-l2`):** Announces every LoadBalancer IP, on `eth0` only, so a worker's VLAN 20 NIC never answers ARP for them ([ADR-028](../decisions/028-multus-iot-attachments.md)).
 
 ### Gateway API CRDs
 
-The Gateway API CRDs are installed from upstream manifests via the `gateway-api` ArgoCD Application in `k8s/components/gateway-api/`. They must exist before the Gateway resource is created; if the Gateway syncs first it fails and ArgoCD retries until the CRDs land.
+The `gateway-api` Argo CD Application installs the Gateway API CRDs from upstream manifests in `k8s/components/gateway-api/`. They must exist before the Gateway. If the Gateway syncs first, it fails and Argo CD retries until the CRDs land.
 
-The directory vendors the unmodified standard-channel files for the resources Cilium 1.20 requires: GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, TLSRoute and BackendTLSPolicy. Do not run a Cilium 1.19 operator against this set: it treats the TLSRoute CRD's unserved `v1alpha2` as installed. The [Cilium upgrade procedure](../runbooks/upgrading-kubernetes.md#upgrade-cilium) covers rollback. The directory omits `safe-upgrades.gateway.networking.k8s.io`, the ValidatingAdmissionPolicy that upstream bundles from v1.5. That policy blocks CRD downgrades below v1.5, and the bootstrap's `kubectl wait --for=condition=Established` over this directory cannot wait on a non-CRD object. Upgrade the CRDs one minor at a time and keep every version the running Cilium release requires.
+The directory vendors the unmodified standard-channel files for the resources Cilium 1.20 requires: GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, TLSRoute and BackendTLSPolicy. Do not run a Cilium 1.19 operator against this set, because it treats the TLSRoute CRD's unserved `v1alpha2` as installed. The [Cilium upgrade procedure](../runbooks/upgrading-kubernetes.md#upgrade-cilium) covers rollback. The directory leaves out `safe-upgrades.gateway.networking.k8s.io`, the ValidatingAdmissionPolicy upstream bundles from v1.5. That policy blocks CRD downgrades below v1.5, and the bootstrap's `kubectl wait --for=condition=Established` over this directory cannot wait on a non-CRD object. Upgrade the CRDs one minor at a time and keep every version the running Cilium release requires.
 
 ## Cluster Integration
 
-All applications define HTTPRoute resources that bind to the `homelab-gateway`:
+Applications define HTTPRoute resources that bind to `homelab-gateway`. In an app-template chart:
 
 ```yaml
 route:
@@ -71,7 +73,7 @@ route:
             port: <port>
 ```
 
-The gateway deploys with the core infrastructure. The CRDs come from the `gateway-api` Application; the gateway configuration (Gateway + L2 pool) is a separate `gateway` Application.
+The CRDs come from the `gateway-api` Application. The Gateway, its certificate, the HTTP redirect and the L2 pool and policy come from the separate `gateway` Application.
 
 ## Upstream Documentation
 

@@ -1,6 +1,6 @@
 # kube-prometheus-stack
 
-kube-prometheus-stack provides a comprehensive cluster monitoring solution, bundling Prometheus, Grafana, Alertmanager, Node Exporter, and kube-state-metrics into a single Helm release.
+kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, kube-state-metrics and the Prometheus Operator into one Helm release. How the monitoring pieces fit together is in [Monitoring & Observability](../architecture/monitoring.md).
 
 ## Details
 
@@ -15,51 +15,53 @@ kube-prometheus-stack provides a comprehensive cluster monitoring solution, bund
 
 ### Prometheus
 
-- **Retention**: 30 days or 18GB of persisted blocks, whichever limit is reached first (WAL/head need extra space)
-- **Storage**: 20Gi PVC using the `local-path` StorageClass; node-pinned and without a filesystem quota
-- **Ingress**: `prometheus.home.seneker.io`
-- **Service discovery**: `serviceMonitorSelector` and `podMonitorSelector` are configured to match all monitors across all namespaces, not just those created by the Helm chart. `Probe` and `ScrapeConfig` resources use the chart's default selector and need the `release: kube-prometheus-stack` label.
+- **Retention**: 30 days or 18GB of persisted blocks, whichever comes first. The WAL and head need space beyond that.
+- **Storage**: 20Gi PVC on the `local-path` StorageClass, node-pinned and without a filesystem quota
+- **Resources**: Requests 200m CPU and 512Mi memory, limits 1 CPU and 2Gi memory
+- **Route**: `prometheus.home.seneker.io`, behind the Authentik proxy outpost
+- **Service discovery**: `serviceMonitorSelectorNilUsesHelmValues` and `podMonitorSelectorNilUsesHelmValues` are `false`, so Prometheus picks up every ServiceMonitor and PodMonitor in every namespace. `Probe` and `ScrapeConfig` resources use the chart's default selector and need the `release: kube-prometheus-stack` label.
+- **Rules**: `ruleSelectorNilUsesHelmValues: false`, so every `PrometheusRule` in the cluster is loaded. The homelab rules and the other apps' rules are listed in [Alerting](alerting.md).
 
 ### Grafana
 
-- **Admin credentials**: Sourced from the ExternalSecret `grafana-admin` (synced from Vault, `admin-user` and `admin-password` keys).
-- **Storage**: 2Gi PVC using `nfs-client`
-- **Ingress**: `grafana.home.seneker.io`
+- **Admin credentials**: ExternalSecret `grafana-admin`, from Vault `infrastructure/grafana` (`admin-user` and `admin-password`)
+- **Sign-in**: Authentik OIDC, with the client secret from `grafana-oidc-secret`. Members of `authentik Admins` get the Admin role and everyone else Viewer ([Authentik](authentik.md#native-oidc-and-direct-routes)).
+- **Storage**: 2Gi PVC on `nfs-client`
+- **Route**: `grafana.home.seneker.io`
 - **Security context**: Runs as UID/GID 472
-- **Data sources**: Loki is pre-configured as a data source pointing to `http://loki.monitoring.svc.cluster.local:3100`.
+- **Data sources**: Prometheus, and Loki at `http://loki.monitoring.svc.cluster.local:3100`
+- **Unified storage**: `grafana.ini` sets `unified_storage.migration_parquet_buffer`, so Grafana's migration into unified storage stages through Parquet and avoids SQLite lock contention on the NFS volume
 
 ### Alertmanager
 
-- **Ingress**: `alertmanager.home.seneker.io`
-- **Notifications**: Slack `#alerts` channel via Incoming Webhook (see [alerting.md](alerting.md))
-- **Secrets**: Webhook URL mounted from `alertmanager-slack-webhook` ExternalSecret (synced from Vault)
-- **Custom rules**: Homelab-specific `PrometheusRule` in `homelab-rules.yml` (app health, infra, backups, node health)
+- **Route**: `alertmanager.home.seneker.io`, behind the Authentik proxy outpost
+- **Secrets**: `alertmanager-slack-webhook` and `alertmanager-heartbeat`, mounted through `alertmanagerSpec.secrets`
+- **Routing and receivers**: Slack `#alerts`, the Watchdog heartbeat and the null receiver ([Alerting](alerting.md#slack-integration))
 
 ### Node Exporter
 
-- Enabled as a DaemonSet, exposing host-level metrics (CPU, memory, disk, network) from every node.
-- The DaemonSet sees only the VMs. The Proxmox host runs its own node-exporter, scraped as the `proxmox-host` job; see [Proxmox Host Metrics](proxmox-host-metrics.md).
+- Runs as a DaemonSet on every node and exposes host metrics (CPU, memory, disk, network).
+- `extraArgs` adds the textfile directory that `node_apt_metrics` writes `apt.prom` into ([ADR-032](../decisions/032-os-patching.md)).
+- The DaemonSet sees only the VMs. The Proxmox host runs its own node-exporter, scraped as the `proxmox-host` job ([Proxmox Host Metrics](proxmox-host-metrics.md)).
 
 ### kube-state-metrics
 
-- Enabled, providing metrics about the state of Kubernetes objects (deployments, pods, nodes, etc.).
+- Enabled. It exports the state of Kubernetes objects such as Deployments, pods and nodes.
 
 ### Custom Dashboards
 
-Two capacity planning dashboards are provisioned via sidecar ConfigMaps (label `grafana_dashboard: "1"`):
+Two capacity planning dashboards are provisioned through sidecar ConfigMaps labelled `grafana_dashboard: "1"`:
 
 | Dashboard | Description |
 |-----------|-------------|
 | Cluster Capacity Overview | CPU/memory requested vs allocatable vs used, utilization gauges, pod count, namespace pie charts |
 | Namespace Resource Breakdown | Per-namespace tables with requests, limits, usage, efficiency %, stacked usage timeseries |
 
-[unpoller](unpoller.md) carries the Network dashboard and five vendored UniFi-Poller dashboards in its application directory.
-
-These complement the built-in kube-prometheus-stack dashboards, which focus on detailed drill-down views rather than high-level capacity planning or the network.
+[unpoller](unpoller.md) carries the Network dashboard and five vendored UniFi-Poller dashboards in its application directory. The chart's built-in dashboards cover the detailed drill-down views.
 
 ### Disabled Components
 
-The following scrapes are disabled. kube-proxy is absent because Cilium replaces it; etcd, scheduler and controller-manager need explicit secure scrape configuration, which remains a monitoring gap:
+These scrapes are disabled. kube-proxy is absent because Cilium replaces it. etcd, the scheduler and the controller-manager need explicit secure scrape configuration, which is a monitoring gap:
 
 - `kubeProxy`
 - `kubeEtcd`
@@ -68,19 +70,18 @@ The following scrapes are disabled. kube-proxy is absent because Cilium replaces
 
 ## Cluster Integration
 
-The monitoring stack is the central observability platform. Applications expose metrics via `ServiceMonitor` or `PodMonitor` resources, which Prometheus automatically discovers. Grafana provides visualization dashboards and integrates with Loki for log correlation.
+Applications expose metrics through `ServiceMonitor` or `PodMonitor` resources, which Prometheus discovers on its own. Grafana shows dashboards over Prometheus and Loki.
 
-The API server reaches the operator's admission webhook on TCP 10250 through the `prometheus-operator` policy in the app's `networkpolicy.yml`; this permits rule validation and mutation during both apply and Argo CD server-side diff. The rule includes Cilium's `remote-node` identity because control-plane traffic can use the node's Cilium internal address.
+The API server reaches the operator's admission webhook on TCP 10250 through the `prometheus-operator` policy in the app's `networkpolicy.yml`. That lets rules be validated and mutated during both apply and Argo CD server-side diff. The rule includes Cilium's `remote-node` identity, because control-plane traffic can use the node's Cilium internal address.
 
-The stack depends on local-path for Prometheus and NFS for Grafana and on cert-manager for the Gateway certificate.
+The stack depends on local-path for Prometheus, NFS for Grafana and cert-manager for the Gateway certificate.
 
 ## Upgrades
 
-Take chart majors one at a time and read each section of the upstream `UPGRADE.md`. Argo CD applies the CRDs from the chart with server-side apply, so the manual `kubectl apply` CRD steps in that guide are not needed.
+Take chart majors one at a time and read each section of the upstream `UPGRADE.md`. Renovate opens one PR per major. Argo CD applies the CRDs from the chart with server-side apply, so the manual `kubectl apply` CRD steps in that guide are not needed.
 
-- **Grafana 13 (chart 84)** migrated folders and dashboards into unified storage on first start. Downgrading needs the pre-upgrade database. The SQLite database lives on NFS, so `grafana.ini` sets `unified_storage.migration_parquet_buffer` to avoid lock contention during that migration.
-- **Distroless images:** Prometheus (chart 85) and Grafana (chart 89) images have no shell or `wget`, and Grafana's root filesystem is read-only. Query Prometheus through the API server instead of `kubectl exec`, as `scripts/check-alert-metrics.sh` does: `kubectl get --raw /api/v1/namespaces/monitoring/services/kube-prometheus-stack-prometheus:http-web/proxy/api/v1/query?query=up`.
-- **node-exporter chart 6 (chart 94)** sets the filesystem excludes in `defaultArgs` and appends `extraArgs` after them. node-exporter refuses a repeated flag and crash-loops, so `extraArgs` carries only the textfile directory. Render the DaemonSet's args after any node-exporter major.
+- **Distroless images:** the Prometheus and Grafana images have no shell or `wget`, and Grafana's root filesystem is read-only. Query Prometheus through the API server instead of `kubectl exec`, as `scripts/check-alert-metrics.sh` does: `kubectl get --raw /api/v1/namespaces/monitoring/services/kube-prometheus-stack-prometheus:http-web/proxy/api/v1/query?query=up`.
+- **node-exporter arguments:** the node-exporter subchart sets the filesystem excludes in `defaultArgs` and appends `extraArgs` after them. node-exporter refuses a repeated flag and crash-loops, so `extraArgs` carries only the textfile directory. Render the DaemonSet's args after any node-exporter major.
 - Grafana's update checker and plugin installer log timeouts reaching grafana.com, because egress to the internet is blocked. They are harmless.
 
 ## Upstream Documentation

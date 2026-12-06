@@ -40,17 +40,16 @@ Each has its own bucket and access key, and neither key can reach the other's bu
 | `velero` | `accessKeyId` | None |
 | `loki` | `lokiAccessKeyId` | 20 GiB, so logs cannot crowd out local backups |
 
-The idempotent `garage-setup` Job runs as an Argo CD `PostSync` hook. Through the admin API it assigns the node's layout, then for each bucket creates it, sets its quota, imports its key from Vault and grants that key read/write access. It then puts, reads and deletes a probe object in each bucket over S3, using the same CRC32 request checksums as Velero's AWS plugin. Argo CD removes successful Jobs; failed Jobs remain available for inspection.
+The idempotent `garage-setup` Job runs as an Argo CD `PostSync` hook. Through the admin API it assigns the node's layout. Then, for each bucket, it creates the bucket, sets its quota, imports its key from Vault and grants that key read and write access. Finally it puts, reads and deletes a probe object in each bucket over S3, with the same CRC32 request checksums as Velero's AWS plugin. Argo CD removes successful Jobs and leaves failed ones for inspection. Tenants are declared only in the `TENANTS` list in `scripts/setup.py`.
 
-The namespace's network policies let in only three things: pods in `backups` (Velero's server, node agents and repository maintenance jobs, which carry no stable label) and Loki on the S3 port, and Prometheus on the admin port. Every S3 request still needs a bucket's key.
+The namespace's network policies let every pod in `backups` and Loki reach the S3 port, and Prometheus reach the admin port. The policy admits all of `backups` because Velero's server, node agents and repository maintenance jobs carry no stable label to select. Every S3 request still needs a bucket's key.
 
-Readiness and liveness probes check the S3 and admin listeners. `/health` returns `503` until a layout is applied, so probing it would block the first sync. The `GarageDown` alert fires when the Deployment has no available replica for 5 minutes, and a ServiceMonitor scrapes Garage's metrics.
+Readiness and liveness probes check the S3 and admin listeners. `/health` returns `503` until a layout is applied, so probing it would block the first sync. `GarageDown` fires when the Deployment has had no available replica for 5 minutes, and a ServiceMonitor scrapes Garage's metrics.
 
-!!! info "Why Garage?"
-    Garage is actively maintained, publishes official images and implements the S3 operations Velero and Kopia use. Object data stays on the NAS; only the metadata database is local, because an embedded database should not sit on NFS. It uses SQLite, which Garage recommends over LMDB for robustness after unclean shutdowns. A Velero backup and restore through Garage was verified before cutover.
+Object data stays on the NAS. Only the metadata database is local, because an embedded database should not sit on NFS, and it uses SQLite, which Garage recommends over LMDB after unclean shutdowns ([ADR-025](../decisions/025-garage-velero-local-backups.md)).
+
+Garage shares the NAS failure domain with application storage, and its metadata volume pins it to one node. If that node is lost, restore the latest metadata snapshot from `garage-snapshots` alongside `garage-data`. Garage provides no bucket versioning or object lock. No Velero schedule includes the `garage` namespace, so Garage's data is never copied into itself or into S3 a second time.
 
 ## Upstream Documentation
 
 <https://garagehq.deuxfleurs.fr/documentation/>
-
-Garage shares the NAS failure domain with application storage, and its metadata volume pins it to one node. If that node is lost, restore the latest metadata snapshot from `garage-snapshots` alongside `garage-data`. Garage provides no bucket versioning or object lock. No Velero schedule includes the `garage` namespace, so Garage's data is never copied into itself or into S3 a second time.

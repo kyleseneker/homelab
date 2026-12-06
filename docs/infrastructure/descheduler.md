@@ -1,6 +1,6 @@
 # Descheduler
 
-The Kubernetes Descheduler runs as a CronJob and evicts pods that violate scheduling strategies, allowing the default scheduler to rebalance them across nodes. This is useful in a 2-worker-node cluster where pod distribution drifts after node reboots or deployments.
+The Kubernetes Descheduler runs as a CronJob and evicts pods that violate its strategies, so the default scheduler can place them again. With two workers, pod distribution drifts after node reboots and rollouts.
 
 ## Details
 
@@ -28,11 +28,11 @@ The Kubernetes Descheduler runs as a CronJob and evicts pods that violate schedu
 
 ## Interaction with PDBs
 
-The Descheduler respects PodDisruptionBudgets. It will not evict pods if doing so would violate a PDB constraint. Single-replica services such as Loki and Vault use `maxUnavailable: 1` so their PDBs never block a node drain; they limit evictions to one pod at a time but do not prevent them.
+The Descheduler respects PodDisruptionBudgets and does not evict a pod when that would violate one. Single-replica services such as Loki and Vault use `maxUnavailable: 1`, so their PDBs limit evictions to one pod at a time without ever blocking a node drain.
 
 ## Versioning
 
-Each descheduler minor is built against the matching Kubernetes minor (0.36 for 1.36). Renovate holds the chart within one minor of the cluster; raise the `allowedVersions` cap in `renovate.json` with each Kubernetes upgrade.
+Each descheduler minor is built against the matching Kubernetes minor (0.36 for 1.36). Renovate holds the chart within one minor of the cluster. Raise the `allowedVersions` cap in `renovate.json` with each Kubernetes upgrade.
 
 ## Upstream Documentation
 

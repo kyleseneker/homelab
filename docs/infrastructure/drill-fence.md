@@ -70,4 +70,4 @@ It needs no drill machines. Run `make drill-fence-check` before each drill.
 
 - Any client on the bridge can use the proxy. The list holds only public read-only sources and KMS, and the drill's KMS credentials can only encrypt and decrypt with the Vault seal key and the etcd encryption key.
 - The services run all the time but listen only on the bridge address.
-- Drill machines can reach each other. The bridge is the drill's own network.
+- Drill machines can reach each other. The bridge is the drill's own network. The table's forward chain accepts traffic that enters and leaves `vmbr1`, because with the Proxmox firewall on, bridged frames also pass through the forward hook (`bridge-nf-call-iptables`).

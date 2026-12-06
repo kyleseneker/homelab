@@ -1,6 +1,6 @@
 # Vertical Pod Autoscaler (VPA)
 
-The Vertical Pod Autoscaler analyzes historical pod resource usage and produces CPU and memory right-sizing recommendations. It runs in recommend-only mode -- no pods are ever mutated automatically.
+The Vertical Pod Autoscaler analyzes pod resource usage over time and recommends CPU and memory requests. It runs in recommend-only mode and never changes a pod.
 
 ## Details
 
@@ -13,8 +13,8 @@ The Vertical Pod Autoscaler analyzes historical pod resource usage and produces 
 
 ## Key Configuration
 
-- **Mode**: Recommend-only. The updater and admission controller are disabled. Only the recommender component runs.
-- **Replicas**: 1 (default is 2, reduced for homelab scale)
+- **Mode**: Recommend-only. The updater and admission controller are disabled, and only the recommender runs.
+- **Replicas**: 1, with a `maxUnavailable: 1` PodDisruptionBudget
 - **Resources**:
     - Requests: 25m CPU, 64Mi memory
     - Limits: 256Mi memory
@@ -23,12 +23,11 @@ The Vertical Pod Autoscaler analyzes historical pod resource usage and produces 
 
 The recommender watches pods that have a corresponding `VerticalPodAutoscaler` CR and:
 
-1. Collects CPU and memory usage from the Metrics API
-2. Computes target, lower bound, and upper bound recommendations using percentile-based algorithms
-3. Writes recommendations to the VPA object's `.status.recommendation` field
-4. Makes those recommendations available to Goldilocks; custom VPA recommendation metrics are not configured
+1. Collects CPU and memory usage from the Metrics API.
+2. Computes target, lower bound and upper bound recommendations from usage percentiles.
+3. Writes them to the VPA object's `.status.recommendation` field, where Goldilocks reads them. No custom recommendation metrics are configured.
 
-Recommendations stabilize after several hours of usage data. Initial values should be treated as preliminary.
+Recommendations settle after several hours of usage data. Treat early values as preliminary.
 
 ### Version Hold
 
@@ -36,15 +35,15 @@ Renovate holds the chart below 0.12. Chart 0.12 removes the `namespaces` get/lis
 
 ## VPA CR Lifecycle
 
-VPA CRs are not managed manually. [Goldilocks](goldilocks.md) automatically creates and manages a VPA CR (with `updateMode: "Off"`) for every Deployment and StatefulSet in the cluster.
+Nobody writes VPA CRs by hand. [Goldilocks](goldilocks.md) creates and manages one, with `updateMode: "Off"`, for every Deployment and StatefulSet in the cluster.
 
 ## Applying Recommendations
 
-VPA recommendations are advisory. To act on them:
+Recommendations are advisory. To act on them:
 
 1. Check the Goldilocks dashboard or inspect `kubectl get vpa -A -o yaml`
 2. Compare the VPA target with the current request in the workload's `values.yml`
-3. Update the manifest and let ArgoCD sync the change
+3. Update the manifest and let Argo CD sync the change
 
 ## Upstream Documentation
 

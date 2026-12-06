@@ -1,6 +1,6 @@
 # Network Policies
 
-Every pod outside `kube-system` starts in default deny in both directions, with only cluster DNS allowed. Each app's own policy adds the paths it needs, so a new namespace starts closed rather than open. Cluster-wide policies also deny every pod access to infrastructure administration.
+Every pod outside `kube-system` starts in default deny in both directions, with only cluster DNS allowed. Each app's own policy adds the paths it needs, so a new namespace starts closed. Cluster-wide policies also deny every pod access to infrastructure administration.
 
 ## Layout
 
@@ -19,7 +19,7 @@ Argo CD is installed from `k8s/bootstrap/argocd`, outside the ApplicationSet, so
 | Namespace | Principal ingress paths | Principal egress paths |
 |-----------|-------------------------|------------------------|
 | `media` | Gateway to Jellyfin, Seerr and Homepage; the Authentik server to each proxied app's port; same namespace; Prometheus | DNS, same namespace, HTTPS; VPN workload has broader internet access |
-| `auth` | Gateway to the server on 9000, same namespace; Grafana/ArgoCD OIDC to server on 9000; Prometheus on 9300 | DNS, same namespace, Kubernetes API; the server to its proxy backends |
+| `auth` | Gateway to the server on 9000, same namespace; Grafana/Argo CD OIDC to server on 9000; Jellyfin to the LDAP outpost on 3389; Prometheus on 9300 | DNS, same namespace, Kubernetes API; the server to its proxy backends |
 | `monitoring` | Gateway to Grafana and Uptime Kuma; same namespace; cluster access to Prometheus; the Authentik server to Alertmanager on 9093; the restore test to the Pushgateway on 9091 | DNS, same namespace, API; workload-specific scrape, OIDC, alert and probe exceptions; unpoller to the UniFi console on 192.168.10.1:443 |
 | `vault` | Cluster/API/host | DNS, same namespace, API, HTTPS for KMS |
 | `external-secrets` | Cluster/API/host | DNS, same namespace, API, Vault on 8200 |
@@ -32,12 +32,14 @@ Argo CD is installed from `k8s/bootstrap/argocd`, outside the ApplicationSet, so
 | `goldilocks` | Authentik's outpost to the dashboard on 8080 | DNS, API |
 | `intel-gpu-operator` | The API server to the webhook on 9443 | DNS, API |
 | `local-path-storage`, `nfs-provisioner` | None | DNS, API |
+| `garage` | Pods in `backups` and Loki on 3900; Prometheus on 3903; same namespace | DNS, same namespace |
+| `arrchitect` | Prometheus on 8443 | DNS, API; the media apps' ports |
 
 The manifests are the detailed source of truth. Rules select pod labels and **pod target ports**, which may differ from Service ports.
 
 ## Named Addresses
 
-Policies refer to addresses outside the cluster through `CiliumCIDRGroup` objects in `cidr-groups.yml`, with `toCIDRSet: [{cidrGroupRef: <name>}]`, instead of repeating literal CIDRs. The groups carry an ArgoCD sync wave of `-1`, so they exist before the policies that use them; a deny rule naming a missing group matches nothing.
+Policies refer to addresses outside the cluster through `CiliumCIDRGroup` objects in `cidr-groups.yml`, with `toCIDRSet: [{cidrGroupRef: <name>}]`, instead of repeating literal CIDRs. The groups carry an Argo CD sync wave of `-1`, so they exist before the policies that use them; a deny rule naming a missing group matches nothing.
 
 | Group | CIDR | Address |
 |-------|------|---------|
@@ -52,13 +54,13 @@ Exception lists (`except`) accept only literal CIDRs, so Home Assistant's intern
 
 `baseline`, a CiliumClusterwideNetworkPolicy, selects every pod with a namespace label outside `kube-system`. Cilium's own health, ingress and host endpoints carry no namespace label, so the gateway is not selected. It enables default deny in both directions, denies ingress from `world` and allows egress to cluster DNS. Every other policy only adds allows. Cilium combines allow rules additively, so another broad allow can defeat an intended narrow boundary.
 
-Cilium also enforces Kubernetes `NetworkPolicy` objects and adds their allows to these. Argo CD's upstream install ships narrow per-component ingress policies, which stay as its ingress layer. Charts that ship broad ones have them turned off: Authentik's PostgreSQL subchart admitted 5432 from any pod and allowed all egress.
+Cilium also enforces Kubernetes `NetworkPolicy` objects and adds their allows to these. Argo CD's upstream install ships narrow per-component ingress policies, which stay as its ingress layer. Charts that ship broad ones have them turned off. Authentik's PostgreSQL subchart, for one, would admit 5432 from any pod and allow all egress.
 
 Kubelet probes from the pod's own node are always allowed. Admission webhooks need ingress from `kube-apiserver` and `remote-node`, because the API server on the control-plane node can reach them from its Cilium internal address.
 
-A pod that calls an app by its external hostname, such as Argo CD's OIDC issuer `https://auth.home.seneker.io`, goes through the gateway's Envoy. Envoy checks the pod's egress policy against the backend pod, not the gateway address, and answers HTTP 403 when it is not allowed; Hubble shows no drop. Allow egress to the backend pod and port.
+A pod that calls an app by its external hostname, such as Argo CD's OIDC issuer `https://auth.home.seneker.io`, goes through the gateway's Envoy. Envoy checks the pod's egress policy against the backend pod instead of the gateway address. A denied call gets HTTP 403, and Hubble shows no drop. Allow egress to the backend pod and port.
 
-Authentik's database is only reachable through its same-namespace rule. OIDC clients no longer receive a namespace-wide allowance to every port. The embedded outpost runs in the Authentik server pods, so a proxied app needs egress from `authentik-server` and ingress from those pods on the app's port; nothing else in `auth` reaches the backends.
+Authentik's database is reachable only through its same-namespace rule. OIDC clients reach only the server's port 9000. The embedded outpost runs in the Authentik server pods, so a proxied app needs egress from `authentik-server` and ingress from those pods on the app's port. Nothing else in `auth` reaches the backends.
 
 NFS volumes are mounted by the kubelet on the node, outside any pod's policy, so no pod needs NFS egress. See [Adding an App to SSO](../runbooks/adding-app-to-sso.md).
 
@@ -72,24 +74,24 @@ NFS volumes are mounted by the kubelet on the node, outside any pod's policy, so
 
 `deny-gateway-console` denies the UniFi console on 192.168.10.1:443 to every pod except unpoller in `monitoring`. The gateway firewall opens that port to the nodes for unpoller, and pod traffic leaves the cluster from node addresses, so without it any pod could reach the console's login. It has two rules: one for pods not labelled `unpoller`, one for pods labelled `unpoller` outside `monitoring` ([unpoller](unpoller.md#access-to-the-console)).
 
-Deny rules take precedence over any allow rule. Both policies set `enableDefaultDeny` to false in both directions: they also select `kube-system`, which `baseline` leaves out, and without it Cilium would put those pods into default-deny egress, because a policy with egress rules of any kind enables it. They do not cover host-network pods or the nodes themselves; the Proxmox host firewall and the zone firewall cover those ([ADR-016](../decisions/016-vlan-segmentation.md)).
+Deny rules take precedence over any allow rule. Both policies set `enableDefaultDeny` to false in both directions. They also select `kube-system`, which `baseline` leaves out, and a policy with egress rules of any kind would otherwise put those pods into default-deny egress. They do not cover host-network pods or the nodes themselves. The Proxmox host firewall and the zone firewall cover those ([ADR-016](../decisions/016-vlan-segmentation.md)).
 
 ## Remaining Boundaries
 
-`kube-system` has no policies, by design, and `default` runs no pods. Same-namespace access and several infrastructure cluster allowances remain broad. HTTPS access to `world` is not an external-host allowlist and should not be treated as management-network isolation. Network firewalls and Cilium connection tests are required before claiming that boundary is enforced.
+`kube-system` has no policies, by design, and `default` runs no pods. Same-namespace access and several infrastructure cluster allowances stay broad. HTTPS access to `world` is not an external-host allowlist and does not isolate the management network. Claim that boundary only after network firewalls and Cilium connection tests show it.
 
 ## Verification
 
-Inspect the effective policies and flow verdicts rather than deleting protection to test connectivity:
+Inspect the effective policies and flow verdicts instead of deleting protection to test connectivity:
 
 ```bash
 kubectl get ciliumnetworkpolicies -A
 hubble observe --namespace <namespace> --verdict DROPPED
 ```
 
-Test both the expected path and a forbidden path, including an unrelated pod attempting PostgreSQL on 5432, before and after rollout. A successful auth redirect does not test the protected backend. ArgoCD restores out-of-band policy changes; permanent policy changes belong in Git.
+Test both the expected path and a forbidden path, including an unrelated pod attempting PostgreSQL on 5432, before and after rollout. A successful auth redirect does not test the protected backend. Argo CD restores out-of-band policy changes; permanent policy changes belong in Git.
 
-Argo CD applies its own policies. If one cuts the repo server off from GitHub, Argo CD cannot sync the fix: delete the policy with `kubectl`, then correct it in Git.
+Argo CD applies its own policies. If one cuts the repo server off from GitHub, Argo CD cannot sync the fix. Delete the policy with `kubectl`, then correct it in Git.
 
 ## Changing Policies Safely
 

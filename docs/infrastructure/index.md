@@ -1,6 +1,6 @@
 # Infrastructure Components
 
-This section documents the infrastructure layer of the homelab Kubernetes cluster. These components provide the foundational services that all applications depend on: certificate management, gateway routing, storage, monitoring, backups, and more.
+This section documents the infrastructure layer of the homelab Kubernetes cluster: certificate management, gateway routing, storage, monitoring, backups and the other services applications depend on. It also covers services on the Proxmox host that the cluster relies on, such as [Proxmox host metrics](proxmox-host-metrics.md) and the [drill fence](drill-fence.md).
 
 ## Component Overview
 
@@ -9,12 +9,12 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Vault | vault | helm | vault | 0.35.0 |
 | External Secrets | external-secrets | helm | external-secrets | 2.15.0 |
 | cert-manager | cert-manager | helm | cert-manager | v1.21.3 |
-| Gateway API CRDs | -- | git | (plain manifests) | -- |
+| Gateway API CRDs | -- | git | (upstream manifests) | v1.6.3 |
 | Gateway + Cilium L2 | default | git | (plain manifests) | -- |
 | Multus | kube-system | git | (upstream manifest, patched) | v4.3.1 |
 | Metrics Server | kube-system | helm | metrics-server | 3.14.0 |
 | NFS Provisioner | nfs-provisioner | helm | nfs-subdir-external-provisioner | 4.0.18 |
-| Local-Path Provisioner | local-path-storage | kustomize | (plain manifests) | -- |
+| Local-Path Provisioner | local-path-storage | git | (plain manifests) | v0.0.38 |
 | Garage | garage | helm | app-template | 5.3.0 |
 | Velero | backups | helm | velero | 12.2.5 |
 | etcd Backup | backups | git | (CronJob) | -- |
@@ -38,21 +38,20 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Kured | kube-system | helm | kured | 6.1.0 |
 | VPA | kube-system | helm | vertical-pod-autoscaler | 0.11.0 |
 | Goldilocks | goldilocks | helm | goldilocks | 11.3.2 |
+| Argo CD Notifications | argocd | git | (ExternalSecret) | -- |
 
 ## Deployment Ordering
 
 !!! warning "There is no ordering mechanism"
-    The ApplicationSet controller creates Application objects directly, with no parent Application syncing them. `argocd.argoproj.io/sync-wave` is only honoured between resources *within* a sync, so a wave annotation on a generated Application is inert -- including the one still present in `local-path-provisioner/config.yml`.
+    The ApplicationSet controller creates the Application objects directly, and no parent Application syncs them. `argocd.argoproj.io/sync-wave` only orders resources within one sync, so a wave annotation on a generated Application does nothing. That includes the one in `local-path-provisioner/config.yml`.
 
-    What actually converges the cluster is `retry: limit 10` with exponential backoff (10s to 3m) plus `selfHeal`. An Application whose dependency is missing fails, backs off, and succeeds on a later attempt.
+    The cluster converges through `retry: limit 10` with exponential backoff (10s to 3m) plus `selfHeal`. An Application whose dependency is missing fails, backs off and succeeds on a later attempt.
 
-The dependency graph the retry loop is resolving:
+The retry loop resolves this dependency graph:
 
-- **Bootstrap layer**: Vault, External Secrets, cert-manager, and the Gateway API CRDs. Almost everything else fails at least once until these exist.
-- **Platform layer**: storage provisioners, Garage, Kyverno, metrics, and the GPU operator. These need CRDs and certificates from the layer above.
-- **Service layer**: the monitoring stack, Velero, Authentik, and the GPU device plugin -- all of which consume storage, certificates, or load balancer IPs.
-- **Consumers**: Alloy ships to Loki; Goldilocks needs the VPA CRDs. These settle last.
+- **Bootstrap layer**: Vault, External Secrets, cert-manager and the Gateway API CRDs. Almost everything else fails at least once until these exist.
+- **Platform layer**: storage provisioners, Garage, Kyverno, metrics and the GPU operator. These need CRDs and certificates from the layer above.
+- **Service layer**: the monitoring stack, Velero, Authentik and the GPU device plugin. They consume storage, certificates or load balancer IPs.
+- **Consumers**: Alloy ships to Loki, Goldilocks needs the VPA CRDs, and the `argocd-notifications` Application needs External Secrets. These settle last.
 
-This converges reliably but not deterministically. A cold bootstrap shows a period of failed Applications before everything goes green, which is expected rather than a fault.
-
-[Blackbox Exporter](blackbox-exporter.md) owns Git-managed endpoint probes. ArgoCD notification credentials are reconciled by the `argocd-notifications` Application after ESO is available, separate from initial bootstrap.
+This converges reliably but not in a fixed order. A cold bootstrap shows failed Applications for a while before everything goes green. That is expected.

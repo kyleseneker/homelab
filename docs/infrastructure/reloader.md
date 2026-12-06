@@ -1,6 +1,6 @@
 # Reloader
 
-Reloader watches for changes to ConfigMaps and Secrets referenced by Deployments, StatefulSets, and DaemonSets, and triggers rolling restarts when they change. This eliminates the need to manually restart pods after updating secrets or config values.
+Reloader watches the ConfigMaps and Secrets that Deployments, StatefulSets and DaemonSets reference, and rolls those workloads when they change.
 
 ## Details
 
@@ -13,16 +13,17 @@ Reloader watches for changes to ConfigMaps and Secrets referenced by Deployments
 
 ## Key Configuration
 
-- **watchGlobally**: `true` -- monitors resources across all namespaces, not just its own.
+- **watchGlobally**: `true`, so it watches every namespace
+- **PodDisruptionBudget**: `maxUnavailable: 1`
 - **Resources**:
     - Requests: 25m CPU, 32Mi memory
     - Limits: 128Mi memory
 
 ## How It Works
 
-When a ConfigMap or Secret changes, Reloader detects the update and triggers a rolling restart of an opted-in workload that references it. This is particularly useful with External Secrets Operator -- when a secret is rotated in Vault, ESO syncs the updated value to the K8s Secret, and Reloader automatically restarts the affected pods to pick up the new values.
+When a ConfigMap or Secret changes, Reloader rolls each opted-in workload that references it. With External Secrets, a value changed in Vault reaches the K8s Secret at the next refresh, and Reloader then restarts the pods that read it.
 
-`watchGlobally` controls namespace scope, not opt-in. Workload metadata must include `reloader.stakater.com/auto: "true"` (or a specific Secret/ConfigMap reload annotation). `autoReloadAll` is not enabled. Several application charts already set this annotation; infrastructure workloads without it require their own reload mechanism or an explicit rollout after credential rotation. Verify the rendered Deployment/StatefulSet annotation, not just a Helm value.
+`watchGlobally` sets the namespace scope only. A workload opts in with `reloader.stakater.com/auto: "true"` or a specific Secret or ConfigMap reload annotation, because `autoReloadAll` is off. Authentik, its LDAP outpost, unpoller, Homepage, Home Assistant and several media apps opt in. A workload without the annotation needs an explicit rollout after a credential rotation. Check the annotation on the rendered Deployment or StatefulSet, since a chart value may not reach it.
 
 ## Upstream Documentation
 

@@ -1,6 +1,6 @@
 # Metrics Server
 
-Metrics Server collects resource usage metrics (CPU and memory) from the kubelet on each node, making them available to the Kubernetes API for tools like `kubectl top` and the Horizontal Pod Autoscaler (HPA).
+Metrics Server collects CPU and memory usage from the kubelet on each node and serves it through the Kubernetes metrics API, for `kubectl top`, the Horizontal Pod Autoscaler and the VPA recommender.
 
 ## Details
 
@@ -14,22 +14,17 @@ Metrics Server collects resource usage metrics (CPU and memory) from the kubelet
 ## Key Configuration
 
 - **Extra args**: `--kubelet-insecure-tls`
+- **PodDisruptionBudget**: `maxUnavailable: 1`
 - **Resources**:
     - Requests: 50m CPU, 64Mi memory
     - Limits: 128Mi memory
 
 !!! note "Insecure TLS Flag"
-    The `--kubelet-insecure-tls` flag is required because kubeadm-provisioned clusters use self-signed kubelet serving certificates that the Metrics Server cannot verify by default. This is standard practice for kubeadm-based homelab clusters.
+    The kubelets serve self-signed certificates, as kubeadm sets them up by default, and Metrics Server cannot verify them. `--kubelet-insecure-tls` skips that verification.
 
 ## Cluster Integration
 
-Metrics Server is a foundational cluster service. Once running, it enables:
-
-- **`kubectl top nodes`** -- view CPU and memory usage per node
-- **`kubectl top pods`** -- view CPU and memory usage per pod
-- **Horizontal Pod Autoscaler** -- scale workloads based on real-time CPU/memory utilization
-
-Prometheus (via kube-prometheus-stack) provides long-term metrics storage and dashboarding, while Metrics Server handles the real-time metrics API that the Kubernetes control plane consumes directly.
+Metrics Server serves only current usage. Prometheus ([kube-prometheus-stack](kube-prometheus-stack.md)) keeps the history and the dashboards.
 
 ## Upstream Documentation
 

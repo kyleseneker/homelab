@@ -1,6 +1,6 @@
 # External Secrets Operator
 
-External Secrets Operator (ESO) syncs secrets from HashiCorp Vault into Kubernetes `Secret` objects, enabling secret rotation without Git commits.
+External Secrets Operator (ESO) syncs secrets from HashiCorp Vault into Kubernetes `Secret` objects, so a secret can rotate without a Git commit.
 
 ## Details
 
@@ -13,16 +13,14 @@ External Secrets Operator (ESO) syncs secrets from HashiCorp Vault into Kubernet
 
 ## Key Configuration
 
-- **CRDs**: Installed via Helm
-- **Resources** (controller):
-    - Requests: 25m CPU, 32Mi memory
-    - Limits: 128Mi memory
-- **Webhook resources**:
-    - Requests: 10m CPU, 16Mi memory
-    - Limits: 64Mi memory
-- **Cert controller resources**:
-    - Requests: 10m CPU, 16Mi memory
-    - Limits: 64Mi memory
+- **CRDs**: Installed by the Helm chart (`installCRDs: true`)
+- **PodDisruptionBudgets**: `maxUnavailable: 1` for the controller, webhook and cert controller
+
+| Component | CPU Request | Memory Request | CPU Limit | Memory Limit |
+|-----------|-------------|----------------|-----------|--------------|
+| Controller | 25m | 32Mi | 100m | 128Mi |
+| Webhook | 10m | 16Mi | 50m | 64Mi |
+| Cert controller | 10m | 64Mi | 50m | 128Mi |
 
 ## Architecture
 
@@ -34,51 +32,21 @@ ESO uses three custom resources:
 | `ExternalSecret` | Namespace | Declares which Vault keys to sync into a K8s Secret |
 | `Secret` | Namespace | Standard K8s Secret, created and managed by ESO |
 
-A single `ClusterSecretStore` named `vault-backend` is configured to connect to Vault at `http://vault.vault.svc.cluster.local:8200` using Kubernetes authentication.
+A single `ClusterSecretStore` named `vault-backend` connects to Vault at `http://vault.vault.svc.cluster.local:8200`. It reads the `homelab` KV v2 mount and logs in through Kubernetes auth with the `external-secrets` role.
 
 ## How It Works
 
-1. ESO authenticates to Vault using its service account token (Kubernetes auth method)
-2. Each `ExternalSecret` specifies a Vault path and the keys to extract
-3. ESO fetches the values and creates or updates the target K8s `Secret`
-4. Secrets are refreshed on a configurable interval (default: 1 hour)
-5. If Vault is temporarily unavailable, existing K8s Secrets remain intact
+1. ESO authenticates to Vault with its service account token (Kubernetes auth method).
+2. Each `ExternalSecret` names a Vault path and the keys to extract.
+3. ESO fetches the values and creates or updates the target K8s `Secret`.
+4. Every `ExternalSecret` in this repository refreshes hourly (`refreshInterval: 1h`).
+5. If Vault is unavailable, existing K8s Secrets stay intact.
 
-## Adding a New Secret
-
-1. Store the value in Vault:
-
-    ```bash
-    vault kv put homelab/apps/my-app API_KEY=secret_value
-    ```
-
-2. Create an `ExternalSecret` manifest:
-
-    ```yaml
-    apiVersion: external-secrets.io/v1
-    kind: ExternalSecret
-    metadata:
-      name: my-app-secrets
-      namespace: my-namespace
-    spec:
-      refreshInterval: 1h
-      secretStoreRef:
-        kind: ClusterSecretStore
-        name: vault-backend
-      target:
-        name: my-app-secrets
-      data:
-        - secretKey: API_KEY
-          remoteRef:
-            key: apps/my-app
-            property: API_KEY
-    ```
-
-3. Commit and push -- ArgoCD syncs the `ExternalSecret`, and ESO creates the K8s Secret.
+To add a secret for an app, follow [Adding an App](../runbooks/adding-an-app.md). To change one value, use `make vault-put-secret` ([Secret Rotation](../runbooks/secret-rotation.md)).
 
 ## Cluster Integration
 
-ESO is deployed by the ApplicationSet as an independent Application. The `ClusterSecretStore` is a supporting resource applied via the kustomize source alongside the Helm chart. `ExternalSecret` resources in other apps are similarly applied as supporting resources in their respective kustomize sources. They may fail initially if Vault is not yet initialized, but the retry backoff on each Application handles this gracefully.
+ESO is its own Application in the ApplicationSet. The `ClusterSecretStore` is a supporting resource in the same Application's kustomize source, beside the Helm chart. Other apps carry their `ExternalSecret` resources the same way. These fail until Vault is initialized, and each Application's retry backoff handles that.
 
 ## Upstream Documentation
 

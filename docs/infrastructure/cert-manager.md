@@ -1,6 +1,6 @@
 # cert-manager
 
-cert-manager automates the issuance and renewal of TLS certificates within the cluster. It watches for Certificate resources and provisions certificates from the configured cluster issuers.
+cert-manager issues and renews the cluster's TLS certificates. It watches Certificate resources and obtains certificates from the configured ClusterIssuers.
 
 ## Details
 
@@ -13,13 +13,13 @@ cert-manager automates the issuance and renewal of TLS certificates within the c
 
 ## Key Configuration
 
-- **CRDs**: Installed via the Helm chart (`crds.enabled: true`).
+- **CRDs**: Installed by the Helm chart (`crds.enabled: true`).
 - **Let's Encrypt issuers**: `letsencrypt-staging` and `letsencrypt-production` solve ACME DNS-01 through Route 53 for the `home.seneker.io` zone ([ADR-030](../decisions/030-public-domain-and-certificates.md)). They name the hosted zone ID and read `route53-dns01-credentials`, which External Secrets syncs from Vault at `infrastructure/cert-manager-route53`. That IAM user may only write the `_acme-challenge.home.seneker.io` TXT record.
 - **DNS-01 self-check**: The UniFi gateway's DNS holds internal-only `home.seneker.io` records, so cert-manager checks challenge propagation against public resolvers (`--dns01-recursive-nameservers-only`, `1.1.1.1` and `9.9.9.9`).
 
 ## Cluster Integration
 
-The Gateway's certificate is an explicit `Certificate` resource in `infrastructure/gateway/certificates.yml`, not generated from Gateway annotations. cert-manager's Gateway integration applies one issuer per Gateway, and its update and reissue checks ignore changes to key usages.
+The Gateway's certificate is an explicit `Certificate` resource in `infrastructure/gateway/certificates.yml`. Annotations on the Gateway would allow only one issuer per Gateway, and cert-manager's update and reissue checks for annotation-made certificates ignore changes to key usages.
 
 | Certificate | Names | Issuer | Listener |
 |---|---|---|---|
@@ -36,7 +36,7 @@ echo | openssl s_client -connect 192.168.10.201:443 -servername home.seneker.io 
   | openssl x509 -noout -dates -text | grep -A1 'Extended Key Usage'
 ```
 
-The issuers must exist before the Gateway's certificate is requested. Nothing enforces that order -- a Certificate created too early stays pending and ArgoCD retries until the ClusterIssuer is ready.
+The issuers must exist before the Gateway's certificate is requested. Nothing enforces that order. A Certificate created too early stays pending, and Argo CD retries until the ClusterIssuer is ready.
 
 ## Upstream Documentation
 

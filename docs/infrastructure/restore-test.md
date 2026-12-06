@@ -10,8 +10,8 @@ Every night a CronJob restores the backup volumes into a throwaway `restore-sand
 | Namespace | `backups`; each run works in `restore-sandbox` |
 | Schedule | `restore-test` at `30 3 * * *` (03:30 UTC daily); `restore-test-offsite` at `30 5 * * 0` (05:30 UTC Sundays); `restore-test-etcd` at `30 2 * * *`; `restore-test-etcd-offsite` at `45 2 * * 0`; `restore-test-vault` at `15 2 1 * *` (02:15 UTC on the 1st) |
 | Source | Latest completed `velero-daily-stateful` backup on Garage nightly; latest completed `velero-weekly-offsite` backup on S3 weekly, which may be 8 days old |
-| Deadline | 2 hours per Job; one Job at a time |
-| Image | `python:3.15-alpine` for the harness and most checkers; the image that wrote a dump for its check (Authentik's `pg_dump`); the application's own image for app checks |
+| Deadline | 2 hours per Velero restore Job, 30 minutes per etcd or Vault Job; one Job at a time per CronJob |
+| Image | `python:3.15-alpine` for the harness and most checkers; the image that wrote a dump for its check (Authentik's `pg_dump`); the application's own image for app checks; `amazon/aws-cli:2.43.3` for offsite downloads |
 | Results | Pushgateway, job `restore_test`, grouped by `target` and `source` |
 
 ## How a Run Works
@@ -33,7 +33,7 @@ Every night a CronJob restores the backup volumes into a throwaway `restore-sand
 
 Authentik's database check runs a throwaway Postgres server from the image of the production `authentik-postgresql` StatefulSet, with trust authentication that only its own pod can reach, and restores the dump into it with `pg_restore --exit-on-error --single-transaction`, so any failed statement fails the tier.
 
-The app check runs in one pod: the application, plus a checker container that queries it over localhost with a throwaway API key. It needs no network policy and reaches nothing outside the pod. The application runs with its live pod and container security context and keeps its production CPU, memory and ephemeral-storage limits but requests only 50m CPU and 256 MiB and no GPU, and each check pod is deleted once its result is read, so a run never stacks applications. The cluster's CPU requests sit close to what it can promise with one node down, and production-sized requests held through a slow check tripped `KubeCPUOvercommit`.
+The app check runs in one pod, with the application and a checker container that queries it over localhost with a throwaway API key. It needs no network policy and reaches nothing outside the pod. The application runs with its live pod and container security context and keeps its production CPU, memory and ephemeral-storage limits. It requests only 50m CPU and 256 MiB and no GPU, and each check pod is deleted once its result is read, so a run never stacks applications. The cluster's CPU requests sit close to what it can promise with one node down, and production-sized requests held through a slow check would trip `KubeCPUOvercommit`.
 
 ## Targets
 
@@ -54,7 +54,7 @@ A SQLite check passes when `integrity_check` is `ok`, the database holds rows an
 
 Home Assistant's check runs in the image its live Deployment runs, whose `securetar` decrypts the archive the way a restore does. The payload is decrypted and listed in memory and never written to disk. The key reaches the sandbox through the `restore-test-home-assistant` ClusterExternalSecret, which selects only `restore-sandbox`, so External Secrets syncs it from Vault `apps/home-assistant` when a run creates the sandbox, and it goes when the sandbox does. The harness reads no Secrets; it waits up to three minutes for the ExternalSecret to report `Ready` and fails the target with External Secrets' message if it does not.
 
-Uptime Kuma shows its monitors only to signed-in users or through status pages, and the production database holds neither monitors nor status pages, so its check ends at `usable`. Seerr's `/api/v1/status` and Bazarr's startup both call GitHub, which the sandbox cannot reach: Seerr's check uses its local public-settings endpoint instead, and Bazarr gets 15 minutes to start.
+Uptime Kuma shows its monitors only to signed-in users or through status pages, and the production database holds neither monitors nor status pages, so its check ends at `usable`. Seerr's `/api/v1/status` and Bazarr's startup both call GitHub, which the sandbox cannot reach. Seerr's check uses its local public-settings endpoint instead, and Bazarr gets 15 minutes to start.
 
 Tdarr's archive is unpacked into the server's `Tdarr/` directory, as its offline restore specifies. The server runs with `internalNode=false`, so no worker starts and nothing touches media, and with scheduled plugin updates off. The intact check also records the archived library, flow, variable and file counts.
 
@@ -129,13 +129,11 @@ The duration is a restore-test duration, not an RTO: it leaves out detection, im
 
 ## Expected Failures
 
-`expected_failures.json` lists tiers that fail because the backup itself is incomplete, each with a reason and an expiry date. A listed tier that fails does not fail its target, pushes `restore_test_expected_failure{tier}` and leaves `last_success` advancing. A listed tier that passes pushes `restore_test_expected_failure_resolved{tier}` and raises `RestoreTestExpectedFailureResolved`, so the entry gets removed. An entry past its expiry stops counting, and the failure alerts again.
-
-The register is empty.
+`scripts/expected_failures.json` lists tiers that fail because the backup itself is incomplete, each with a reason and an expiry date. A listed tier that fails does not fail its target, pushes `restore_test_expected_failure{tier}` and leaves `last_success` advancing. A listed tier that passes pushes `restore_test_expected_failure_resolved{tier}` and raises `RestoreTestExpectedFailureResolved`, so the entry gets removed. An entry past its expiry stops counting, and the failure alerts again.
 
 ## Offsite
 
-`restore-test-offsite` runs the same harness against the AWS copy each Sunday, half an hour after `velero-weekly-offsite` starts. Velero reads the offsite location with its own credentials, so the harness needs none, and the holder volumes amount to well under 1 GB a month of AWS egress. It reports as `source="offsite"`. Velero can mark a backup `Completed` even when it skipped volumes it could not read. The offsite backup of 2026-11-22 held none of the dumps, and only this test's first tier would have caught it.
+`restore-test-offsite` runs the same harness against the AWS copy each Sunday, half an hour after `velero-weekly-offsite` starts. Velero reads the offsite location with its own credentials, so the harness needs none, and the holder volumes amount to well under 1 GB a month of AWS egress. It reports as `source="offsite"`. Velero can mark a backup `Completed` even when it skipped volumes it could not read, and the `restored` tier is what catches a backup that holds none of the dumps.
 
 ## Running by Hand
 
