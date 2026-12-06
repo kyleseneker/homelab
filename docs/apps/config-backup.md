@@ -1,6 +1,6 @@
 # Config Backup
 
-Nightly SQLite dumps for six applications, the Jellyfin and Seerr settings files, and a native Tdarr archive are staged onto NFS for Velero. They are not copies of every application file.
+Nightly CronJobs stage SQLite dumps for six apps, Jellyfin's and Seerr's settings files and Tdarr's native archive onto NFS, where Velero picks them up. They do not copy every application file.
 
 ## Details
 
@@ -8,16 +8,16 @@ Nightly SQLite dumps for six applications, the Jellyfin and Seerr settings files
 |----------|-------|
 | Type | CronJobs + holder Deployment (`sourceType: git`) |
 | Namespace | `media` |
-| ArgoCD app | `config-backup` |
+| Argo CD app | `config-backup` |
 | Image | `python:3.15-alpine` |
 | Target PVC | `config-backups` (`nfs-client`, 2Gi) |
 | Schedules | Staggered, 01:30--01:36 UTC daily |
 
 ## Why It Exists
 
-The seven database-backed media application config PVCs live on `local-path`, which provisions `hostPath` volumes. Velero's Kopia file-system backup cannot read `hostPath`, so those PVCs are captured as objects containing **no data** -- and Velero records that as a warning, not an error, so the backup still reports `Completed`. A restore would recreate them empty.
+The seven database-backed media config PVCs live on `local-path`, which Velero's file-system backup cannot read, so Velero captures them with no data. [Backups](../architecture/backups.md) explains the gap.
 
-Copying the raw SQLite file is not a fix either: a live WAL-mode database copied byte-for-byte is not guaranteed consistent. Each job instead uses SQLite's online backup API, which produces a consistent snapshot of a database that is being written to.
+A byte copy of a live WAL-mode SQLite database is not guaranteed consistent. Each job uses SQLite's online backup API instead, which takes a consistent snapshot of a database in use.
 
 ## What Gets Backed Up
 
@@ -43,27 +43,25 @@ Copying the raw SQLite file is not a fix either: a live WAL-mode database copied
 
 Jellyfin's ASP.NET data-protection keys are readable only by its own user, so the job cannot copy them. Jellyfin creates new keys when none exist.
 
-Tdarr uses its native ZIP archive. The copy job verifies ZIP integrity and rejects an archive older than 48 hours so a stale source cannot report a successful fresh backup. Native backup scheduling must therefore produce an archive at least daily; confirm its restore behavior in a drill.
+For Tdarr, the job copies the newest ZIP from Tdarr's backup folder. It checks the ZIP's integrity and rejects an archive older than 48 hours, so a stale source cannot pass as a fresh backup. Tdarr's own backup schedule must therefore write an archive at least daily. The nightly [restore test](../infrastructure/restore-test.md) unpacks the archive and starts Tdarr on it.
 
-Uptime Kuma is covered separately by `uptime-kuma-backup`, which does the same for `kuma.db`.
+Uptime Kuma has its own job, `uptime-kuma-backup`, which does the same for `kuma.db`.
 
 ## The Holder Deployment
 
-`config-backup-holder` is a `pause` container that exists only to keep the `config-backups` PVC mounted.
+`config-backup-holder` is a `pause` container that only keeps the `config-backups` PVC mounted.
 
 !!! danger "Without the holder, this backs up nothing"
-    Velero's file-system backup only reads volumes attached to a **running** pod. An unmounted PVC is captured as an object with no data -- exactly the failure this whole mechanism exists to avoid. The holder is not optional and must not be scaled to zero.
+    Velero's file-system backup reads only volumes attached to a running pod. An unmounted PVC is captured with no data. Don't scale the holder to zero.
 
 ## Alerting
 
 | Alert | Fires when |
 |-------|-----------|
-| `MediaConfigBackupStale` | No successful dump within the expected window |
-| `MediaConfigBackupFailed` | A CronJob's last run failed |
-| `MediaConfigBackupVolumeUnmounted` | The holder is absent, so the volume is invisible to Velero |
-
-The third alert covers the failure mode that would otherwise be silent: everything reports healthy while nothing is actually being captured.
+| `MediaConfigBackupStale` | A CronJob has no successful run in 36 hours, or has never reported one |
+| `MediaConfigBackupFailed` | A backup Job failed |
+| `MediaConfigBackupVolumeUnmounted` | The holder has no available replica, so Velero cannot see the volume |
 
 ## Restoring
 
-The dumps are plain SQLite files on the `config-backups` volume. Follow [Backup & Restore](../runbooks/backup-and-restore.md#restoring-local-path-application-databases), including stopping writers, preserving/removing old WAL sidecars, restoring ownership, and validating data. Other applications' settings files, artwork and caches are not captured. qBittorrent config uses NFS and follows the ordinary Velero path.
+The dumps are plain SQLite files on the `config-backups` volume. Follow [Backup & Restore](../runbooks/backup-and-restore.md#restoring-local-path-application-databases). Other apps' settings files, artwork and caches are not captured. qBittorrent's config is on NFS and follows the ordinary Velero path.

@@ -1,49 +1,51 @@
 # Bazarr
 
-Bazarr automates subtitle downloading for media managed by Sonarr and Radarr. It monitors your libraries and fetches matching subtitles from configured providers.
+Bazarr downloads subtitles for the media Sonarr and Radarr manage. It watches their libraries and fetches matching subtitles from the configured providers.
 
 ## Details
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` v5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `lscr.io/linuxserver/bazarr` |
 | Port | 6767 |
-| HTTPRoute | `bazarr.home.seneker.io` |
+| HTTPRoute | `bazarr.home.seneker.io`, through the Authentik outpost |
 | Namespace | `media` |
-| ArgoCD app | `bazarr` |
+| Argo CD app | `bazarr` |
 | Internal URL | `http://bazarr.media.svc.cluster.local:6767` |
 
 ### Storage
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `config` | PVC (`local-path`) | 1Gi | `/config` |
+| `config` | PVC `bazarr-config` (`local-path`) | 1Gi | `/config` |
 | `data` | PVC (existing `media-data`) | -- | `/data` |
 
 ### Resources
 
 | | CPU | Memory |
 |---|-----|--------|
-| Requests | 50m | 128Mi |
-| Limits | -- | 256Mi |
+| Requests | 100m | 512Mi |
+| Limits | 2000m | 1Gi |
 
 ## Key Configuration
 
-- Environment variables injected from ConfigMap `media-env` (TZ, PUID, PGID).
-- Liveness, readiness, and startup probes are enabled.
-- The shared `media-data` volume is mounted at `/data` so Bazarr can read media files and write subtitle files alongside them.
+- Environment variables from ConfigMap `media-env` (TZ, PUID, PGID).
+- `SONARR_HTTP_TIMEOUT` and `RADARR_HTTP_TIMEOUT` are 300 seconds.
+- Liveness, readiness and startup probes are enabled. The startup probe allows 30 failures at 5-second intervals.
+- The shared `media-data` volume is mounted at `/data`, so Bazarr can read media files and write subtitles next to them. Velero skips it.
 
 ## Post-Deploy Verification
 
-`BazarrConfig` declares Sonarr/Radarr connections, English subtitles, and providers. Populate `opensubtitles-credentials` and the API-key Secret, then verify the CR is ready and download a representative subtitle. See [Arrchitect](arrchitect.md) for configuration ownership and cold-start prerequisites.
+The `Bazarr` resource declares the Sonarr, Radarr and Jellyfin connections, English subtitles and the OpenSubtitles provider. Populate `opensubtitles-credentials` and the Bazarr key in `media-api-keys`, then check that the resource is ready and download a representative subtitle. See [Arrchitect](arrchitect.md) for configuration ownership and cold-start steps.
 
 ## Dependencies
 
 | Dependency | Purpose |
 |------------|---------|
-| Sonarr | Provides TV episode metadata and file paths |
-| Radarr | Provides movie metadata and file paths |
+| Sonarr | TV episode metadata and file paths |
+| Radarr | Movie metadata and file paths |
+| Jellyfin | Connection to the `Movies` and `TV Shows` libraries |
 
 ## Upstream
 

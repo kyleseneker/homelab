@@ -1,65 +1,55 @@
 # Uptime Kuma
 
-Uptime Kuma is a self-hosted monitoring tool that provides synthetic HTTP/TCP/DNS checks against services and a status page. It monitors services from inside the cluster, complementing Prometheus-based metrics with "can I reach this endpoint?" checks.
+Uptime Kuma runs synthetic HTTP, TCP and DNS checks against services and serves a status page. It checks from inside the cluster, alongside the Prometheus metrics.
 
 ## Details
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` v5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `louislam/uptime-kuma` |
 | Port | 3001 |
 | HTTPRoute | `status.home.seneker.io` |
 | Namespace | `monitoring` |
-| ArgoCD app | `uptime-kuma` |
+| Argo CD app | `uptime-kuma` |
+| Internal URL | `http://uptime-kuma.monitoring.svc.cluster.local:3001` |
 
 ### Storage
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `data` | PVC (`local-path`) | 1Gi | `/app/data` |
+| `data` | PVC `uptime-kuma-data` (`local-path`) | 1Gi | `/app/data` |
+| `tmp` | emptyDir | -- | `/tmp` |
 
 ### Resources
 
 | | CPU | Memory |
 |---|-----|--------|
 | Requests | 25m | 128Mi |
-| Limits | -- | 256Mi |
+| Limits | 50m | 256Mi |
 
 ## Key Configuration
 
-- **Database**: SQLite (`UPTIME_KUMA_DB_TYPE: sqlite`), stored on the local-path PVC; the SQLite backup job stages a consistent dump onto NFS.
-- The HTTPRoute goes directly to Uptime Kuma; protect its administration with native authentication.
-- Startup probe allows up to 30 failures at 5-second intervals to account for initial database setup.
+- `UPTIME_KUMA_DB_TYPE` is `sqlite`. The database lives on the local-path PVC.
+- `TZ` is `America/Chicago`, set directly since `media-env` is in another namespace.
+- `NODE_TLS_REJECT_UNAUTHORIZED` is `0`, so HTTPS checks do not validate certificates. The Blackbox probes cover routes and TLS.
+- Runs as UID 1000 with a read-only root filesystem. Egress is limited to the cluster.
+- The route goes straight to Uptime Kuma, with no edge authentication. Its own login protects the admin UI.
+- The startup probe allows 30 failures at 5-second intervals for initial database setup.
+
+## Backups
+
+The `uptime-kuma-backup` CronJob runs at 01:40 UTC. It dumps the SQLite databases, `kuma.db` included, through the online backup API to the `uptime-kuma-backups` PVC (`nfs-client`, 1Gi), and `uptime-kuma-backup-holder` keeps that volume mounted for Velero. It works like [Config Backup](config-backup.md).
+
+| Alert | Fires when |
+|-------|-----------|
+| `UptimeKumaBackupStale` | No successful dump in 36 hours, or none ever reported |
+| `UptimeKumaBackupVolumeUnmounted` | The holder has had no available replica for 30 minutes |
 
 ## Post-Deploy Setup
 
-1. Confirm the direct route and intended visibility of the public status page.
-2. Open `https://status.home.seneker.io` and create an admin account.
-3. Add HTTP monitors for each service:
-
-    | Monitor | URL |
-    |---------|-----|
-    | Jellyfin | `https://jellyfin.home.seneker.io` |
-    | Sonarr | `https://sonarr.home.seneker.io` |
-    | Radarr | `https://radarr.home.seneker.io` |
-    | Prowlarr | `https://prowlarr.home.seneker.io` |
-    | Bazarr | `https://bazarr.home.seneker.io` |
-    | Seerr | `https://seerr.home.seneker.io` |
-    | qBittorrent | `https://qbit.home.seneker.io` |
-    | Tdarr | `https://tdarr.home.seneker.io` |
-    | Grafana | `https://grafana.home.seneker.io` |
-    | Prometheus | `https://prometheus.home.seneker.io` |
-    | Alertmanager | `https://alertmanager.home.seneker.io` |
-    | Uptime Kuma | `https://status.home.seneker.io` |
-    | Goldilocks | `https://goldilocks.home.seneker.io` |
-    | ArgoCD | `https://argocd.home.seneker.io` |
-    | Vault | `https://vault.home.seneker.io` |
-    | Authentik | `https://auth.home.seneker.io` |
-    | Homepage | `https://home.seneker.io` |
-
-!!! note
-    Uptime Kuma monitors from within the cluster. The gateway's certificate is publicly trusted, so HTTPS checks can validate it; do not treat checks that ignore certificate errors as TLS coverage. The Blackbox probes provide separate route/TLS checks. Internal HTTP checks can diagnose service reachability but do not test the gateway.
+1. Open `https://status.home.seneker.io` and create the admin account. Confirm which status pages are public.
+2. Add an HTTP monitor for each external URL in [Service URLs](../reference/service-urls.md).
 
 ## Dependencies
 
@@ -67,7 +57,6 @@ Uptime Kuma is a self-hosted monitoring tool that provides synthetic HTTP/TCP/DN
 |------------|---------|
 | Cilium Gateway | HTTPRoute routing |
 | cert-manager | TLS certificate |
-| Authentik | Forward-auth SSO |
 
 ## Upstream
 

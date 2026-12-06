@@ -1,17 +1,17 @@
 # FlareSolverr
 
-FlareSolverr is a proxy server that bypasses Cloudflare and DDoS-GUARD protection by running a headless browser (Chromium) to solve challenges automatically. Prowlarr uses it as an indexer proxy so that protected trackers can be queried without manual intervention.
+FlareSolverr is a proxy that solves Cloudflare and DDoS-GUARD challenges with a headless Chromium. Prowlarr uses it as an indexer proxy, so protected trackers can be queried without manual steps.
 
 ## Details
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` v5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `ghcr.io/flaresolverr/flaresolverr` |
 | Port | 8191 |
 | HTTPRoute | -- (internal only) |
 | Namespace | `media` |
-| ArgoCD app | `flaresolverr` |
+| Argo CD app | `flaresolverr` |
 | Internal URL | `http://flaresolverr.media.svc.cluster.local:8191` |
 
 ### Resources
@@ -19,33 +19,25 @@ FlareSolverr is a proxy server that bypasses Cloudflare and DDoS-GUARD protectio
 | | CPU | Memory |
 |---|-----|--------|
 | Requests | 100m | 256Mi |
-| Limits | -- | 512Mi |
+| Limits | 500m | 2Gi |
 
 ## Key Configuration
 
-- Timezone injected from ConfigMap `media-env`.
-- `LOG_LEVEL` set to `info` (options: `debug`, `info`, `warn`, `error`).
-- Stateless -- no persistent storage required.
-- No ingress -- accessed only by Prowlarr via in-cluster service DNS.
-- Liveness, readiness, and startup probes are enabled.
-- ArgoCD sync policy uses `ServerSideApply` and `ServerSideDiff` with automated pruning and self-heal.
+- Environment variables from ConfigMap `media-env`.
+- `LOG_LEVEL` is `info` (options: `debug`, `info`, `warn`, `error`).
+- Stateless, with no persistent storage.
+- No route. Only Prowlarr calls it, through in-cluster Service DNS.
+- Liveness, readiness and startup probes are enabled.
 
-## Post-Deploy Setup
+## Prowlarr Connection
 
-FlareSolverr itself requires no configuration. To connect it to Prowlarr:
-
-1. Open `https://prowlarr.home.seneker.io`.
-2. Go to **Settings > Indexers**.
-3. Click **+** and select **FlareSolverr**.
-4. Set the **Tag** (e.g., `flaresolverr`) and the **Host**: `http://flaresolverr.media.svc.cluster.local:8191`.
-5. Save.
-6. On any indexer that requires Cloudflare solving, add the `flaresolverr` tag.
+FlareSolverr itself needs no configuration. The `Prowlarr` resource declares a FlareSolverr proxy at the internal URL above with a 60-second request timeout, tagged `flaresolverr`. Indexers with that tag (1337x and ThePirateBay) send their requests through it. To route another indexer through FlareSolverr, add the tag to it in `apps/media/media-config/prowlarr.yml`.
 
 ## Dependencies
 
 | Dependency | Purpose |
 |------------|---------|
-| Prowlarr | Sends captcha-protected requests through FlareSolverr |
+| Prowlarr | Sends challenge-protected requests through FlareSolverr |
 
 ## Upstream
 

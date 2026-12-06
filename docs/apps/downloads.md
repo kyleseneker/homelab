@@ -1,41 +1,49 @@
 # Downloads (Gluetun + qBittorrent)
 
-This deployment runs a multi-container pod combining a VPN sidecar (Gluetun) with a torrent download client (qBittorrent). Gluetun runs as a restartable init sidecar and both containers share a single network namespace, so all download traffic is routed through the Private Internet Access (PIA) VPN tunnel.
+This pod runs qBittorrent behind a Gluetun VPN sidecar. Gluetun is a native sidecar and all containers share one network namespace, so download traffic goes through the Private Internet Access (PIA) tunnel ([ADR-009](../decisions/009-gluetun-vpn-sidecar.md)).
 
 ## Details
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` v5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Namespace | `media` |
-| ArgoCD app | `downloads` |
-| HTTPRoute | `qbit.home.seneker.io` |
+| Argo CD app | `downloads` |
+| HTTPRoute | `qbit.home.seneker.io`, through the Authentik outpost |
+| Internal URL | `http://downloads.media.svc.cluster.local:8080` |
 
 ### Containers
 
-| Container | Image | Port | Role |
-|-----------|-------|------|------|
-| `gluetun` | `qmcgaw/gluetun` | -- | VPN sidecar (PIA) |
-| `qbittorrent` | `lscr.io/linuxserver/qbittorrent` | 8080 | Torrent client |
+| Container | Kind | Image | Port | Role |
+|-----------|------|-------|------|------|
+| `gluetun-servers` | init | `qmcgaw/gluetun` | -- | Refreshes the PIA server list before the tunnel starts |
+| `gluetun` | native sidecar | `qmcgaw/gluetun` | -- | VPN tunnel and firewall |
+| `seed-webui-password` | init | `busybox` | -- | Writes a first qBittorrent config with the WebUI password hash |
+| `qbittorrent` | main | `lscr.io/linuxserver/qbittorrent` | 8080 | Torrent client |
+| `port-sync` | main | `busybox` | -- | Sets qBittorrent's listen port to PIA's forwarded port |
 
 ### Storage
 
 | Volume | Type | Size | Mount Path | Scope |
 |--------|------|------|------------|-------|
 | `gluetun-config` | PVC (`nfs-client`) | 256Mi | `/gluetun` | All containers |
-| `qbit-config` | PVC (`nfs-client`) | 1Gi | `/config` | qBittorrent only |
+| `gluetun-tmp` | emptyDir | -- | `/tmp/gluetun` | `gluetun`, and `port-sync` read-only |
+| `qbit-config` | PVC (`nfs-client`) | 1Gi | `/config` | `seed-webui-password` and `qbittorrent` |
 | `data` | PVC (existing `media-data`) | -- | `/data` | All containers |
 
 ### Resources
 
-| Container | CPU Request | Memory Request | Memory Limit |
-|-----------|-------------|----------------|--------------|
-| `gluetun` | 50m | 128Mi | 256Mi |
-| `qbittorrent` | 100m | 256Mi | 1Gi |
+| Container | CPU Request | CPU Limit | Memory Request | Memory Limit |
+|-----------|-------------|-----------|----------------|--------------|
+| `gluetun-servers` | 50m | 500m | 64Mi | 256Mi |
+| `gluetun` | 50m | 500m | 128Mi | 256Mi |
+| `seed-webui-password` | 10m | 50m | 16Mi | 32Mi |
+| `qbittorrent` | 100m | 1000m | 256Mi | 1Gi |
+| `port-sync` | 5m | 500m | 8Mi | 32Mi |
 
 ## Pod Architecture
 
-Gluetun is a native sidecar (`initContainers`, `restartPolicy: Always`). Its startup healthcheck must succeed before Kubernetes starts qBittorrent. The sidecar stays running alongside the client and its firewall handles tunnel failures. Verify fail-closed behavior with an explicit VPN outage test; startup ordering alone does not prove leak prevention.
+Gluetun runs in `initContainers` with `restartPolicy: Always`. Kubernetes starts qBittorrent only after Gluetun's startup probe passes. The sidecar keeps running beside the client, and its firewall handles tunnel failures.
 
 ```mermaid
 flowchart TB
@@ -44,11 +52,13 @@ flowchart TB
         subgraph netns["Shared Network Namespace"]
             gluetun["Gluetun\n(VPN tunnel)"]
             qbit["qBittorrent\n:8080"]
+            portsync["port-sync"]
         end
     end
 
-    vpn["PIA VPN\n(CA Montreal)"] <-->|"WireGuard/OpenVPN"| gluetun
+    vpn["PIA VPN\n(CA Montreal)"] <-->|"OpenVPN"| gluetun
     qbit -->|"traffic via tunnel"| gluetun
+    portsync -->|"listen port"| qbit
     gateway["Cilium Gateway"] -->|"qbit.home.seneker.io"| netns
 ```
 
@@ -58,19 +68,25 @@ flowchart TB
 
 - `VPN_SERVICE_PROVIDER`: `private internet access`
 - `SERVER_REGIONS`: `CA Montreal`
-- `VPN_PORT_FORWARDING`: `on` (PIA assigns the torrent listening port dynamically)
-- `FIREWALL_INPUT_PORTS`: `8080` (allows ingress to reach the qBittorrent UI)
+- `UPDATER_PERIOD`: `24h`
+- `VPN_PORT_FORWARDING`: `on` (PIA assigns the torrent listening port)
+- `FIREWALL_INPUT_PORTS`: `8080` (lets the gateway reach the qBittorrent UI)
 - `DOT`: `off`
-- Requires `NET_ADMIN` capability for VPN tunnel creation.
-- VPN credentials are injected from ExternalSecret `vpn-credentials` (synced from Vault).
-- Liveness probe runs `/gluetun-entrypoint healthcheck` every 60 seconds (initial delay 60s).
-- Startup probe allows up to 60 failures at 5-second intervals (5 minutes).
+- Requires the `NET_ADMIN` capability to create the tunnel.
+- The OpenVPN username and password come from ExternalSecret `vpn-credentials` (Vault `apps/vpn`).
+- The liveness probe runs `/gluetun-entrypoint healthcheck` every 60 seconds after a 60-second delay.
+- The startup probe allows 60 failures at 5-second intervals (5 minutes).
+- PIA rotates server addresses, and Gluetun can refresh its list only through a working tunnel. `gluetun-servers` refreshes the list first and falls back to the stored list if the refresh fails.
 
 ### qBittorrent
 
 - `WEBUI_PORT`: `8080`
 - Environment variables from ConfigMap `media-env` (TZ, PUID, PGID).
-- Startup is gated by Gluetun's native-sidecar startup probe. The former chart `dependsOn` value was ignored.
+- Startup waits for Gluetun's startup probe.
+
+### Port Sync
+
+Gluetun's port-forwarding hooks fire before qBittorrent starts, so `port-sync` polls instead. Every 60 seconds it reads the forwarded port from `/tmp/gluetun/forwarded_port`. If qBittorrent's listen port or interface differs, it sets the port, binds qBittorrent to `tun0`, and turns DHT off and on, since a rebind leaves DHT without nodes. It calls the WebUI API from localhost, which is why the `QBittorrent` resource sets `bypassLocalAuth: true`.
 
 ### Pod Security
 
@@ -82,24 +98,24 @@ defaultPodOptions:
         value: "1"
 ```
 
-This sysctl is required for the VPN routing to function correctly.
+VPN routing needs this sysctl.
 
 ## Post-Deploy Verification
 
-The init container seeds a new qBittorrent configuration from the PBKDF2 hash in `qbittorrent-credentials`. It does not overwrite an existing configuration. Keep the username/password/hash synchronized in Vault when rotating; do not rely on a temporary password printed in logs.
+`seed-webui-password` writes a new qBittorrent config from the PBKDF2 hash in `qbittorrent-credentials`. It never overwrites an existing config. The Secret's password comes from Vault `apps/unpackerr` (`UN_QBIT_0_PASSWORD`) and its hash from `apps/qbittorrent` (`webui-password-pbkdf2`), with the username fixed at `admin`. Rotate the password and hash together. Don't rely on a temporary password printed in the logs.
 
-`QBittorrentConfig` manages categories, save paths, seeding limits, and authentication preferences. Sonarr, Radarr, and the operator authenticate using `qbittorrent-credentials`; pod-network authentication bypass is disabled. The web route passes through the Authentik outpost and qBittorrent retains its own login.
+The `QBittorrent` resource manages categories, save paths, seeding limits and authentication preferences. Sonarr, Radarr, Unpackerr, Homepage and the operator log in with that password, and subnet authentication bypass is off. The web route goes through the Authentik outpost, and qBittorrent keeps its own login.
 
-Verify the CR is ready, a download-client connection test succeeds, and the torrent client's external address is the VPN address. PIA port forwarding is enabled, but this repository does not yet prove that the assigned port is synchronized into qBittorrent's listen-port setting; validate that separately before claiming incoming peer connectivity.
+Check that the resource is ready, a download-client connection test passes, the client's external address is the VPN address, and the `port-sync` logs show the listen port set on `tun0`.
 
 ## Dependencies
 
 | Dependency | Purpose |
 |------------|---------|
-| Sonarr | Sends TV download requests to qBittorrent |
-| Radarr | Sends movie download requests to qBittorrent |
-| Unpackerr | Monitors completed downloads and extracts compressed archives |
-| VPN credentials | ExternalSecret `vpn-credentials` must exist in the `media` namespace (synced from Vault) |
+| Sonarr | Sends TV downloads to qBittorrent |
+| Radarr | Sends movie downloads to qBittorrent |
+| Unpackerr | Extracts archives from completed downloads |
+| VPN credentials | ExternalSecret `vpn-credentials` in the `media` namespace |
 
 ## Upstream
 

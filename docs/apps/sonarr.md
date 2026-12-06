@@ -1,52 +1,55 @@
 # Sonarr
 
-Sonarr automates TV series management -- it monitors for new episodes, searches indexers, and sends downloads to a configured download client. Completed files are organized into the media library.
+Sonarr automates TV series. It watches for new episodes, searches indexers and sends downloads to the download client, then files completed downloads into the media library.
 
 ## Details
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` v5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `lscr.io/linuxserver/sonarr` |
 | Port | 8989 |
-| HTTPRoute | `sonarr.home.seneker.io` |
+| HTTPRoute | `sonarr.home.seneker.io`, through the Authentik outpost |
 | Namespace | `media` |
-| ArgoCD app | `sonarr` |
+| Argo CD app | `sonarr` |
 | Internal URL | `http://sonarr.media.svc.cluster.local:8989` |
 
 ### Storage
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `config` | PVC (`local-path`) | 5Gi | `/config` |
+| `config` | PVC `sonarr-config` (`local-path`) | 5Gi | `/config` |
 | `data` | PVC (existing `media-data`) | -- | `/data` |
+
+Velero skips `data`.
 
 ### Resources
 
 | | CPU | Memory |
 |---|-----|--------|
 | Requests | 250m | 512Mi |
-| Limits | -- | 1Gi |
+| Limits | 500m | 1Gi |
 
 ## Key Configuration
 
-- Environment variables injected from ConfigMap `media-env` (TZ, PUID, PGID).
-- Liveness, readiness, and startup probes are enabled.
-- ArgoCD sync policy uses `ServerSideApply` and `ServerSideDiff` with automated pruning and self-heal.
+- Environment variables from ConfigMap `media-env` (TZ, PUID, PGID).
+- `SONARR__AUTH__METHOD` is `External`, so Sonarr leaves browser login to the Authentik outpost.
+- `SONARR__AUTH__APIKEY` comes from the `sonarr-env` Secret (Vault `apps/media`, `sonarr-api-key`).
+- Liveness, readiness and startup probes call `/ping`. The startup probe allows 30 failures at 5-second intervals.
 
 ## Post-Deploy Verification
 
-`SonarrConfig` owns `/data/media/tv`, qBittorrent, and Jellyfin notifications. Recyclarr owns quality profiles. Initialize application authentication as needed, run `make media-keys-adopt`, and verify the CR and a test import. See [Arrchitect](arrchitect.md) for configuration ownership and cold-start prerequisites.
+The `Sonarr` resource owns the `/data/media/tv` root folder, completed download handling and the Jellyfin notification. `SonarrDownloadClient` owns the qBittorrent client in the `tv` category. Recyclarr owns quality profiles. Run `make media-keys-adopt`, then check that both resources are ready and a test import works. See [Arrchitect](arrchitect.md) for configuration ownership and cold-start steps.
 
 ## Dependencies
 
 | Dependency | Purpose |
 |------------|---------|
-| Prowlarr | Syncs indexers to Sonarr automatically |
-| qBittorrent | Torrent download client |
+| Prowlarr | Syncs indexers to Sonarr |
+| qBittorrent | Download client |
 | Recyclarr | Pushes quality profiles and custom formats |
 | Bazarr | Fetches subtitles for downloaded episodes |
-| Seerr | Sends TV show requests to Sonarr |
+| Seerr | Sends TV requests to Sonarr |
 
 ## Upstream
 

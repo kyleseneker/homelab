@@ -1,17 +1,17 @@
 # Unpackerr
 
-Unpackerr monitors download clients for completed downloads containing compressed archives (rar, zip, etc.) and automatically extracts them. After extraction, it notifies Sonarr and Radarr so they can import the files into the media library.
+Unpackerr watches for completed downloads that contain archives (rar, zip and so on) and extracts them. It then tells Sonarr and Radarr, so they can import the files into the media library.
 
 ## Details
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` v5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `ghcr.io/unpackerr/unpackerr` |
-| Port | 5656 (health/metrics only) |
+| Port | 5656 (health and metrics only) |
 | HTTPRoute | -- (internal only) |
 | Namespace | `media` |
-| ArgoCD app | `unpackerr` |
+| Argo CD app | `unpackerr` |
 | Internal URL | `http://unpackerr.media.svc.cluster.local:5656` |
 
 ### Storage
@@ -19,62 +19,57 @@ Unpackerr monitors download clients for completed downloads containing compresse
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
 | `data` | PVC (existing `media-data`) | -- | `/data` |
+| `tmp` | emptyDir | -- | `/tmp` |
+
+Velero skips `data`.
 
 ### Resources
 
 | | CPU | Memory |
 |---|-----|--------|
 | Requests | 50m | 128Mi |
-| Limits | -- | 256Mi |
+| Limits | 200m | 256Mi |
 
 ## Key Configuration
 
-- Timezone injected from ConfigMap `media-env`.
-- All configuration is via environment variables -- no config file needed.
-- Connects to Sonarr, Radarr, and qBittorrent via in-cluster service DNS.
-- API keys and passwords are injected from the `unpackerr-secrets` Secret (synced from Vault via ESO).
-- Prometheus metrics exposed on port 5656 when `UN_WEBSERVER_METRICS` is `true`.
-- Liveness, readiness, and startup probes are enabled.
-- ArgoCD sync policy uses `ServerSideApply` and `ServerSideDiff` with automated pruning and self-heal.
+- Environment variables from ConfigMap `media-env`.
+- All configuration is environment variables, with no config file.
+- Watches `/data/torrents` for Sonarr and Radarr, and connects to Sonarr, Radarr and qBittorrent through in-cluster Service DNS.
+- Runs as UID 977 and GID 988 with a read-only root filesystem.
+- API keys and the qBittorrent password come from the `unpackerr-secrets` Secret, synced by ESO.
+- `UN_WEBSERVER_METRICS` is `true`, so Prometheus metrics are served on port 5656.
+- Liveness, readiness and startup probes are enabled.
 
 ## Post-Deploy Setup
 
-1. Gather the required credentials:
+1. `unpackerr-secrets` reads these keys from Vault:
 
-    | Secret Key | Where to Find It |
-    |------------|-----------------|
-    | `UN_SONARR_0_API_KEY` | Sonarr > Settings > General > API Key |
-    | `UN_RADARR_0_API_KEY` | Radarr > Settings > General > API Key |
-    | `UN_QBIT_0_PASSWORD` | Your qBittorrent admin password |
+    | Secret Key | Vault path and key |
+    |------------|--------------------|
+    | `UN_SONARR_0_API_KEY` | `apps/media`, `sonarr-api-key` |
+    | `UN_RADARR_0_API_KEY` | `apps/media`, `radarr-api-key` |
+    | `UN_QBIT_0_PASSWORD` | `apps/unpackerr`, `UN_QBIT_0_PASSWORD` |
 
-2. Store credentials in Vault:
+2. `make media-keys-adopt` fills the Sonarr and Radarr keys. The qBittorrent password at `apps/unpackerr` is the WebUI password that `qbittorrent-credentials` and Homepage also read. Set it with the helper, and update the PBKDF2 hash in `apps/qbittorrent` to match (see [Downloads](downloads.md#post-deploy-verification)):
 
     ```bash
-    vault kv put homelab/apps/unpackerr \
-      UN_SONARR_0_API_KEY=your_key \
-      UN_RADARR_0_API_KEY=your_key \
-      UN_QBIT_0_PASSWORD=your_password
-    # ESO syncs it to K8s automatically via unpackerr-external-secret.yml
+    make vault-put-secret SECRET_PATH=apps/unpackerr KEY=UN_QBIT_0_PASSWORD
     ```
 
-3. ESO syncs the secret from Vault automatically.
-
-4. Verify the pod is running and check logs for successful connections:
+3. Check the logs for successful connections to Sonarr, Radarr and qBittorrent:
 
     ```bash
     kubectl logs -n media -l app.kubernetes.io/instance=unpackerr
     ```
 
-    Look for messages confirming connections to Sonarr, Radarr, and qBittorrent.
-
 ## Dependencies
 
 | Dependency | Purpose |
 |------------|---------|
-| Sonarr | Notified after TV episode archives are extracted |
+| Sonarr | Notified after TV archives are extracted |
 | Radarr | Notified after movie archives are extracted |
-| qBittorrent | Monitored for completed torrent downloads |
-| `unpackerr-secrets` | Secret with API keys and passwords (synced from Vault) |
+| qBittorrent | Watched for completed downloads |
+| `unpackerr-secrets` | API keys and the qBittorrent password |
 
 ## Upstream
 
