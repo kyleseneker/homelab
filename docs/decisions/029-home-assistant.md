@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -10,7 +10,7 @@ The household needs a home automation platform for device control, dashboards, m
 
 The official container runs as root, and its documentation runs it privileged with host networking ([Linux installation](https://www.home-assistant.io/installation/linux)). The cluster's Kyverno policies require non-root containers with read-only root filesystems outside a few excluded namespaces ([ADR-014](014-kyverno-policy-engine.md)).
 
-Home Assistant will hold credentials for every system it integrates with, and will control physical devices. Some properties of its design shape the controls below:
+Home Assistant holds credentials for every system it integrates with and controls physical devices. Some properties of its design shape the controls below:
 
 - Long-lived access tokens carry the full rights of the user who created them, for ten years, with no scoping. Non-admin users can still call services that control entities ([auth models](https://github.com/home-assistant/core/blob/dev/homeassistant/auth/models.py), [permissions](https://contributors.home-assistant.io/core/internals/permissions/)).
 - Until onboarding completes, whoever first reaches the web UI creates the owner account ([onboarding views](https://github.com/home-assistant/core/blob/dev/homeassistant/components/onboarding/views.py)).
