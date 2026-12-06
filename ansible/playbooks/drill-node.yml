@@ -3,6 +3,8 @@
   hosts: drill
   become: true
   gather_facts: false
+  # No cloud-init wait: its first-boot upgrade has no mirror to reach and keeps
+  # trying for minutes, and nothing here needs it.
   pre_tasks:
     - name: Wait for fresh clones to accept SSH
       ansible.builtin.wait_for_connection:
@@ -11,10 +13,5 @@
       ansible.builtin.setup:
       tags:
         - always
-    - name: Wait for cloud-init
-      ansible.builtin.command: cloud-init status --wait
-      register: drill_node_cloud_init
-      changed_when: false
-      failed_when: drill_node_cloud_init.rc not in [0, 2]
   roles:
     - drill_node

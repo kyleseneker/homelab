@@ -11,6 +11,10 @@
     that:
       - (pve_restore_lab_template_config.stdout | from_json).name == pve_restore_lab_template_name
       - (pve_restore_lab_template_config.stdout | from_json).template == 1
+      - "'net0' not in (pve_restore_lab_template_config.stdout | from_json)"
+    fail_msg: >-
+      Template {{ pve_restore_lab_template_id }} must be {{ pve_restore_lab_template_name }} with no NIC;
+      scripts/packer-build.sh removes it after each build.
   when: pve_restore_lab_template_config.rc == 0
 
 - name: Explain the first-time template prerequisite

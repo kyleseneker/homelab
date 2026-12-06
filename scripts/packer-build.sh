@@ -81,3 +81,7 @@ env -u SSH_AUTH_SOCK packer build \
   -var "ssh_public_key=$(cat "$work/build_ed25519.pub")" \
   -var "ssh_private_key_file=$work/build_ed25519" \
   "$@" .
+
+# Terraform gives each clone its NIC. Without one on the template, cloning needs
+# no rights on the build bridge, so drill VMs can clone it (ADR-037).
+pve "qm set $TEMPLATE_ID --delete net0"

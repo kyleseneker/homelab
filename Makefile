@@ -260,7 +260,7 @@ drill-up: ## Create a drill's machines behind the fence (DRILL=control-plane)
 	terraform -chdir=$(DRILL_TF_DIR) apply -var drill=$(DRILL)
 
 drill-node: ## Fit the drill machines to the fence (TAGS=drill_kms_proxy after restoring the KMS plugin)
-	cd $(ANSIBLE_DIR) && ansible-playbook -i inventory/drill/hosts.yml playbooks/drill-node.yml $(if $(TAGS),--tags $(TAGS),)
+	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/drill/hosts.yml playbooks/drill-node.yml $(if $(TAGS),--tags $(TAGS),)
 
 drill-ssh: ## SSH to a drill machine through Proxmox (DRILL_HOST=172.26.0.20, optional CMD)
 	$(DRILL_SSH) drill@$(DRILL_HOST) $(if $(CMD),'$(CMD)')
