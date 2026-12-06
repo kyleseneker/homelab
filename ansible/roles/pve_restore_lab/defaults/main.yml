@@ -1,3 +1,10 @@
 ---
-pve_restore_lab_template_id: 9011
-pve_restore_lab_template_name: restore-lab-packer-template
+# Production's Packer template (ADR-037).
+pve_restore_lab_template_id: 9000
+pve_restore_lab_template_name: k8s-node-template
+pve_restore_lab_vm_ids: "{{ range(310, 320) | list }}"
+pve_restore_lab_obsolete_acls:
+  - {path: /vms/300, role: PVEVMAdmin}
+  - {path: /vms/301, role: PVEVMAdmin}
+  - {path: /vms/9010, role: PVETemplateUser}
+  - {path: /vms/9011, role: PVETemplateUser}

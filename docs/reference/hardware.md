@@ -101,14 +101,13 @@ Proxmox VE hypervisor. Runs all Kubernetes VMs.
 
 Production allocation: 10 vCPU / 48 GB of 14C / 64 GB physical.
 
-#### Disposable Recovery Lab
+#### Recovery Drill Machines
 
-| Node | Role | vCPU | RAM | Network |
-|------|------|------|-----|---------|
-| homelabrestore01-node-1 | Control plane | 2 | 4 GB | Internal `vmbr1` |
-| homelabrestore01-node-2 | Worker | 2 | 4 GB | Internal `vmbr1` |
+| Drill | Node | vCPU | RAM | Network |
+|-------|------|------|-----|---------|
+| Control plane | homelabk8s01-node-1 (VM 310) | 2 | 6 GB | Internal `vmbr1` |
 
-With the lab running, total VM allocation is 14 vCPU / 56 GB. The lab uses independent VM disks and a separate Terraform workspace; its VMs do not start automatically with the host. Both nodes use verified Packer template 9011. ArgoCD runs on the lab control plane; restored applications use worker-local disks. See the [restore lab runbook](../runbooks/restore-lab.md) for access, isolation and teardown.
+Drill machines exist only during a drill and do not start with the host. They clone production's Packer template onto independent disks from a separate Terraform workspace. During a control-plane drill, total VM allocation is 12 vCPU / 54 GB. See [Recovery Drills](../runbooks/recovery-drills.md).
 
 ## Networking
 

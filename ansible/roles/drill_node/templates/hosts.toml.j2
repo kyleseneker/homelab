@@ -1,0 +1,4 @@
+server = "https://{{ 'registry-1.docker.io' if item.key == 'docker.io' else item.key }}"
+
+[host."http://{{ drill_node_fence }}:{{ item.value }}"]
+  capabilities = ["pull", "resolve"]

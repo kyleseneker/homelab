@@ -1,0 +1,20 @@
+---
+- name: Fit drill machines to the drill fence (ADR-037)
+  hosts: drill
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Wait for fresh clones to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+    - name: Gather facts
+      ansible.builtin.setup:
+      tags:
+        - always
+    - name: Wait for cloud-init
+      ansible.builtin.command: cloud-init status --wait
+      register: drill_node_cloud_init
+      changed_when: false
+      failed_when: drill_node_cloud_init.rc not in [0, 2]
+  roles:
+    - drill_node

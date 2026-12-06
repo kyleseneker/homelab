@@ -39,18 +39,31 @@ variable "gateway" {
   description = "Network gateway IP"
 }
 
-variable "nodes" {
-  type = map(object({
+variable "drills" {
+  type = map(map(object({
     role         = string
     ip           = string
+    identity_ip  = optional(string)
     vm_id        = number
     cores        = optional(number, 4)
     memory       = optional(number, 16384)
     disk_size    = optional(number, 32)
     tags         = optional(list(string), [])
     pci_mappings = optional(list(string), [])
-  }))
-  description = "Map of VM definitions keyed by hostname"
+  })))
+  default     = {}
+  description = "VM definitions for each kind of drill, keyed by hostname"
+}
+
+variable "drill" {
+  type        = string
+  default     = ""
+  description = "The drill whose VMs exist; empty destroys them all"
+
+  validation {
+    condition     = var.drill == "" || contains(keys(var.drills), var.drill)
+    error_message = "drill must be empty or a key of drills."
+  }
 }
 
 variable "bridge" {

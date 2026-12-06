@@ -1,0 +1,9 @@
+---
+# A child group, so these win over the playbooks' shared group_vars/all.
+ansible_user: drill
+ansible_ssh_private_key_file: "{{ inventory_dir }}/../../../.lab/id_ed25519"
+# Every drill reuses the same addresses with new host keys.
+ansible_ssh_common_args: >-
+  -o IdentitiesOnly=yes
+  -o UserKnownHostsFile={{ inventory_dir }}/../../../.lab/drill_known_hosts
+  -o ProxyCommand="ssh -i ~/.ssh/id_ed25519_homelab -o IdentitiesOnly=yes -o BatchMode=yes -W %h:%p root@192.168.10.2"

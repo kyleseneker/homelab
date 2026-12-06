@@ -6,17 +6,16 @@
   changed_when: false
   failed_when: false
 
-- name: Verify the selected template identity and network
+- name: Verify the selected template identity
   ansible.builtin.assert:
     that:
       - (pve_restore_lab_template_config.stdout | from_json).name == pve_restore_lab_template_name
       - (pve_restore_lab_template_config.stdout | from_json).template == 1
-      - "'bridge=vmbr1' in (pve_restore_lab_template_config.stdout | from_json).net0"
   when: pve_restore_lab_template_config.rc == 0
 
 - name: Explain the first-time template prerequisite
   ansible.builtin.debug:
-    msg: Build and verify the selected Packer template before running lab-infra.
+    msg: Build and verify production's Packer template before running a drill.
   when: pve_restore_lab_template_config.rc != 0
 
 - name: Read existing Proxmox users
@@ -35,14 +34,23 @@
   register: pve_restore_lab_acls
   changed_when: false
 
-- name: Restrict provisioning to lab VMs, the clone template, and required storage/network
+- name: Allow administration of drill VMs only
+  tags: [lab_permissions]
+  ansible.builtin.command: pveum acl modify /vms/{{ item }} --users restore-lab@pve --roles PVEVMAdmin
+  changed_when: true
+  loop: "{{ pve_restore_lab_vm_ids }}"
+  when: >-
+    (pve_restore_lab_acls.stdout | from_json
+    | selectattr('ugid', 'eq', 'restore-lab@pve')
+    | selectattr('path', 'eq', '/vms/' ~ item)
+    | selectattr('roleid', 'eq', 'PVEVMAdmin') | list | length) == 0
+
+- name: Allow cloning the template and using the drill bridge and storage
   tags: [lab_permissions]
   ansible.builtin.command: >-
     pveum acl modify {{ item.path }} --users restore-lab@pve --roles {{ item.role }}
   changed_when: true
   loop:
-    - {path: /vms/300, role: PVEVMAdmin}
-    - {path: /vms/301, role: PVEVMAdmin}
     - {path: "/vms/{{ pve_restore_lab_template_id }}", role: PVETemplateUser}
     - {path: /storage/local-lvm, role: PVEDatastoreUser}
     - {path: /nodes/homelabpve01, role: PVEAuditor}
@@ -53,17 +61,18 @@
     | selectattr('path', 'eq', item.path)
     | selectattr('roleid', 'eq', item.role) | list | length) == 0
 
-- name: Remove obsolete production and cloud-image clone permissions
+- name: Remove the standing lab's permissions
   tags: [lab_permissions]
-  ansible.builtin.command: pveum acl delete /vms/{{ item }} --users restore-lab@pve --roles PVETemplateUser
-  loop: [9000, 9010]
+  ansible.builtin.command: pveum acl delete {{ item.path }} --users restore-lab@pve --roles {{ item.role }}
   changed_when: true
+  loop: "{{ pve_restore_lab_obsolete_acls }}"
+  loop_control:
+    label: "{{ item.path }}"
   when: >-
-    item != pve_restore_lab_template_id and
     (pve_restore_lab_acls.stdout | from_json
     | selectattr('ugid', 'eq', 'restore-lab@pve')
-    | selectattr('path', 'eq', '/vms/' ~ item)
-    | selectattr('roleid', 'eq', 'PVETemplateUser') | list | length) > 0
+    | selectattr('path', 'eq', item.path)
+    | selectattr('roleid', 'eq', item.role) | list | length) > 0
 
 - name: Read existing lab API tokens
   ansible.builtin.command: pveum user token list restore-lab@pve --output-format json

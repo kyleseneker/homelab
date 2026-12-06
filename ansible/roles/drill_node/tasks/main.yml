@@ -1,0 +1,104 @@
+---
+- name: Require a machine behind the drill fence
+  ansible.builtin.assert:
+    that:
+      - ansible_host is match('172\.26\.0\.')
+      - ansible_default_ipv4.address == ansible_host
+      - ansible_default_ipv4.gateway == drill_node_fence
+    fail_msg: Not a drill machine; refusing to change it.
+  tags:
+    - always
+
+- name: Find the drill NIC's network file
+  ansible.builtin.stat:
+    path: /run/systemd/network/10-netplan-{{ ansible_default_ipv4.interface }}.network
+  register: drill_node_network_file
+  failed_when: not drill_node_network_file.stat.exists
+  when: drill_node_identity_address | length > 0
+
+- name: Create the drill NIC's network drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/network/10-netplan-{{ ansible_default_ipv4.interface }}.network.d
+    state: directory
+    mode: "0755"
+  when: drill_node_identity_address | length > 0
+
+- name: Add production's address to the drill NIC
+  ansible.builtin.copy:
+    dest: /etc/systemd/network/10-netplan-{{ ansible_default_ipv4.interface }}.network.d/drill-identity.conf
+    content: |
+      [Network]
+      Address={{ drill_node_identity_address }}
+    mode: "0644"
+  when: drill_node_identity_address | length > 0
+  notify: Reconfigure drill NIC
+
+- name: Create the timesyncd drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/timesyncd.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Use the fence's time server
+  ansible.builtin.copy:
+    dest: /etc/systemd/timesyncd.conf.d/drill.conf
+    content: |
+      [Time]
+      NTP={{ drill_node_fence }}
+      FallbackNTP=
+    mode: "0644"
+  notify: Restart timesyncd
+
+- name: Send apt through the fence's proxy
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/90drill-proxy
+    content: |
+      Acquire::http::Proxy "{{ drill_node_proxy }}";
+      Acquire::https::Proxy "{{ drill_node_proxy }}";
+    mode: "0644"
+
+- name: Create containerd registry host directories
+  ansible.builtin.file:
+    path: /etc/containerd/certs.d/{{ item.key }}
+    state: directory
+    mode: "0755"
+  loop: "{{ drill_node_registries | dict2items }}"
+
+- name: Pull images through the fence's caches
+  ansible.builtin.template:
+    src: hosts.toml.j2
+    dest: /etc/containerd/certs.d/{{ item.key }}/hosts.toml
+    mode: "0644"
+  loop: "{{ drill_node_registries | dict2items }}"
+
+- name: Have containerd read registry hosts from certs.d
+  ansible.builtin.replace:
+    path: /etc/containerd/config.toml
+    regexp: "^(\\s*)config_path = ''$"
+    replace: "\\1config_path = '/etc/containerd/certs.d'"
+  notify: Restart containerd
+
+- name: Send the restored KMS plugin through the fence's proxy
+  tags:
+    - drill_kms_proxy
+  block:
+    - name: Read the KMS plugin manifest
+      ansible.builtin.slurp:
+        path: "{{ drill_node_kms_manifest }}"
+      register: drill_node_kms_pod
+      failed_when: false
+
+    - name: Add the proxy to the KMS plugin's environment
+      vars:
+        drill_node_pod: "{{ drill_node_kms_pod.content | b64decode | from_yaml }}"
+        drill_node_container: "{{ drill_node_pod.spec.containers | first }}"
+        drill_node_env: >-
+          {{ drill_node_container.env | rejectattr('name', 'in', ['HTTPS_PROXY', 'NO_PROXY']) | list
+          + [{'name': 'HTTPS_PROXY', 'value': drill_node_proxy}, {'name': 'NO_PROXY', 'value': '127.0.0.1,localhost'}] }}
+      ansible.builtin.copy:
+        dest: "{{ drill_node_kms_manifest }}"
+        content: >-
+          {{ drill_node_pod | combine({'spec': {'containers': [drill_node_container | combine({'env': drill_node_env})]}},
+          recursive=true) | to_nice_yaml(indent=2) }}
+        mode: "0600"
+      when: drill_node_kms_pod.content is defined

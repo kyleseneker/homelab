@@ -1,38 +1,35 @@
 proxmox_endpoint = "https://192.168.10.2:8006"
 target_node      = "homelabpve01"
 
-clone_template_id = 9011
+# Production's Packer template (ADR-037).
+clone_template_id = 9000
 ssh_public_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOmaW09xCiEsBZzDCfoQMEDXOgDEle6VXfuVwmGkrcNR homelabrestore01"
 
 bridge     = "vmbr1"
 gateway    = "172.26.0.1"
-nameserver = "1.1.1.1"
-username   = "labadmin"
+nameserver = "172.26.0.1"
+username   = "drill"
 
-# The verified Packer template includes the guest agent.
 agent_enabled = true
 onboot        = false
-tags          = ["restore-lab", "k8s"]
+tags          = ["drill", "k8s"]
 
-# ADR-016 anti-spoofing: each NIC may send only from its node address and the
-# lab Gateway pool used by recovery drills.
+# ADR-016 anti-spoofing: each NIC may send only from its node address, its
+# production address and the drill Gateway pool.
 l2_pool_cidrs = ["172.26.0.240/28"]
 
-nodes = {
-  homelabrestore01-node-1 = {
-    role      = "control-plane"
-    ip        = "172.26.0.10/24"
-    vm_id     = 300
-    cores     = 2
-    memory    = 4096
-    disk_size = 32
-  }
-  homelabrestore01-node-2 = {
-    role      = "worker"
-    ip        = "172.26.0.11/24"
-    vm_id     = 301
-    cores     = 2
-    memory    = 4096
-    disk_size = 32
+drills = {
+  control-plane = {
+    # Production's hostname: the restored kubelet credentials name this node.
+    homelabk8s01-node-1 = {
+      role = "control-plane"
+      ip   = "172.26.0.20/24"
+      # Production's address: the restored certificates and manifests name it.
+      identity_ip = "192.168.10.50"
+      vm_id       = 310
+      cores       = 2
+      memory      = 6144
+      disk_size   = 32
+    }
   }
 }

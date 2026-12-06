@@ -241,13 +241,33 @@ aws-apply: ## Provision AWS KMS key and IAM user for Vault auto-unseal
 # Recovery drills (ADR-037)
 # ---------------------------------------------------------------------------
 
-.PHONY: drill-fence drill-fence-check
+DRILL_TF_DIR := terraform/hosts/homelabrestore01
+DRILL        ?= control-plane
+DRILL_HOST   ?= 172.26.0.20
+DRILL_SSH    := ssh -i .lab/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=.lab/drill_known_hosts \
+	-o StrictHostKeyChecking=accept-new \
+	-o ProxyCommand="ssh -i ~/.ssh/id_ed25519_homelab -o IdentitiesOnly=yes -o BatchMode=yes -W %h:%p root@192.168.10.2"
+
+.PHONY: drill-fence drill-fence-check drill-up drill-node drill-ssh drill-down
 
 drill-fence: ## Fence the drill bridge: forward proxy, registry caches and time (apply pve-firewall first)
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-fence.yml
 
 drill-fence-check: ## Prove the drill fence from a scratch address on its bridge
 	ssh root@$$(cd $(ANSIBLE_DIR) && grep ansible_host inventory/$(PVE_HOST)/hosts.yml | head -1 | awk '{print $$2}') /usr/local/sbin/drill-fence-check
+
+drill-up: ## Create a drill's machines behind the fence (DRILL=control-plane)
+	terraform -chdir=$(DRILL_TF_DIR) apply -var drill=$(DRILL)
+
+drill-node: ## Fit the drill machines to the fence (TAGS=drill_kms_proxy after restoring the KMS plugin)
+	cd $(ANSIBLE_DIR) && ansible-playbook -i inventory/drill/hosts.yml playbooks/drill-node.yml $(if $(TAGS),--tags $(TAGS),)
+
+drill-ssh: ## SSH to a drill machine through Proxmox (DRILL_HOST=172.26.0.20, optional CMD)
+	$(DRILL_SSH) drill@$(DRILL_HOST) $(if $(CMD),'$(CMD)')
+
+drill-down: ## Destroy every drill machine
+	terraform -chdir=$(DRILL_TF_DIR) apply -var drill=
+	rm -f .lab/drill_known_hosts
 
 # ---------------------------------------------------------------------------
 # Isolated restore lab (never uses the production kubeconfig or ApplicationSet)

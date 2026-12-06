@@ -96,9 +96,9 @@ This is a recovery sequence, not a fully automated or demonstrated cold-rebuild 
 
 ## etcd Restore (Control Plane Corruption)
 
-This procedure is for the current **single-member** kubeadm control plane with its original member name/address and PKI intact. If the node is lost, restore its original identity and static-pod configuration before following this path, or use a fresh cluster/Velero restore instead.
+This procedure is for the current **single-member** kubeadm control plane with its original member name/address and PKI intact. If the node is lost, follow [Lost Control-Plane Node](#lost-control-plane-node), which restores its identity first, or use a fresh cluster/Velero restore instead.
 
-Secrets in every snapshot are encrypted with the production KMS key, so the restored API server reads them only through the KMS plugin. The control-plane archive restores the encryption configuration and the plugin's static pod manifest. The plugin's credentials are not in any backup: on a replaced node, write them to `/etc/aws-encryption-provider/credentials` (root, 0600, in a 0700 directory) with `make k8s-control-plane` once `/etc/kubernetes` is restored, or from the Terraform export above.
+Secrets in every snapshot are encrypted with the production KMS key, so the restored API server reads them only through the KMS plugin. The control-plane archive restores the encryption configuration and the plugin's static pod manifest. The plugin's credentials are not in any backup: a replaced node gets them from the Ansible vault or the Terraform export above.
 
 1. Obtain the snapshot from NAS or S3 without depending on a working Kubernetes API. On the control-plane host, put it at `/var/tmp/etcd-recovery/snapshot.db` with restrictive permissions. Retrieve the matching PKI tarball if certificates are lost; restore only that PKI after preserving any current files. Do not overwrite working certificates unnecessarily.
 
@@ -165,6 +165,83 @@ Secrets in every snapshot are encrypted with the production KMS key, so the rest
     `kms-providers` must report `ok`. Until it does, the API server serves every resource except Secrets.
 
 6. Inspect reconciliation and Secret rotations since the snapshot. Keep the old data and manifests until recovery is validated. A rollback requires stopping the same static pods first, moving the failed restored directory aside, and putting the preserved directory back; never swap a live etcd data directory.
+
+### Lost Control-Plane Node
+
+The offsite [recovery set](../infrastructure/etcd-backup.md#restore) holds the control plane's identity: its PKI, static-pod manifests, kubelet and kubeadm configuration, and encryption configuration. A replacement node takes production's hostname and address, gets that identity back, and then has its etcd data restored as above. Never run `make k8s-configure` or `make k8s-control-plane` against it: the control-plane role runs `kubeadm init` on a node without `/etc/kubernetes/admin.conf`, which creates a new, empty cluster.
+
+1. Recreate the VM from the Packer template with its original name, ID and address:
+
+    ```bash
+    terraform -chdir=terraform/hosts/homelabk8s01 apply \
+      -replace='module.vm["homelabk8s01-node-1"].proxmox_virtual_environment_vm.vm'
+    ```
+
+2. On a workstation, [export the AWS credentials](#recover-aws-credentials-from-hcp-terraform) if the Ansible vault copy is gone. Download the newest complete recovery set from `s3://velero-offsite-homelab/etcd-snapshots/` with `velero-offsite.credentials`: a `recovery-<timestamp>.json` manifest and the three files it names. Verify and unpack it, and add the KMS plugin's credentials:
+
+    ```bash
+    python3 scripts/prepare-etcd-recovery.py \
+      --manifest <download>/recovery-<timestamp>.json --output .lab/etcd-recovery
+    install -m 0600 .lab/recovery-credentials/etcd-encryption.credentials .lab/etcd-recovery/
+    ```
+
+3. Copy the directory to the node as `/var/tmp/etcd-recovery`, owned by root with mode 0700:
+
+    ```bash
+    tar -C .lab/etcd-recovery -cf - . | ssh <node> \
+      'sudo install -d -m 0700 /var/tmp/etcd-recovery && sudo tar -C /var/tmp/etcd-recovery -xf -'
+    ```
+
+4. On the node, restore the identity. The KMS plugin's manifest goes in place now; the other four manifests stay in the recovery directory until etcd is restored:
+
+    ```bash
+    cd /var/tmp/etcd-recovery
+    sudo tar -xzf pki.tar.gz -C /etc/kubernetes
+    sudo cp -a control-plane/etc/kubernetes/{controller-manager.conf,scheduler.conf,kubeadm-config.yml,audit,encryption} /etc/kubernetes/
+    sudo cp -a control-plane/var/lib/kubelet/{config.yaml,kubeadm-flags.env} /var/lib/kubelet/
+    sudo cp -a control-plane/etc/default/kubelet /etc/default/kubelet
+    sudo install -d -m 0700 /etc/aws-encryption-provider
+    sudo install -m 0600 etcd-encryption.credentials /etc/aws-encryption-provider/credentials
+    sudo cp -a control-plane/etc/kubernetes/manifests/aws-encryption-provider.yaml /etc/kubernetes/manifests/
+    sudo diff control-plane/etc/containerd/config.toml /etc/containerd/config.toml
+    ```
+
+    The template's containerd configuration should match the archived one; keep the template's.
+
+5. Regenerate the admin and kubelet credentials, which the backup leaves out, and start the kubelet. The version comes from the restored API server manifest, so kubeadm does not look it up online:
+
+    ```bash
+    K8S_VERSION="$(sudo sed -n 's|.*image: registry.k8s.io/kube-apiserver:||p' control-plane/etc/kubernetes/manifests/kube-apiserver.yaml)"
+    sudo kubeadm init phase kubeconfig admin \
+      --apiserver-advertise-address 192.168.10.50 --kubernetes-version "$K8S_VERSION"
+    sudo kubeadm init phase kubeconfig kubelet \
+      --apiserver-advertise-address 192.168.10.50 --kubernetes-version "$K8S_VERSION" \
+      --node-name homelabk8s01-node-1
+    sudo systemctl restart kubelet
+    curl -fsS http://127.0.0.1:8083/healthz
+    ```
+
+    The kubelet starts the KMS plugin, whose health check prints `ok` once it reaches AWS.
+
+6. Restore etcd with [step 4](#etcd-restore-control-plane-corruption) above, taking the image and member values from `control-plane/etc/kubernetes/manifests/etcd.yaml`. Pull the image first with `sudo crictl pull "$ETCD_IMAGE"`, since `ctr run` does not pull. There is no old data directory to keep, so move the restored one into place and start etcd:
+
+    ```bash
+    sudo mv /var/lib/etcd-restore /var/lib/etcd
+    sudo cp control-plane/etc/kubernetes/manifests/etcd.yaml /etc/kubernetes/manifests/
+    ```
+
+7. Once etcd is healthy, return the other manifests and check that Secrets decrypt:
+
+    ```bash
+    for component in kube-apiserver kube-controller-manager kube-scheduler; do
+      sudo cp "control-plane/etc/kubernetes/manifests/${component}.yaml" /etc/kubernetes/manifests/
+    done
+    sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
+    sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw='/readyz?verbose' | grep kms-providers
+    sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get secrets -A --no-headers | wc -l
+    ```
+
+    Listing every Secret decrypts each one, so a count without errors proves the KMS path. Surviving workers reconnect on their own: the CA and address are unchanged. Inspect reconciliation as in the etcd restore's last step, then delete `/var/tmp/etcd-recovery` and the workstation copy, which hold the cluster's keys.
 
 ### Isolated etcd and API Verification
 

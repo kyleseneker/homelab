@@ -1,0 +1,19 @@
+---
+drill_node_fence: 172.26.0.1
+drill_node_proxy: "http://{{ drill_node_fence }}:3129"
+
+# Production's address for this node, added beside the drill address.
+drill_node_identity_address: ""
+
+# The fence's cache port for each registry, as in pve_drill_fence_registries.
+drill_node_registries:
+  docker.io: 5001
+  ghcr.io: 5002
+  quay.io: 5003
+  registry.k8s.io: 5004
+  lscr.io: 5005
+  reg.kyverno.io: 5006
+  us-docker.pkg.dev: 5007
+  public.ecr.aws: 5008
+
+drill_node_kms_manifest: /etc/kubernetes/manifests/aws-encryption-provider.yaml

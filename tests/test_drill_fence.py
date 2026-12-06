@@ -112,6 +112,13 @@ class FenceLayoutTest(unittest.TestCase):
         self.assertEqual(len(registries), len({r['name'] for r in registries}))
         self.assertEqual(len(registries), len({r['port'] for r in registries}))
 
+    def test_drill_nodes_use_the_fence_as_configured(self):
+        node = yaml.safe_load((ROOT / 'ansible/roles/drill_node/defaults/main.yml').read_text())
+        fence = {r['name']: r['port'] for r in DEFAULTS['pve_drill_fence_registries']}
+        self.assertEqual(fence, node['drill_node_registries'])
+        self.assertEqual(DEFAULTS['pve_drill_fence_address'], node['drill_node_fence'])
+        self.assertTrue(node['drill_node_proxy'].endswith(f":{DEFAULTS['pve_drill_fence_proxy_port']}"))
+
 
 CONFIG = {
     'address': '172.26.0.1',

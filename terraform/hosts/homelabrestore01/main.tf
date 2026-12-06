@@ -1,5 +1,9 @@
+locals {
+  nodes = var.drill == "" ? {} : var.drills[var.drill]
+}
+
 module "vm" {
-  for_each = var.nodes
+  for_each = local.nodes
   source   = "../../modules/proxmox-vm"
 
   vm_name           = each.key
@@ -21,7 +25,11 @@ module "vm" {
   pci_mappings      = each.value.pci_mappings
 
   # ADR-016 hypervisor enforcement: an access-port NIC and anti-spoofing filters.
-  vlan_id                 = var.nic_vlan_id
-  firewall_ipfilter_cidrs = length(var.l2_pool_cidrs) > 0 ? concat([split("/", each.value.ip)[0]], var.l2_pool_cidrs) : []
-  firewall_vxlan_peers    = [for n in values(var.nodes) : split("/", n.ip)[0]]
+  vlan_id = var.nic_vlan_id
+  firewall_ipfilter_cidrs = length(var.l2_pool_cidrs) > 0 ? concat(
+    [split("/", each.value.ip)[0]],
+    each.value.identity_ip == null ? [] : [each.value.identity_ip],
+    var.l2_pool_cidrs,
+  ) : []
+  firewall_vxlan_peers = [for n in values(local.nodes) : split("/", n.ip)[0]]
 }

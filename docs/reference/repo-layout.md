@@ -47,11 +47,14 @@ homelab/
 │   │   ├── k8s-control-plane.yml    # Control-plane settings only (API server, audit, KMS plugin)
 │   │   ├── k8s-upgrade.yml          # One Kubernetes minor upgrade, node by node
 │   │   ├── containerd-upgrade.yml   # Rolling containerd upgrade
-│   │   ├── restore-lab-host.yml     # Lab host network, template and API identity
+│   │   ├── drill-fence.yml          # Drill fence on the Proxmox host
+│   │   ├── drill-node.yml           # Fit drill machines to the fence
+│   │   ├── restore-lab-host.yml     # Drill provisioning identity
 │   │   ├── restore-lab-prepare.yml  # Lab prerequisites without initializing Kubernetes
 │   │   └── restore-lab.yml          # Isolated K8s bootstrap without NFS
 │   ├── inventory/
 │   │   ├── <pve-host>/              # Proxmox host inventory + vaulted vars
+│   │   ├── drill/                   # Recovery drill machines
 │   │   └── <cluster>/               # K8s node inventory + cluster vars
 │   ├── roles/
 │   │   ├── base/                    # Common node setup
@@ -75,8 +78,9 @@ homelab/
 │   │   ├── pve_coredump/            # Keep crash dumps (systemd-coredump)
 │   │   ├── node_unattended_upgrades/ # Daily Ubuntu security and regular updates on nodes
 │   │   ├── node_apt_metrics/        # Pending-update metrics for node-exporter
+│   │   ├── drill_node/              # Fit drill machines to the drill fence
 │   │   ├── pve_drill_fence/         # Drill bridge, its firewall, forward proxy, registry caches and time
-│   │   ├── pve_restore_lab/         # Lab provisioning identity and template check
+│   │   ├── pve_restore_lab/         # Drill provisioning identity and template check
 │   │   ├── pve_ups/                 # NUT server for the CyberPower UPS
 │   │   ├── pve_node_exporter/       # Host node-exporter and NVMe collector
 │   │   ├── pve_disable_ksm/         # Disable KSM (ksmd oops wedges guests)
