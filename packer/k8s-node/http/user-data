@@ -13,10 +13,6 @@ autoinstall:
     allow-pw: false
     authorized-keys:
       - ${jsonencode(ssh_public_key)}
-%{ if build_network != null ~}
-  network:
-    ${indent(4, yamlencode(yamldecode(build_network)))}
-%{ endif ~}
   storage:
     layout:
       name: direct

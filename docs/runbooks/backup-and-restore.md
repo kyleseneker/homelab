@@ -238,7 +238,7 @@ qBittorrent's Host header check includes the port. Through a port-forward from a
       -o jsonpath='{.data.repository-password}' | base64 -d > .lab/kopia-password)
     ```
 
-    The [control-plane drill](recovery-drills.md#control-plane-drill) recovers such a control plane on a drill machine. `verify-etcd-recovery.py --export-kopia-password` cannot do this; see [Lab Recovery Scripts](disaster-recovery.md#lab-recovery-scripts).
+    The [control-plane drill](recovery-drills.md#control-plane-drill) recovers such a control plane on a drill machine.
 
 - A checksum-verified Kopia binary at `.lab/bin/kopia`, or another path passed with `--kopia`.
 

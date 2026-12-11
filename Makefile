@@ -130,7 +130,6 @@ k8s-control-plane: ## Apply control-plane settings only (API server, KMS plugin)
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(CLUSTER)/hosts.yml playbooks/k8s-control-plane.yml
 
 k8s-configure: ## Bootstrap K8s cluster via Ansible
-	@test "$(CLUSTER)" != "homelabrestore01" || { echo "Use the dedicated lab targets." >&2; exit 1; }
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(CLUSTER)/hosts.yml playbooks/k8s-cluster.yml
 
 k8s-deploy: ## Full deploy: VMs + cluster + kubeconfig + ArgoCD
@@ -143,7 +142,6 @@ k8s-destroy: ## Tear down all K8s VMs
 	terraform -chdir=$(TF_DIR) destroy
 
 k8s-bootstrap: ## Install ArgoCD and its self-managing Applications (new cluster or repair)
-	@test "$(CLUSTER)" != "homelabrestore01" || { echo "Use the dedicated lab targets." >&2; exit 1; }
 	kubectl apply -k k8s/bootstrap/argocd/ --server-side --force-conflicts
 	@echo "Waiting for ArgoCD to be ready..."
 	kubectl -n argocd wait --for=condition=available deployment/argocd-server --timeout=300s
@@ -167,21 +165,17 @@ k8s-restore: ## List available Velero backups for restore
 	@echo "To restore, run: velero restore create --from-backup <backup-name>"
 
 k8s-kubeconfig: ## Copy kubeconfig from control plane to local machine
-	@test "$(CLUSTER)" != "homelabrestore01" || { echo "Use the dedicated lab targets." >&2; exit 1; }
 	scp media@$(CP_IP):~/.kube/config "$(KUBECONFIG)"
 	chmod 600 "$(KUBECONFIG)"
 	@echo "Run: export KUBECONFIG=$$(pwd)/kubeconfig"
 
 k8s-iot-nic: ## Configure the workers' IoT VLAN NIC for Multus attachments (ADR-028)
-	@test "$(CLUSTER)" != "homelabrestore01" || { echo "Use the dedicated lab targets." >&2; exit 1; }
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(CLUSTER)/hosts.yml playbooks/k8s-cluster.yml --tags k8s_iot_nic --limit workers
 
 k8s-node-disk: ## Cap node journals and set kubelet image cleanup, one node at a time
-	@test "$(CLUSTER)" != "homelabrestore01" || { echo "Use the dedicated lab targets." >&2; exit 1; }
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(CLUSTER)/hosts.yml playbooks/k8s-cluster.yml --tags k8s_node_disk
 
 cilium-upgrade: ## Upgrade Cilium and enable Gateway API + L2 announcements on existing cluster
-	@test "$(CLUSTER)" != "homelabrestore01" || { echo "Use the dedicated lab targets." >&2; exit 1; }
 	cilium upgrade --version $(CILIUM_VER) --values ansible/roles/k8s_control_plane/files/cilium-values.yml --set k8sServiceHost=$(CP_IP) --set k8sServicePort=6443 --set upgradeCompatibility=$(CILIUM_UPGRADE_COMPAT)
 	@# The workloads carry no ConfigMap checksum, so restart them to apply cilium-config changes.
 	kubectl -n kube-system rollout restart daemonset/cilium daemonset/cilium-envoy deployment/cilium-operator
@@ -270,54 +264,16 @@ drill-down: ## Destroy every drill machine
 	rm -f .lab/drill_known_hosts
 
 # ---------------------------------------------------------------------------
-# Isolated restore lab (never uses the production kubeconfig or ApplicationSet)
+# Drill provisioning identity
 # ---------------------------------------------------------------------------
 
-LAB_TF_DIR := terraform/hosts/homelabrestore01
+.PHONY: lab-host lab-permissions lab-init
 
-.PHONY: lab-host lab-permissions lab-init lab-plan lab-infra lab-prepare lab-configure lab-tunnel lab-disconnect lab-kubeconfig lab-ssh lab-status lab-argocd lab-apps lab-destroy
-
-lab-host: ## Configure the lab's Proxmox API identity and check its template
+lab-host: ## Configure the drill identity on Proxmox and check the template
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/restore-lab-host.yml
 
-lab-permissions: ## Restore scoped lab ACLs after deleting a disposable VM
+lab-permissions: ## Restore the drill identity's ACLs after deleting a drill VM
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/restore-lab-host.yml --tags lab_permissions
 
-lab-init: ## Initialize the separate restore-lab Terraform workspace
-	terraform -chdir=$(LAB_TF_DIR) init
-
-lab-plan: ## Preview only the two disposable recovery VMs
-	terraform -chdir=$(LAB_TF_DIR) plan
-
-lab-infra: ## Provision the two disposable recovery VMs
-	terraform -chdir=$(LAB_TF_DIR) apply
-
-lab-prepare: ## Install lab prerequisites without initializing Kubernetes
-	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/homelabrestore01/hosts.yml playbooks/restore-lab-prepare.yml
-
-lab-configure: ## Bootstrap the lab without production storage or Applications
-	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/homelabrestore01/hosts.yml playbooks/restore-lab.yml
-
-lab-argocd: ## Install ArgoCD in the verified isolated lab
-	python3 scripts/bootstrap-restore-lab.py argocd
-
-lab-apps: ## Let ArgoCD reconcile only the isolated lab Applications
-	python3 scripts/bootstrap-restore-lab.py applications
-
-lab-tunnel: ## Open the lab API tunnel on localhost:16443
-	./scripts/restore-lab-access.sh tunnel
-
-lab-disconnect: ## Close the lab API tunnel
-	./scripts/restore-lab-access.sh disconnect
-
-lab-kubeconfig: ## Fetch lab credentials into .lab/kubeconfig
-	./scripts/restore-lab-access.sh kubeconfig
-
-lab-ssh: ## SSH to the disposable control plane through Proxmox
-	./scripts/restore-lab-access.sh ssh
-
-lab-status: ## Check nodes using only the lab kubeconfig
-	kubectl --kubeconfig $(CURDIR)/.lab/kubeconfig get nodes -o wide
-
-lab-destroy: ## Destroy only the recovery VMs; retain host network and credentials
-	terraform -chdir=$(LAB_TF_DIR) destroy
+lab-init: ## Initialize the drill Terraform workspace
+	terraform -chdir=$(DRILL_TF_DIR) init

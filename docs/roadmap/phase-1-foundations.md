@@ -45,7 +45,7 @@ Run checks that need a separate cluster in a [recovery drill](../runbooks/recove
 
 - [ ] Extend the drill overlay from single machines to a full cluster built from production's ApplicationSet, with drill addresses, credentials, storage classes and VM sizes; copy offsite backups onto drill storage with read-only credentials
 - [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook). It waits on right-sizing production from 30 days of Prometheus data, so the host has memory for a full drill cluster
-- [ ] Remove the retired restore lab's application definitions, playbooks, lab-specific recovery scripts and tests, `lab-*` make targets and the docs that still describe it; rename what the drills reuse, such as the `homelabrestore01` Terraform workspace and the `pve_restore_lab` role
+- [ ] Rename what the drills reuse from the retired restore lab, such as the `homelabrestore01` Terraform workspace and the `pve_restore_lab` role
 - [ ] Repeat the drills quarterly and after Kubernetes minor upgrades, major etcd, Cilium, Velero or Argo CD upgrades, and backup-format or storage changes
 - [ ] Test UPS monitoring stability and orderly shutdown; record the result
 

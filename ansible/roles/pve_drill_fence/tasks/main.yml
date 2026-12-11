@@ -44,28 +44,6 @@
     state: started
     daemon_reload: true
 
-- name: Stop the restore lab's network service
-  ansible.builtin.systemd:
-    name: restore-lab-network
-    enabled: false
-    state: stopped
-  failed_when: false
-
-- name: Remove the restore lab's firewall table
-  ansible.builtin.command: nft delete table inet restore_lab
-  register: pve_drill_fence_old_table
-  changed_when: pve_drill_fence_old_table.rc == 0
-  failed_when: false
-
-- name: Remove the restore lab's network files
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/network/interfaces.d/restore-lab
-    - /etc/restore-lab.nft
-    - /etc/systemd/system/restore-lab-network.service
-
 - name: Stop routing on the host
   ansible.posix.sysctl:
     name: net.ipv4.ip_forward

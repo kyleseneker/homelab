@@ -75,8 +75,6 @@ Drills build disposable machines behind the drill fence ([ADR-037](../decisions/
 | `make drill-ssh` | SSH to a drill machine through Proxmox (`DRILL_HOST=172.26.0.20`, optional `CMD`) |
 | `make drill-down` | Destroy every drill machine |
 
-The other `lab-*` targets (`lab-plan`, `lab-infra`, `lab-prepare`, `lab-configure`, `lab-argocd`, `lab-apps`, `lab-tunnel`, `lab-disconnect`, `lab-kubeconfig`, `lab-ssh`, `lab-status`, `lab-destroy`) drove the retired standing restore lab. They stay in the Makefile until roadmap [Phase 1.3](../roadmap/phase-1-foundations.md) removes them. Do not use them.
-
 ## Validation
 
 | Command | Description |

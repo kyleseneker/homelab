@@ -245,10 +245,6 @@ The offsite [recovery set](../infrastructure/etcd-backup.md#restore) holds the c
 
 The [control-plane drill](recovery-drills.md#control-plane-drill) rehearses this procedure on a disposable machine.
 
-### Lab Recovery Scripts
-
-`scripts/verify-etcd-recovery.py` with its helpers `recovery_controllers.py` and `recovery_runtime.py`, `verify-native-control-plane.py`, `quarantine-recovered-workloads.py` and `bootstrap-recovered-control-plane.py` belong to the retired restore lab. They stay in the repository until roadmap Phase 1.3 removes them, and none of them works. Each refuses to run anywhere but the lab host `homelabrestore01-node-1`. The verifiers accept only etcd 3.5.15 and Kubernetes 1.31.4 images and restore with `etcdctl snapshot restore`, which etcd 3.6 lacks. They also start no KMS plugin, so their API server cannot read encrypted Secrets. Use the [etcd restore test](../infrastructure/restore-test.md#etcd) for each night's snapshot and the [control-plane drill](recovery-drills.md#control-plane-drill) for a full restore.
-
 ## Single Node Failure
 
 Inspect the Terraform plan and the failed VM before replacement; restarting Terraform does not automatically identify every guest failure. A control-plane loss needs one of the recovery paths above. A worker is replaced and rejoined as below.

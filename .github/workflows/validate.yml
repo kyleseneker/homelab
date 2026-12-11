@@ -68,8 +68,6 @@ jobs:
         include:
           - cluster: production
             version_file: ansible/group_vars/all/vars.yml
-          - cluster: restore-lab
-            version_file: ansible/inventory/homelabrestore01/group_vars/k8s_cluster.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5

@@ -63,7 +63,6 @@ source "proxmox-iso" "k8s-node" {
         media_uid      = var.media_uid
         media_gid      = var.media_gid
         ssh_public_key = var.ssh_public_key
-        build_network  = var.build_network
       })
       "meta-data" = file("http/meta-data")
     }
@@ -81,12 +80,9 @@ source "proxmox-iso" "k8s-node" {
     "<enter>"
   ]
 
-  ssh_username                 = "media"
-  ssh_private_key_file         = var.ssh_private_key_file
-  ssh_bastion_host             = var.ssh_bastion_host
-  ssh_bastion_username         = var.ssh_bastion_username
-  ssh_bastion_private_key_file = var.ssh_bastion_private_key_file
-  ssh_timeout                  = "20m"
+  ssh_username         = "media"
+  ssh_private_key_file = var.ssh_private_key_file
+  ssh_timeout          = "20m"
 }
 
 build {
