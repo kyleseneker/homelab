@@ -34,7 +34,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: restore-test-vault
-              image: amazon/aws-cli:2.43.3
+              image: amazon/aws-cli:2.43.7
               command:
                 - python3
                 - /scripts/restore_test_vault.py
