@@ -99,7 +99,7 @@ spec:
                   mountPath: /tmp
           containers:
             - name: upload
-              image: amazon/aws-cli:2.43.3
+              image: amazon/aws-cli:2.43.7
               command:
                 - sh
                 - -ec
