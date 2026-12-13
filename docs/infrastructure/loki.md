@@ -8,7 +8,7 @@ Loki aggregates logs and indexes only their labels. It runs as a single binary.
 |-------|-------|
 | Chart | `loki` |
 | Repository | <https://grafana-community.github.io/helm-charts> |
-| Version | 21.6.6 |
+| Version | 21.6.7 |
 | Namespace | `monitoring` (CreateNamespace=true) |
 
 ## Key Configuration

@@ -14,7 +14,7 @@ Velero backs up Kubernetes API resources, not etcd itself. This CronJob takes a 
 | Offsite target | `s3://velero-offsite-homelab/etcd-snapshots/` |
 | Retention | Seven completed sets |
 | Deadline | 15 minutes per Job |
-| Images | `registry.k8s.io/etcd:3.6.6-0` for the snapshot, `amazon/aws-cli:2.43.3` for prepare and upload |
+| Images | `registry.k8s.io/etcd:3.6.6-0` for the snapshot, `amazon/aws-cli:2.43.7` for prepare and upload |
 | Credentials | `etcd-backup-credentials` (ExternalSecret, `infrastructure/etcd-backup`) |
 
 ## How It Works
