@@ -34,6 +34,8 @@ kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, 
 
 ### Alertmanager
 
+- **Replicas**: Two, one on each worker (`podAntiAffinity: hard`). They gossip on port 9094, so they share silences and the notification log and send each notification once. Prometheus and the Loki ruler send every alert to both.
+- **Storage**: 1Gi `local-path` PVC per replica for silences and the notification log, so they survive restarts, including a restart of the whole host. Excluded from Velero.
 - **Route**: `alertmanager.home.seneker.io`, behind the Authentik proxy outpost
 - **Secrets**: `alertmanager-slack-webhook` and `alertmanager-heartbeat`, mounted through `alertmanagerSpec.secrets`
 - **Routing and receivers**: Slack `#alerts`, the Watchdog heartbeat and the null receiver ([Alerting](alerting.md#slack-integration))
@@ -74,7 +76,7 @@ Applications expose metrics through `ServiceMonitor` or `PodMonitor` resources, 
 
 The API server reaches the operator's admission webhook on TCP 10250 through the `prometheus-operator` policy in the app's `networkpolicy.yml`. That lets rules be validated and mutated during both apply and Argo CD server-side diff. The rule includes Cilium's `remote-node` identity, because control-plane traffic can use the node's Cilium internal address.
 
-The stack depends on local-path for Prometheus, NFS for Grafana and cert-manager for the Gateway certificate.
+The stack depends on local-path for Prometheus and Alertmanager, NFS for Grafana and cert-manager for the Gateway certificate.
 
 ## Upgrades
 

@@ -273,4 +273,4 @@ To silence an alert for a while, use the Alertmanager UI at `alertmanager.home.s
 2. Add a matcher, such as `alertname = HighNodeCPU`.
 3. Set a duration and comment.
 
-Silences live only in Alertmanager and are not stored in Git.
+Silences are not stored in Git. Both Alertmanager replicas hold them and keep them on disk, so they survive restarts and upgrades.

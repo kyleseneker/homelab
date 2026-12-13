@@ -13,7 +13,7 @@ The cluster needs persistent storage for application configuration, databases, m
 Use two storage provisioners, each suited to its workload:
 
 - **NFS Subdir External Provisioner** (`nfs-client` StorageClass): Default for shared service data; the media library uses a separately defined static NFS PV. Backed by the Unifi NAS with a Retain reclaim policy.
-- **Rancher Local-Path Provisioner** (`local-path` StorageClass): Node-local storage for applications with SQLite WAL databases (including Sonarr and Radarr), Prometheus TSDB, and other embedded stores and write-ahead logs such as Vault's Raft storage, Garage's metadata and Loki's write-ahead log. Uses `WaitForFirstConsumer` binding and a Retain reclaim policy. Data stored at `/opt/local-path-provisioner/` on worker nodes.
+- **Rancher Local-Path Provisioner** (`local-path` StorageClass): Node-local storage for applications with SQLite WAL databases (including Sonarr and Radarr), Prometheus TSDB, and other embedded stores and write-ahead logs such as Vault's Raft storage, Garage's metadata, Loki's write-ahead log and Alertmanager's silences. Uses `WaitForFirstConsumer` binding and a Retain reclaim policy. Data stored at `/opt/local-path-provisioner/` on worker nodes.
 
 ## Alternatives Considered
 

@@ -34,6 +34,7 @@ Loki's chart comes from the grafana-community repository ([ADR-027](027-loki-com
 
 ## Consequences
 
+- Alertmanager runs two replicas, one per worker, that gossip silences and the notification log and keep them on local-path PVCs. Draining a node or upgrading leaves one replica alerting, a restart of the whole host keeps silences, and alerting does not depend on the NAS.
 - Prometheus stores data on a local-path PVC, tying it to a specific node. Its diagnostic history is not backed up; recovery from volume loss starts with an empty TSDB.
 - Local-path claim sizes do not enforce filesystem quotas. Prometheus retention limits and node disk alerts manage storage growth.
 - Loki's chunks reach the NAS through Garage, and its write-ahead log ties it to one node (ADR-038).

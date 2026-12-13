@@ -84,6 +84,20 @@ grafana:
       isDefault: false
 alertmanager:
   alertmanagerSpec:
+    replicas: 2
+    podAntiAffinity: hard
+    podMetadata:
+      annotations:
+        backup.velero.io/backup-volumes-excludes: alertmanager-kube-prometheus-stack-alertmanager-db
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
     secrets:
       - alertmanager-slack-webhook
       - alertmanager-heartbeat

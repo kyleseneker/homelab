@@ -102,7 +102,7 @@ Each instance streams the logs of pods on its own node through the Kubernetes AP
 
 ## Alerting
 
-Prometheus rules and Loki's LogQL rules both go to Alertmanager, which routes to a Slack `#alerts` channel. Alertmanager also sends a Watchdog heartbeat to an external service, which raises an alarm if the heartbeat stops. [Alerting](../infrastructure/alerting.md) lists the custom rules.
+Prometheus rules and Loki's LogQL rules both go to Alertmanager, which routes to a Slack `#alerts` channel. It runs two replicas, one per worker, that share silences, so rebooting a node does not stop alerts. Alertmanager also sends a Watchdog heartbeat to an external service, which raises an alarm if the heartbeat stops. [Alerting](../infrastructure/alerting.md) lists the custom rules.
 
 ## Kubernetes Audit Logging
 
