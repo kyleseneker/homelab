@@ -13,11 +13,11 @@ envFrom:
   - configMapRef:
       name: media-env
 extraVolumes:
-  - name: secrets
+  - name: instance-api-keys
     secret:
       secretName: recyclarr-secrets
 extraVolumeMounts:
-  - name: secrets
+  - name: instance-api-keys
     mountPath: /config/secrets.yml
     subPath: secrets.yml
     readOnly: true
