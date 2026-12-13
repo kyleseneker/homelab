@@ -6,7 +6,7 @@ Radarr automates movies. It watches for releases, searches indexers and sends do
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `lscr.io/linuxserver/radarr` |
 | Port | 7878 |
 | HTTPRoute | `radarr.home.seneker.io`, through the Authentik outpost |

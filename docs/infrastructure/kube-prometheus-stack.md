@@ -8,7 +8,7 @@ kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, 
 |-------|-------|
 | Chart | `kube-prometheus-stack` |
 | Repository | <https://prometheus-community.github.io/helm-charts> |
-| Version | 94.5.0 |
+| Version | 96.2.1 |
 | Namespace | `monitoring` (CreateNamespace=true, ServerSideApply=true) |
 
 ## Key Configuration

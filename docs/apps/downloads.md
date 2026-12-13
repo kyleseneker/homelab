@@ -6,7 +6,7 @@ This pod runs qBittorrent behind a Gluetun VPN sidecar. Gluetun is a native side
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Namespace | `media` |
 | Argo CD app | `downloads` |
 | HTTPRoute | `qbit.home.seneker.io`, through the Authentik outpost |

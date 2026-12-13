@@ -6,7 +6,7 @@ Recyclarr syncs quality profiles, custom formats and naming from the TRaSH Guide
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `recyclarr` 9.0.0 (official, `oci://ghcr.io/recyclarr/charts/recyclarr`) |
+| Helm chart | `recyclarr` 9.1.0 (official, `oci://ghcr.io/recyclarr/charts/recyclarr`) |
 | Image | `ghcr.io/recyclarr/recyclarr` (chart default) |
 | Controller type | Deployment (1 replica, `Recreate`) |
 | Schedule | `0 */6 * * *` (`server.schedule.cron`) |
@@ -24,8 +24,8 @@ Recyclarr syncs quality profiles, custom formats and naming from the TRaSH Guide
 | `tmp` | emptyDir | `/tmp` | Required with read-only root filesystem; excluded from backups |
 | `configs` | ConfigMap (`recyclarr-config`) | `/config/configs/` | Quality profile and custom format definitions |
 | `settings` | ConfigMap (`recyclarr-settings`, from values) | `/config/settings.yml` | Server schedule and logging |
-| `secrets` | Secret (`recyclarr-secrets`, `secrets.yml` entry) | `/config/secrets.yml` | Sonarr and Radarr API keys |
-| `api-key` | Secret (`recyclarr-secrets`, `api-key` entry) | `/secrets/api-key` | Server API key |
+| `instance-api-keys` | Secret (`recyclarr-secrets`, `secrets.yml` entry) | `/config/secrets.yml` | Sonarr and Radarr API keys |
+| `secrets` | Projected Secret (`recyclarr-secrets`, `api-key` entry) | `/secrets/api-key` | Server API key |
 
 ### Resources
 

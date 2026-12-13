@@ -8,7 +8,7 @@ The Prometheus Blackbox Exporter probes the cluster's HTTPS endpoints from Git-m
 |-------|-------|
 | Chart | `prometheus-blackbox-exporter` |
 | Repository | <https://prometheus-community.github.io/helm-charts> |
-| Version | 12.0.0 |
+| Version | 12.1.1 |
 | Namespace | `monitoring` |
 | Port | 9115 |
 

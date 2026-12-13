@@ -15,7 +15,7 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Metrics Server | kube-system | helm | metrics-server | 3.14.0 |
 | NFS Provisioner | nfs-provisioner | helm | nfs-subdir-external-provisioner | 4.0.18 |
 | Local-Path Provisioner | local-path-storage | git | (plain manifests) | v0.0.38 |
-| Garage | garage | helm | app-template | 5.3.0 |
+| Garage | garage | helm | app-template | 5.4.0 |
 | Velero | backups | helm | velero | 12.2.5 |
 | etcd Backup | backups | git | (CronJob) | -- |
 | Restore Test | backups | git | (CronJob) | -- |
@@ -24,13 +24,13 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Network Policies | (multiple) | git | (plain manifests) | -- |
 | Intel GPU Operator | intel-gpu-operator | helm | intel-device-plugins-operator | 0.37.3 |
 | Intel GPU Plugin | intel-gpu-operator | helm | intel-device-plugins-gpu | 0.37.3 |
-| kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 94.5.0 |
-| Loki | monitoring | helm | loki | 21.6.7 |
-| Alloy | monitoring | helm | alloy | 1.16.0 |
-| Blackbox Exporter | monitoring | helm | prometheus-blackbox-exporter | 12.0.0 |
-| NUT Exporter | monitoring | helm | app-template | 5.3.0 |
+| kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 96.2.1 |
+| Loki | monitoring | helm | loki | 22.0.1 |
+| Alloy | monitoring | helm | alloy | 1.16.1 |
+| Blackbox Exporter | monitoring | helm | prometheus-blackbox-exporter | 12.1.1 |
+| NUT Exporter | monitoring | helm | app-template | 5.4.0 |
 | SNMP Exporter | monitoring | helm | prometheus-snmp-exporter | 9.21.1 |
-| unpoller | monitoring | helm | app-template | 5.3.0 |
+| unpoller | monitoring | helm | app-template | 5.4.0 |
 | Pushgateway | monitoring | helm | prometheus-pushgateway | 3.11.2 |
 | Authentik | auth | helm | authentik | 2026.11.0 |
 | Reloader | kube-system | helm | reloader | 2.2.21 |

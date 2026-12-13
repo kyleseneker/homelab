@@ -6,7 +6,7 @@ Uptime Kuma runs synthetic HTTP, TCP and DNS checks against services and serves 
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `louislam/uptime-kuma` |
 | Port | 3001 |
 | HTTPRoute | `status.home.seneker.io` |

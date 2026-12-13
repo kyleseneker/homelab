@@ -6,7 +6,7 @@ Home Assistant is the home automation hub for device integrations, automations a
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `ghcr.io/home-operations/home-assistant`, pinned by version and digest |
 | Port | 8123 |
 | HTTPRoute | `ha.home.seneker.io` |

@@ -8,7 +8,7 @@ Alloy is a telemetry collector. It runs as a DaemonSet, collects pod logs from e
 |-------|-------|
 | Chart | `alloy` |
 | Repository | <https://grafana.github.io/helm-charts> |
-| Version | 1.16.0 |
+| Version | 1.16.1 |
 | Namespace | `monitoring` (CreateNamespace=true) |
 
 ## Key Configuration

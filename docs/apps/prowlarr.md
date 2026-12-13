@@ -6,7 +6,7 @@ Prowlarr manages indexers for the PVR apps. Trackers are added once in Prowlarr 
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `lscr.io/linuxserver/prowlarr` |
 | Port | 9696 |
 | HTTPRoute | `prowlarr.home.seneker.io`, through the Authentik outpost |

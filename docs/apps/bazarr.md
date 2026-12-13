@@ -6,7 +6,7 @@ Bazarr downloads subtitles for the media Sonarr and Radarr manage. It watches th
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `lscr.io/linuxserver/bazarr` |
 | Port | 6767 |
 | HTTPRoute | `bazarr.home.seneker.io`, through the Authentik outpost |

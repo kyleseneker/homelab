@@ -6,7 +6,7 @@ Jellyfin is the media server for movies and TV. It serves client apps and a web 
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `lscr.io/linuxserver/jellyfin` |
 | Port | 8096 |
 | Service type | ClusterIP |

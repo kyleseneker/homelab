@@ -8,7 +8,7 @@ The NUT exporter exposes UPS telemetry to Prometheus. It queries the NUT (Networ
 |-------|-------|
 | Chart | `app-template` |
 | Repository | <https://bjw-s-labs.github.io/helm-charts> |
-| Version | 5.3.0 |
+| Version | 5.4.0 |
 | Image | `ghcr.io/druggeri/nut_exporter:3.3.0` |
 | Namespace | `monitoring` |
 | Metrics port | 9199 |

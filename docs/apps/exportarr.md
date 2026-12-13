@@ -6,7 +6,7 @@ Exportarr exports Prometheus metrics from Sonarr, Radarr, Prowlarr and Bazarr, s
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `app-template` 5.3.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
+| Helm chart | `app-template` 5.4.0 ([bjw-s](https://bjw-s-labs.github.io/helm-charts)) |
 | Image | `ghcr.io/onedr0p/exportarr` |
 | Namespace | `media` |
 | HTTPRoute | -- (internal only, scraped by Prometheus) |

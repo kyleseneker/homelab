@@ -8,7 +8,7 @@ Garage provides S3-compatible object storage within the cluster, in its own name
 |-------|-------|
 | Chart | `app-template` |
 | Repository | <https://bjw-s-labs.github.io/helm-charts> |
-| Version | 5.3.0 |
+| Version | 5.4.0 |
 | Image | `dxflrs/garage:v2.6.0` |
 | Namespace | `garage` (Pod Security `restricted`) |
 
