@@ -88,6 +88,14 @@
     replace: "\\1config_path = '/etc/containerd/certs.d'"
   notify: Restart containerd
 
+# The first-boot package upgrade has no way out until the apt proxy exists, and
+# holds apt until it gives up or succeeds through the proxy.
+- name: Wait for first boot to finish
+  ansible.builtin.command: cloud-init status --wait
+  register: drill_node_cloud_init
+  changed_when: false
+  failed_when: drill_node_cloud_init.rc not in [0, 2]
+
 - name: Send the restored KMS plugin through the fence's proxy
   tags:
     - drill_kms_proxy

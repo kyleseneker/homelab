@@ -158,8 +158,9 @@
     creates: "{{ drill_site_s3_credentials }}"
     executable: /bin/bash
   delegate_to: localhost
-  become: false
   run_once: true
+  vars:
+    ansible_become: false
 
 - name: Read the copy's credentials
   ansible.builtin.set_fact:

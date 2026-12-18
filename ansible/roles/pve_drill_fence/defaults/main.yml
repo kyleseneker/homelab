@@ -49,6 +49,8 @@ pve_drill_fence_proxy_hosts:
     - release-assets.githubusercontent.com
   packages:
     - archive.ubuntu.com
+    # The regional mirror the Ubuntu installer wrote into the template's sources.
+    - us.archive.ubuntu.com
     - security.ubuntu.com
     - download.docker.com
     - pkgs.k8s.io

@@ -253,7 +253,7 @@ drill-fence: ## Fence the drill bridge: forward proxy, registry caches and time 
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-fence.yml
 
 drill-fence-check: ## Prove the drill fence from a scratch address on its bridge
-	ssh root@$$(cd $(ANSIBLE_DIR) && grep ansible_host inventory/$(PVE_HOST)/hosts.yml | head -1 | awk '{print $$2}') /usr/local/sbin/drill-fence-check
+	ssh -i ~/.ssh/id_ed25519_homelab -o IdentitiesOnly=yes root@$$(cd $(ANSIBLE_DIR) && grep ansible_host inventory/$(PVE_HOST)/hosts.yml | head -1 | awk '{print $$2}') /usr/local/sbin/drill-fence-check
 
 drill-access: ## Configure the drill identity on Proxmox and check the template
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-access.yml

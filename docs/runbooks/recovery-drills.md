@@ -27,7 +27,7 @@ Drills rehearse the [disaster recovery](disaster-recovery.md) procedures on disp
 
 Rehearses [Lost Control-Plane Node](disaster-recovery.md#lost-control-plane-node) on one machine. It takes roughly ten to fifteen minutes from the first command to the API serving the restored data, most of it creating the machine and fitting it to the fence.
 
-1. `make drill-up` and `make drill-node`. Machines from production's template have no apt mirror to reach, so cloud-init's first-boot upgrade keeps trying for about six minutes in the background. Nothing in a drill waits for it.
+1. `make drill-up` and `make drill-node`. Cloud-init's first-boot upgrade has no way out until `drill-node` sets the apt proxy, so `drill-node` waits for it to finish before handing the machine over, about two minutes.
 2. Follow the procedure from its step 2, with these differences:
     - Step 3 copies through the host:
 
