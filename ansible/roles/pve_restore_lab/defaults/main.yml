@@ -1,5 +1,0 @@
----
-# Production's Packer template (ADR-037).
-pve_restore_lab_template_id: 9000
-pve_restore_lab_template_name: k8s-node-template
-pve_restore_lab_vm_ids: "{{ range(310, 320) | list }}"

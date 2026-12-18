@@ -46,7 +46,7 @@ jobs:
           terraform init -backend=false
           terraform validate
 
-      - working-directory: terraform/hosts/homelabrestore01
+      - working-directory: terraform/hosts/drills
         run: |
           terraform init -backend=false
           terraform validate

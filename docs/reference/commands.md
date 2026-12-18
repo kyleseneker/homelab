@@ -67,10 +67,10 @@ Drills build disposable machines behind the drill fence ([ADR-037](../decisions/
 |---------|-------------|
 | `make drill-fence` | Fence the drill bridge with the forward proxy, registry caches and time (apply `pve-firewall` first) |
 | `make drill-fence-check` | Prove the fence from a scratch address on its bridge |
-| `make lab-host` | Create the drill provisioning identity on Proxmox and check the template |
-| `make lab-permissions` | Restore the drill identity's scoped ACLs after deleting a VM |
-| `make lab-init` | Initialize the drill Terraform workspace (`terraform/hosts/homelabrestore01`) |
-| `make drill-up` | Create a drill's machines (`DRILL=control-plane`) |
+| `make drill-access` | Create the drill provisioning identity on Proxmox and check the template |
+| `make drill-permissions` | Restore the drill identity's VM permissions; Proxmox drops them with each deleted VM |
+| `make drill-init` | Initialize the drill Terraform workspace (`terraform/hosts/drills`) |
+| `make drill-up` | Restore the drill identity's permissions and create a drill's machines (`DRILL=control-plane`) |
 | `make drill-node` | Fit the drill machines to the fence (`TAGS=drill_kms_proxy` after restoring the KMS plugin) |
 | `make drill-ssh` | SSH to a drill machine through Proxmox (`DRILL_HOST=172.26.0.20`, optional `CMD`) |
 | `make drill-down` | Destroy every drill machine |

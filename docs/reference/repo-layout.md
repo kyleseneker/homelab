@@ -50,7 +50,7 @@ homelab/
 │   │   │   ├── providers.tf         # Provider config
 │   │   │   ├── versions.tf          # Version constraints and HCP Terraform workspace
 │   │   │   └── outputs.tf           # Terraform outputs
-│   │   └── homelabrestore01/        # Recovery drill machines (make drill-up)
+│   │   └── drills/                  # Recovery drill machines (make drill-up)
 │   └── aws/                         # KMS keys, offsite bucket and IAM users
 ├── ansible/
 │   ├── ansible.cfg                  # Ansible configuration
@@ -64,7 +64,7 @@ homelab/
 │   │   ├── containerd-upgrade.yml   # Rolling containerd upgrade
 │   │   ├── drill-fence.yml          # Drill fence on the Proxmox host
 │   │   ├── drill-node.yml           # Fit drill machines to the fence
-│   │   └── restore-lab-host.yml     # Drill provisioning identity (make lab-host)
+│   │   └── drill-access.yml         # Drill provisioning identity (make drill-access)
 │   ├── inventory/
 │   │   ├── homelabpve01/            # Proxmox host inventory + vaulted vars
 │   │   ├── homelabk8s01/            # K8s node inventory + cluster vars
@@ -97,7 +97,7 @@ homelab/
 │   │   ├── pve_guests_retry/        # Retry guest autostart when it fails
 │   │   ├── pve_coredump/            # Keep crash dumps (systemd-coredump)
 │   │   ├── pve_drill_fence/         # Drill bridge, its firewall, forward proxy, registry caches and time
-│   │   ├── pve_restore_lab/         # Drill provisioning identity and template check
+│   │   ├── pve_drill_access/        # Drill provisioning identity and template check
 │   │   ├── drill_node/              # Fit drill machines to the drill fence
 │   │   ├── pve_ups/                 # NUT server for the CyberPower UPS
 │   │   ├── pve_node_exporter/       # Host node-exporter and NVMe collector

@@ -11,7 +11,7 @@ The Proxmox host enforces [ADR-016](../decisions/016-vlan-segmentation.md#hyperv
 | Access-port NICs on the native VLAN | `proxmox-vm` module | `nic_vlan_id = 1` |
 | Cilium VXLAN accepted only from node addresses | `proxmox-vm` module | `firewall_vxlan_peers`, set from the cluster's node addresses; needs the VM firewall |
 
-The Ansible settings live in `ansible/inventory/homelabpve01/group_vars/all/vars.yml`. Drill machines get the same anti-spoofing filters from `terraform/hosts/homelabrestore01`, and the [drill fence](../infrastructure/drill-fence.md) isolates their bridge, `vmbr1`.
+The Ansible settings live in `ansible/inventory/homelabpve01/group_vars/all/vars.yml`. Drill machines get the same anti-spoofing filters from `terraform/hosts/drills`, and the [drill fence](../infrastructure/drill-fence.md) isolates their bridge, `vmbr1`.
 
 ## Before you start
 

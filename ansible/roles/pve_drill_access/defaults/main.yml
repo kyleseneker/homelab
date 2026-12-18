@@ -1,0 +1,5 @@
+---
+# Production's Packer template (ADR-037).
+pve_drill_access_template_id: 9000
+pve_drill_access_template_name: k8s-node-template
+pve_drill_access_vm_ids: "{{ range(310, 320) | list }}"

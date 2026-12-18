@@ -3,7 +3,7 @@ target_node      = "homelabpve01"
 
 # Production's Packer template (ADR-037).
 clone_template_id = 9000
-ssh_public_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOmaW09xCiEsBZzDCfoQMEDXOgDEle6VXfuVwmGkrcNR homelabrestore01"
+ssh_public_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOmaW09xCiEsBZzDCfoQMEDXOgDEle6VXfuVwmGkrcNR drill"
 
 bridge     = "vmbr1"
 gateway    = "172.26.0.1"

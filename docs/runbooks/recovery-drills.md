@@ -6,14 +6,15 @@ Drills rehearse the [disaster recovery](disaster-recovery.md) procedures on disp
 
 | Resource | Value |
 |----------|-------|
-| Terraform workspace | `kyleseneker/homelab-homelabrestore01`, one machine set per drill in `drills` |
+| Terraform workspace | `kyleseneker/homelab-drills`, one machine set per drill in `drills` |
 | Template | Production's Packer template, which has no NIC so the drill identity can clone it without rights on `vmbr0` |
 | VM IDs | 310 to 319 |
+| Proxmox identity | `drill@pve`, limited to those VMs, the template, `vmbr1`, VM storage and read-only node status; `make drill-access` creates it and its API token |
 | Drill addresses | `172.26.0.0/24` on `vmbr1`, from `172.26.0.20` |
 | Administrator | `drill`, key in `.lab/id_ed25519`, through the Proxmox host |
 | Ansible inventory | `ansible/inventory/drill`; its host names differ from production's, so the two never merge |
 
-`make drill-up DRILL=<name>` creates a drill's machines and `make drill-down` destroys them. Machines do not start with Proxmox. `make drill-node` fits them to the fence: production's address beside the drill address, containerd pulling through the registry caches, the host's time server and the apt proxy. It refuses any machine whose address and gateway are not the fence's.
+`make drill-up DRILL=<name>` creates a drill's machines and `make drill-down` destroys them. Proxmox removes a VM's permissions when the VM is deleted, so `make drill-up` restores the identity's permissions first. Machines do not start with Proxmox. `make drill-node` fits them to the fence: production's address beside the drill address, containerd pulling through the registry caches, the host's time server and the apt proxy. It refuses any machine whose address and gateway are not the fence's.
 
 ## Before a Drill
 

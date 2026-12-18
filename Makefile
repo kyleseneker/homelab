@@ -235,14 +235,14 @@ aws-apply: ## Provision AWS KMS key and IAM user for Vault auto-unseal
 # Recovery drills (ADR-037)
 # ---------------------------------------------------------------------------
 
-DRILL_TF_DIR := terraform/hosts/homelabrestore01
+DRILL_TF_DIR := terraform/hosts/drills
 DRILL        ?= control-plane
 DRILL_HOST   ?= 172.26.0.20
 DRILL_SSH    := ssh -i .lab/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=.lab/drill_known_hosts \
 	-o StrictHostKeyChecking=accept-new \
 	-o ProxyCommand="ssh -i ~/.ssh/id_ed25519_homelab -o IdentitiesOnly=yes -o BatchMode=yes -W %h:%p root@192.168.10.2"
 
-.PHONY: drill-fence drill-fence-check drill-up drill-node drill-ssh drill-down
+.PHONY: drill-fence drill-fence-check drill-access drill-permissions drill-init drill-up drill-node drill-ssh drill-down
 
 drill-fence: ## Fence the drill bridge: forward proxy, registry caches and time (apply pve-firewall first)
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-fence.yml
@@ -250,7 +250,16 @@ drill-fence: ## Fence the drill bridge: forward proxy, registry caches and time 
 drill-fence-check: ## Prove the drill fence from a scratch address on its bridge
 	ssh root@$$(cd $(ANSIBLE_DIR) && grep ansible_host inventory/$(PVE_HOST)/hosts.yml | head -1 | awk '{print $$2}') /usr/local/sbin/drill-fence-check
 
-drill-up: ## Create a drill's machines behind the fence (DRILL=control-plane)
+drill-access: ## Configure the drill identity on Proxmox and check the template
+	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-access.yml
+
+drill-permissions: ## Restore the drill identity's VM permissions, which Proxmox drops with each deleted VM
+	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-access.yml --tags drill_permissions
+
+drill-init: ## Initialize the drill Terraform workspace
+	terraform -chdir=$(DRILL_TF_DIR) init
+
+drill-up: drill-permissions ## Create a drill's machines behind the fence (DRILL=control-plane)
 	terraform -chdir=$(DRILL_TF_DIR) apply -var drill=$(DRILL)
 
 drill-node: ## Fit the drill machines to the fence (TAGS=drill_kms_proxy after restoring the KMS plugin)
@@ -262,18 +271,3 @@ drill-ssh: ## SSH to a drill machine through Proxmox (DRILL_HOST=172.26.0.20, op
 drill-down: ## Destroy every drill machine
 	terraform -chdir=$(DRILL_TF_DIR) apply -var drill=
 	rm -f .lab/drill_known_hosts
-
-# ---------------------------------------------------------------------------
-# Drill provisioning identity
-# ---------------------------------------------------------------------------
-
-.PHONY: lab-host lab-permissions lab-init
-
-lab-host: ## Configure the drill identity on Proxmox and check the template
-	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/restore-lab-host.yml
-
-lab-permissions: ## Restore the drill identity's ACLs after deleting a drill VM
-	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/restore-lab-host.yml --tags lab_permissions
-
-lab-init: ## Initialize the drill Terraform workspace
-	terraform -chdir=$(DRILL_TF_DIR) init

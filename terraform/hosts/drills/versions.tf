@@ -5,7 +5,7 @@ terraform {
     organization = "kyleseneker"
 
     workspaces {
-      name = "homelab-homelabrestore01"
+      name = "homelab-drills"
     }
   }
 

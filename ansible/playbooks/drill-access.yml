@@ -1,0 +1,6 @@
+---
+- name: Prepare the drill provisioning identity
+  hosts: homelabpve01
+  become: true
+  roles:
+    - pve_drill_access
