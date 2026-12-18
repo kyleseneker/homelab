@@ -30,6 +30,10 @@ spec:
           value: /etc/aws-encryption-provider/credentials
         - name: AWS_EC2_METADATA_DISABLED
           value: "true"
+{% for name, value in (k8s_proxy_env | default({})).items() %}
+        - name: {{ name }}
+          value: "{{ value }}"
+{% endfor %}
       # No liveness probe: both health endpoints call KMS, so an internet
       # outage would restart the plugin in a loop.
       securityContext:

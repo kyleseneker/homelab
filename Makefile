@@ -241,8 +241,13 @@ DRILL_HOST   ?= 172.26.0.20
 DRILL_SSH    := ssh -i .lab/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=.lab/drill_known_hosts \
 	-o StrictHostKeyChecking=accept-new \
 	-o ProxyCommand="ssh -i ~/.ssh/id_ed25519_homelab -o IdentitiesOnly=yes -o BatchMode=yes -W %h:%p root@192.168.10.2"
+DRILL_KUBECONFIG := $(CURDIR)/.lab/kubeconfig
+DRILL_COPY   := .lab/offsite-copy
+drill_aws     = env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
+	AWS_PROFILE=default AWS_CONFIG_FILE=/dev/null AWS_REGION=us-east-1 AWS_SHARED_CREDENTIALS_FILE=$(1) aws
 
-.PHONY: drill-fence drill-fence-check drill-access drill-permissions drill-init drill-up drill-node drill-ssh drill-down
+.PHONY: drill-fence drill-fence-check drill-access drill-permissions drill-init drill-up drill-node drill-ssh drill-down \
+	drill-cluster drill-tunnel drill-kubeconfig drill-gpu drill-bootstrap drill-copy
 
 drill-fence: ## Fence the drill bridge: forward proxy, registry caches and time (apply pve-firewall first)
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(PVE_HOST)/hosts.yml playbooks/drill-fence.yml
@@ -259,15 +264,43 @@ drill-permissions: ## Restore the drill identity's VM permissions, which Proxmox
 drill-init: ## Initialize the drill Terraform workspace
 	terraform -chdir=$(DRILL_TF_DIR) init
 
-drill-up: drill-permissions ## Create a drill's machines behind the fence (DRILL=control-plane)
+drill-up: drill-permissions ## Create a drill's machines behind the fence (DRILL=control-plane or rebuild)
 	terraform -chdir=$(DRILL_TF_DIR) apply -var drill=$(DRILL)
 
-drill-node: ## Fit the drill machines to the fence (TAGS=drill_kms_proxy after restoring the KMS plugin)
-	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/drill/hosts.yml playbooks/drill-node.yml $(if $(TAGS),--tags $(TAGS),)
+drill-node: ## Fit a drill's machines to the fence and start the site's stand-ins (TAGS=drill_kms_proxy after restoring the KMS plugin)
+	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/drill/$(DRILL).yml playbooks/drill-node.yml $(if $(TAGS),--tags $(TAGS),)
+
+drill-cluster: ## Build the rebuild drill's cluster with production's playbook
+	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/drill/rebuild.yml playbooks/k8s-cluster.yml
+
+drill-tunnel: ## Forward the drill's API server to localhost:16443 and its offsite bucket to :13900 (runs until stopped)
+	ssh -i ~/.ssh/id_ed25519_homelab -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -N \
+		-L 16443:172.26.0.20:6443 -L 13900:172.26.0.30:3900 root@192.168.10.2
+
+drill-kubeconfig: ## Copy the drill cluster's kubeconfig to .lab/kubeconfig, reached through drill-tunnel
+	umask 077 && $(DRILL_SSH) drill@172.26.0.20 'sudo cat /home/media/.kube/config' > $(DRILL_KUBECONFIG)
+	kubectl --kubeconfig $(DRILL_KUBECONFIG) config set-cluster kubernetes \
+		--server https://127.0.0.1:16443 --tls-server-name kubernetes
+
+drill-gpu: ## Stand in for production's iGPU on the drill's node-3
+	kubectl --kubeconfig $(DRILL_KUBECONFIG) label node homelabk8s01-node-3 gpu=intel --overwrite
+	kubectl --kubeconfig $(DRILL_KUBECONFIG) patch node homelabk8s01-node-3 --subresource=status --type=json \
+		-p '[{"op": "add", "path": "/status/capacity/gpu.intel.com~1i915", "value": "5"}]'
+
+drill-bootstrap: ## Install Argo CD and the drill overlay's self-managing Applications
+	kubectl --kubeconfig $(DRILL_KUBECONFIG) apply -k k8s/drills/argocd/ --server-side --force-conflicts
+	kubectl --kubeconfig $(DRILL_KUBECONFIG) -n argocd wait --for=condition=available deployment/argocd-server --timeout=300s
+	kubectl --kubeconfig $(DRILL_KUBECONFIG) apply -k k8s/drills/bootstrap/ --server-side --force-conflicts
+
+drill-copy: ## Copy the Velero offsite backups with the read-only drill user, then onto the site's bucket through drill-tunnel
+	$(call drill_aws,.lab/recovery-credentials/drill-reader.credentials) s3 sync \
+		s3://velero-offsite-homelab/velero/ $(DRILL_COPY)/velero/
+	$(call drill_aws,.lab/drill-site-s3.credentials) s3 sync --endpoint-url http://127.0.0.1:13900 \
+		$(DRILL_COPY)/ s3://velero-offsite-homelab/
 
 drill-ssh: ## SSH to a drill machine through Proxmox (DRILL_HOST=172.26.0.20, optional CMD)
 	$(DRILL_SSH) drill@$(DRILL_HOST) $(if $(CMD),'$(CMD)')
 
-drill-down: ## Destroy every drill machine
+drill-down: ## Destroy every drill machine and its local copies
 	terraform -chdir=$(DRILL_TF_DIR) apply -var drill=
-	rm -f .lab/drill_known_hosts
+	rm -rf .lab/drill_known_hosts .lab/drill-site-s3.credentials $(DRILL_KUBECONFIG) $(DRILL_COPY)

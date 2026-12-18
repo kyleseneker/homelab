@@ -1,0 +1,80 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Production's ApplicationSet and self-managing Applications for a drill
+# cluster (ADR-037). Each Helm app also reads k8s/drills/values/<app>.yml when
+# one exists; tests/test_drill_overlay.py keeps this template in step with
+# production's.
+resources:
+  - ../../bootstrap/applicationsets
+  - fence-application.yml
+patches:
+  - target:
+      kind: ApplicationSet
+      name: cluster-apps
+    patch: |
+      - op: replace
+        path: /spec/templatePatch
+        value: |
+          {{- if hasKey . "annotations" }}
+          metadata:
+            annotations:
+              {{- range $k, $v := .annotations }}
+              {{ $k }}: {{ $v | quote }}
+              {{- end }}
+          {{- end }}
+          spec:
+            {{- if eq .sourceType "helm" }}
+            source:
+            sources:
+              - repoURL: {{ .chartRepo | quote }}
+                chart: {{ .chartName | quote }}
+                targetRevision: {{ .chartVersion | quote }}
+                helm:
+                  ignoreMissingValueFiles: true
+                  valueFiles:
+                    - "$values/{{ .path.path }}/values.yml"
+                    - "$values/k8s/drills/values/{{ .appName }}.yml"
+              - repoURL: https://github.com/kyleseneker/homelab.git
+                targetRevision: HEAD
+                ref: values
+              {{- if .hasResources }}
+              - repoURL: https://github.com/kyleseneker/homelab.git
+                targetRevision: HEAD
+                path: {{ .path.path | quote }}
+              {{- end }}
+            {{- else }}
+            source:
+              repoURL: https://github.com/kyleseneker/homelab.git
+              targetRevision: HEAD
+              path: {{ .gitPath | quote }}
+            {{- end }}
+            destination:
+              namespace: {{ .namespace | quote }}
+            syncPolicy:
+              syncOptions:
+                {{- range .syncOptions }}
+                - {{ . }}
+                {{- end }}
+                {{- if .createNamespace }}
+                - CreateNamespace=true
+                {{- end }}
+              retry:
+                limit: 10
+                backoff:
+                  duration: 10s
+                  maxDuration: 3m
+                  factor: 2
+  - target:
+      kind: Application
+      name: argocd
+    patch: |
+      - op: replace
+        path: /spec/source/path
+        value: k8s/drills/argocd
+  - target:
+      kind: Application
+      name: cluster-apps
+    patch: |
+      - op: replace
+        path: /spec/source/path
+        value: k8s/drills/bootstrap

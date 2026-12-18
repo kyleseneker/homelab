@@ -1,0 +1,52 @@
+# Egress production's policies have no reason to allow: the drill fence's
+# proxy for the clients pointed at it, and the stand-in offsite bucket
+# (ADR-037).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: drill-argocd-repo-server
+  namespace: argocd
+spec:
+  description: "Git and charts through the drill fence's proxy"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-repo-server
+  egress:
+    - toCIDR:
+        - 172.26.0.1/32
+      toPorts:
+        - ports:
+            - port: "3129"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: drill-vault
+  namespace: vault
+spec:
+  description: "KMS through the drill fence's proxy"
+  endpointSelector: {}
+  egress:
+    - toCIDR:
+        - 172.26.0.1/32
+      toPorts:
+        - ports:
+            - port: "3129"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: drill-backups
+  namespace: backups
+spec:
+  description: "The stand-in offsite bucket"
+  endpointSelector: {}
+  egress:
+    - toCIDR:
+        - 172.26.0.30/32
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP

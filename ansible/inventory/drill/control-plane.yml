@@ -1,5 +1,5 @@
 ---
-# Drill machines on the fenced bridge (ADR-037). Terraform names each VM after
+# The control-plane drill's machine (ADR-037). Terraform names each VM after
 # the production node it stands in for; the names here stay distinct so this
 # inventory never merges with production's.
 all:
@@ -8,4 +8,5 @@ all:
       hosts:
         drill-node-1:
           ansible_host: 172.26.0.20
-          drill_node_identity_address: 192.168.10.50/24
+          drill_node_identity_addresses:
+            - 192.168.10.50/24

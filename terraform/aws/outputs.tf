@@ -97,3 +97,14 @@ output "restore_test_secret_access_key" {
   value       = aws_iam_access_key.restore_test.secret
   sensitive   = true
 }
+
+output "drill_reader_access_key_id" {
+  description = "Access key ID for the read-only recovery drill user"
+  value       = aws_iam_access_key.drill_reader.id
+}
+
+output "drill_reader_secret_access_key" {
+  description = "Secret access key for the read-only recovery drill user"
+  value       = aws_iam_access_key.drill_reader.secret
+  sensitive   = true
+}

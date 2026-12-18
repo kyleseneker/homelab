@@ -1,0 +1,41 @@
+---
+# The rebuild drill's machines (ADR-037), in production's groups so its cluster
+# playbook builds them. Host names stay distinct from production's so the
+# inventories never merge; k8s_node_name carries the production node name.
+all:
+  children:
+    drill:
+      children:
+        k8s_cluster:
+          children:
+            control_plane:
+              hosts:
+                drill-node-1:
+                  ansible_host: 172.26.0.20
+                  k8s_node_name: homelabk8s01-node-1
+                  k8s_node_address: 192.168.10.50
+                  drill_node_identity_addresses:
+                    - 192.168.10.50/24
+            workers:
+              hosts:
+                drill-node-2:
+                  ansible_host: 172.26.0.21
+                  k8s_node_name: homelabk8s01-node-2
+                  k8s_node_address: 192.168.10.51
+                  drill_node_identity_addresses:
+                    - 192.168.10.51/24
+                drill-node-3:
+                  ansible_host: 172.26.0.22
+                  k8s_node_name: homelabk8s01-node-3
+                  k8s_node_address: 192.168.10.52
+                  drill_node_identity_addresses:
+                    - 192.168.10.52/24
+        # No drill machine has the iGPU.
+        gpu:
+        site:
+          hosts:
+            drill-site:
+              ansible_host: 172.26.0.30
+              drill_node_identity_addresses:
+                - 192.168.10.10/24
+                - 192.168.10.1/24

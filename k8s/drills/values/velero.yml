@@ -1,0 +1,27 @@
+# The offsite location reads the copy on the stand-in bucket, never S3 (ADR-037).
+# Helm replaces lists whole, so the local location is repeated unchanged.
+configuration:
+  backupStorageLocation:
+    - name: offsite
+      provider: aws
+      bucket: velero-offsite-homelab
+      prefix: velero
+      accessMode: ReadOnly
+      credential:
+        name: drill-offsite-copy
+        key: cloud
+      config:
+        region: us-east-1
+        s3ForcePathStyle: 'true'
+        s3Url: http://172.26.0.30:3900
+    - name: local
+      provider: aws
+      bucket: velero
+      default: true
+      credential:
+        name: velero-local-credentials
+        key: cloud
+      config:
+        region: garage
+        s3ForcePathStyle: 'true'
+        s3Url: http://garage.garage.svc.cluster.local:3900

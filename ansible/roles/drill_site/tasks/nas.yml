@@ -1,0 +1,25 @@
+---
+- name: Install the NFS server
+  ansible.builtin.apt:
+    name: nfs-kernel-server
+    update_cache: true
+
+- name: Create production's share with the NAS ownership
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ drill_site_nas_owner }}"
+    group: "{{ drill_site_nas_group }}"
+    mode: "0775"
+  loop:
+    - "{{ nfs_nas_export_path }}"
+    - "{{ nfs_nas_export_path }}/library"
+
+- name: Export the share to production's node addresses
+  ansible.builtin.copy:
+    dest: /etc/exports
+    content: >
+      {{ nfs_nas_export_path }}
+      {%- for client in drill_site_nas_clients %} {{ client }}(rw,sync,no_subtree_check,no_root_squash){% endfor %}
+    mode: "0644"
+  notify: Export the NAS share

@@ -2,8 +2,8 @@
 drill_node_fence: 172.26.0.1
 drill_node_proxy: "http://{{ drill_node_fence }}:3129"
 
-# Production's address for this node, added beside the drill address.
-drill_node_identity_address: ""
+# Production's addresses for this machine, added beside the drill address.
+drill_node_identity_addresses: []
 
 # The fence's cache port for each registry, as in pve_drill_fence_registries.
 drill_node_registries:

@@ -1,0 +1,24 @@
+---
+# Production's definition, read so the stand-ins follow it (ADR-037).
+drill_site_cluster_dir: "{{ playbook_dir }}/../../k8s/clusters/homelabk8s01"
+drill_site_gateway_address: >-
+  {{ (lookup('file', drill_site_cluster_dir ~ '/infrastructure/gateway/gateway.yml') | from_yaml).spec.addresses[0].value }}
+drill_site_garage_image: >-
+  {%- set image = (lookup('file', drill_site_cluster_dir ~ '/infrastructure/garage/values.yml') | from_yaml).controllers.main.containers.main.image -%}
+  docker.io/{{ image.repository }}:{{ image.tag }}
+
+# The gateway's DNS for production's names.
+drill_site_dns_address: 192.168.10.1
+drill_site_dns_domain: home.seneker.io
+
+# The NAS user and group that own production's shares.
+drill_site_nas_owner: 977
+drill_site_nas_group: 988
+# Production's NAS exports the share only to the node addresses.
+drill_site_nas_clients: "{{ groups['k8s_cluster'] | map('extract', hostvars, 'k8s_node_address') | list }}"
+
+# The offsite bucket, with the region Velero's offsite location signs for.
+drill_site_s3_bucket: velero-offsite-homelab
+drill_site_s3_region: us-east-1
+drill_site_s3_capacity: "{{ 40 * 10**9 }}"
+drill_site_s3_credentials: "{{ inventory_dir }}/../../../.lab/drill-site-s3.credentials"

@@ -70,10 +70,16 @@ Drills build disposable machines behind the drill fence ([ADR-037](../decisions/
 | `make drill-access` | Create the drill provisioning identity on Proxmox and check the template |
 | `make drill-permissions` | Restore the drill identity's VM permissions; Proxmox drops them with each deleted VM |
 | `make drill-init` | Initialize the drill Terraform workspace (`terraform/hosts/drills`) |
-| `make drill-up` | Restore the drill identity's permissions and create a drill's machines (`DRILL=control-plane`) |
-| `make drill-node` | Fit the drill machines to the fence (`TAGS=drill_kms_proxy` after restoring the KMS plugin) |
+| `make drill-up` | Restore the drill identity's permissions and create a drill's machines (`DRILL=control-plane` or `rebuild`) |
+| `make drill-node` | Fit a drill's machines to the fence and start the site machine's stand-ins (`DRILL`; `TAGS=drill_kms_proxy` after restoring the KMS plugin) |
+| `make drill-cluster` | Build the rebuild drill's cluster with production's cluster playbook |
+| `make drill-tunnel` | Forward the drill's API server to `localhost:16443` and its stand-in bucket to `:13900` until stopped |
+| `make drill-kubeconfig` | Copy the drill cluster's kubeconfig to `.lab/kubeconfig`, reached through `drill-tunnel` |
+| `make drill-gpu` | Stand in for production's iGPU on the drill's node-3 |
+| `make drill-bootstrap` | Install Argo CD and production's ApplicationSet with the drill overlay |
+| `make drill-copy` | Copy the Velero offsite backups with the read-only drill user onto the stand-in bucket |
 | `make drill-ssh` | SSH to a drill machine through Proxmox (`DRILL_HOST=172.26.0.20`, optional `CMD`) |
-| `make drill-down` | Destroy every drill machine |
+| `make drill-down` | Destroy every drill machine and the drill's local copies |
 
 ## Validation
 

@@ -1,0 +1,24 @@
+---
+# Written before the package, whose first start would otherwise bind every
+# address and collide with systemd-resolved.
+- name: Create the dnsmasq configuration directory
+  ansible.builtin.file:
+    path: /etc/dnsmasq.d
+    state: directory
+    mode: "0755"
+
+- name: Answer production's names with the drill Gateway, and nothing else
+  ansible.builtin.copy:
+    dest: /etc/dnsmasq.d/drill.conf
+    content: |
+      listen-address={{ drill_site_dns_address }}
+      bind-interfaces
+      no-resolv
+      no-hosts
+      address=/{{ drill_site_dns_domain }}/{{ drill_site_gateway_address }}
+    mode: "0644"
+  notify: Restart dnsmasq
+
+- name: Install dnsmasq
+  ansible.builtin.apt:
+    name: dnsmasq

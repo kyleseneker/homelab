@@ -7,3 +7,9 @@ ansible_ssh_common_args: >-
   -o IdentitiesOnly=yes
   -o UserKnownHostsFile={{ inventory_dir }}/../../../.lab/drill_known_hosts
   -o ProxyCommand="ssh -i ~/.ssh/id_ed25519_homelab -o IdentitiesOnly=yes -o BatchMode=yes -W %h:%p root@192.168.10.2"
+
+# Production's roles send their downloads and the KMS plugin through the
+# fence's proxy (ADR-037).
+k8s_proxy_env:
+  HTTPS_PROXY: http://172.26.0.1:3129
+  NO_PROXY: 127.0.0.1,localhost,.svc,.cluster.local,10.0.0.0/8,172.26.0.0/24,192.168.10.0/24

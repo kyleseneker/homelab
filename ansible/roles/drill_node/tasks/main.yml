@@ -14,24 +14,34 @@
     path: /run/systemd/network/10-netplan-{{ ansible_default_ipv4.interface }}.network
   register: drill_node_network_file
   failed_when: not drill_node_network_file.stat.exists
-  when: drill_node_identity_address | length > 0
+  when: drill_node_identity_addresses | length > 0
 
 - name: Create the drill NIC's network drop-in directory
   ansible.builtin.file:
     path: /etc/systemd/network/10-netplan-{{ ansible_default_ipv4.interface }}.network.d
     state: directory
     mode: "0755"
-  when: drill_node_identity_address | length > 0
+  when: drill_node_identity_addresses | length > 0
 
-- name: Add production's address to the drill NIC
+- name: Add production's addresses to the drill NIC
   ansible.builtin.copy:
     dest: /etc/systemd/network/10-netplan-{{ ansible_default_ipv4.interface }}.network.d/drill-identity.conf
     content: |
       [Network]
-      Address={{ drill_node_identity_address }}
+      {% for address in drill_node_identity_addresses %}
+      Address={{ address }}
+      {% endfor %}
     mode: "0644"
-  when: drill_node_identity_address | length > 0
+  when: drill_node_identity_addresses | length > 0
   notify: Reconfigure drill NIC
+
+# With two addresses on its NIC the kubelet could register either.
+- name: Register the node with production's address
+  ansible.builtin.replace:
+    path: /etc/default/kubelet
+    regexp: '^(KUBELET_EXTRA_ARGS=.*?)(?: --node-ip=\S+)?$'
+    replace: '\1 --node-ip={{ k8s_node_address }}'
+  when: k8s_node_address is defined
 
 - name: Create the timesyncd drop-in directory
   ansible.builtin.file:

@@ -342,6 +342,57 @@ resource "aws_iam_user_policy_attachment" "restore_test_unseal" {
   policy_arn = aws_iam_policy.vault_unseal.arn
 }
 
+# Recovery drills copy the offsite backups out with this user, which can only read
+# them (ADR-037).
+resource "aws_iam_user" "drill_reader" {
+  name = "drill-reader-${var.environment}"
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_iam_access_key" "drill_reader" {
+  user = aws_iam_user.drill_reader.name
+}
+
+data "aws_iam_policy_document" "drill_reader" {
+  statement {
+    sid       = "ListBackupPrefixes"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.velero_offsite.arn]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["velero/*", "vault-raft-snapshots/*"]
+    }
+  }
+
+  statement {
+    sid     = "ReadBackups"
+    effect  = "Allow"
+    actions = ["s3:GetObject"]
+    resources = [
+      "${aws_s3_bucket.velero_offsite.arn}/velero/*",
+      "${aws_s3_bucket.velero_offsite.arn}/vault-raft-snapshots/*",
+    ]
+  }
+}
+
+resource "aws_iam_policy" "drill_reader" {
+  name        = "drill-reader-${var.environment}"
+  description = "Read-only access to the Velero and Vault offsite backups for recovery drills"
+  policy      = data.aws_iam_policy_document.drill_reader.json
+}
+
+resource "aws_iam_user_policy_attachment" "drill_reader" {
+  user       = aws_iam_user.drill_reader.name
+  policy_arn = aws_iam_policy.drill_reader.arn
+}
+
 # Household domain, registered through the Route 53 console and adopted here.
 # Terraform never registers or deletes it: destroy only removes it from state.
 resource "aws_route53domains_registered_domain" "household" {

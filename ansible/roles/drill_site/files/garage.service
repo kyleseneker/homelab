@@ -1,0 +1,14 @@
+[Unit]
+Description=Garage, standing in for the offsite bucket during a drill
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/garage.env
+ExecStart=/usr/local/bin/garage -c /etc/garage.toml server
+DynamicUser=yes
+StateDirectory=garage
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

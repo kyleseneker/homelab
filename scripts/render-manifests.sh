@@ -46,18 +46,26 @@ while IFS= read -r cfg; do
     else
       chart_args=("oci://${repo}/${name}")
     fi
-    if out=$(helm template "$app" "${chart_args[@]}" --version "$ver" \
-               --namespace "$ns" --kube-version "$kube_version" --include-crds \
-               --api-versions monitoring.coreos.com/v1 --api-versions monitoring.coreos.com/v1/ServiceMonitor \
-               --api-versions gateway.networking.k8s.io/v1 --api-versions gateway.networking.k8s.io/v1/HTTPRoute \
-               -f "$dir/values.yml" 2>"$work/tool.log"); then
-      rendered=$((rendered+1))
-      printf '%s\n' "$out" > "$work/rendered-$rendered.yml"
-    else
-      echo "  FAIL $app -- helm template failed"
-      { printf '%s\n' "$out"; cat "$work/tool.log"; } | tail -5 | sed 's/^/        /'
-      fail=$((fail+1))
-    fi
+    value_sets=("$dir/values.yml")
+    drill_values="k8s/drills/values/$app.yml"
+    [ -f "$drill_values" ] && value_sets+=("$dir/values.yml,$drill_values")
+    for value_set in "${value_sets[@]}"; do
+      value_args=()
+      IFS=, read -ra value_files <<< "$value_set"
+      for f in "${value_files[@]}"; do value_args+=(-f "$f"); done
+      if out=$(helm template "$app" "${chart_args[@]}" --version "$ver" \
+                 --namespace "$ns" --kube-version "$kube_version" --include-crds \
+                 --api-versions monitoring.coreos.com/v1 --api-versions monitoring.coreos.com/v1/ServiceMonitor \
+                 --api-versions gateway.networking.k8s.io/v1 --api-versions gateway.networking.k8s.io/v1/HTTPRoute \
+                 "${value_args[@]}" 2>"$work/tool.log"); then
+        rendered=$((rendered+1))
+        printf '%s\n' "$out" > "$work/rendered-$rendered.yml"
+      else
+        echo "  FAIL $app -- helm template failed with ${value_set//,/ + }"
+        { printf '%s\n' "$out"; cat "$work/tool.log"; } | tail -5 | sed 's/^/        /'
+        fail=$((fail+1))
+      fi
+    done
   else
     path="$(val "$cfg" gitPath)"
     if [ -z "$path" ]; then
@@ -121,6 +129,7 @@ else
       -ignore-filename-pattern '.*kustomization\.(yml|yaml)$' \
       -ignore-filename-pattern '.*config\.yml$' \
       -ignore-filename-pattern '.*values\.yml$' \
+      -ignore-filename-pattern '.*/drills/values/.*' \
       -ignore-filename-pattern '.*slack-app-manifest\.json$' \
       -ignore-filename-pattern '.*/restore-test/scripts/expected_failures\.json$' \
       -summary k8s/ "$work/"; then

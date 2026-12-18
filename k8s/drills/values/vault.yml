@@ -1,0 +1,5 @@
+# KMS through the drill fence's proxy (ADR-037).
+server:
+  extraEnvironmentVars:
+    HTTPS_PROXY: http://172.26.0.1:3129
+    NO_PROXY: 127.0.0.1,localhost,.svc,.cluster.local,10.0.0.0/8

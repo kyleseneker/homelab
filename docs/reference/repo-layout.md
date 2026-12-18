@@ -63,12 +63,12 @@ homelab/
 │   │   ├── k8s-upgrade.yml          # One Kubernetes minor upgrade, node by node
 │   │   ├── containerd-upgrade.yml   # Rolling containerd upgrade
 │   │   ├── drill-fence.yml          # Drill fence on the Proxmox host
-│   │   ├── drill-node.yml           # Fit drill machines to the fence
+│   │   ├── drill-node.yml           # Fit drill machines to the fence and start the site's stand-ins
 │   │   └── drill-access.yml         # Drill provisioning identity (make drill-access)
 │   ├── inventory/
 │   │   ├── homelabpve01/            # Proxmox host inventory + vaulted vars
 │   │   ├── homelabk8s01/            # K8s node inventory + cluster vars
-│   │   └── drill/                   # Recovery drill machines
+│   │   └── drill/                   # Recovery drill machines, one inventory per drill
 │   ├── roles/
 │   │   ├── base/                    # Common node setup
 │   │   ├── igpu/                    # Intel iGPU driver setup
@@ -99,6 +99,7 @@ homelab/
 │   │   ├── pve_drill_fence/         # Drill bridge, its firewall, forward proxy, registry caches and time
 │   │   ├── pve_drill_access/        # Drill provisioning identity and template check
 │   │   ├── drill_node/              # Fit drill machines to the drill fence
+│   │   ├── drill_site/              # Stand-ins for the NAS, the gateway's DNS and the offsite bucket
 │   │   ├── pve_ups/                 # NUT server for the CyberPower UPS
 │   │   ├── pve_node_exporter/       # Host node-exporter and NVMe collector
 │   │   ├── pve_disable_ksm/         # Disable KSM (ksmd oops wedges guests)
@@ -110,6 +111,7 @@ homelab/
 │   ├── bootstrap/                   # Applied by make k8s-bootstrap, then reconciled by Argo CD
 │   │   ├── argocd/                  # Argo CD installation overlay and HTTPRoute
 │   │   └── applicationsets/         # Root ApplicationSet and the two self-managing Applications
+│   ├── drills/                      # Overlay for drill clusters: bootstrap, Argo CD, fence egress and values
 │   ├── components/
 │   │   ├── argocd/                  # Pinned upstream Argo CD install
 │   │   ├── gateway-api/             # Gateway API CRDs

@@ -38,6 +38,7 @@ def export(outputs, destination):
         'vault-kms.env': ''.join(k + '=' + v + '\n' for k, v in kms.items()),
         'velero-offsite.credentials': credentials('velero_offsite'),
         'etcd-encryption.credentials': credentials('etcd_encryption'),
+        'drill-reader.credentials': credentials('drill_reader'),
         'metadata.json': json.dumps(metadata, indent=2) + '\n',
     }
     # Validate everything before creating files; never overwrite an existing export.

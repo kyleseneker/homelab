@@ -94,6 +94,7 @@
   args:
     creates: /usr/local/bin/cilium
     executable: /bin/bash
+  environment: "{{ k8s_proxy_env | default({}) }}"
 
 - name: Wait for the API server after initialization or a node reboot
   ansible.builtin.command: >-
@@ -149,10 +150,9 @@
   ansible.builtin.command: >
     cilium install --version {{ k8s_control_plane_cilium_version }}
     --values /etc/kubernetes/cilium-values.yml
-    --set k8sServiceHost={{ ansible_host }}
+    --set k8sServiceHost={{ k8s_node_address | default(ansible_host) }}
     --set k8sServicePort=6443
-  environment:
-    KUBECONFIG: /etc/kubernetes/admin.conf
+  environment: "{{ {'KUBECONFIG': '/etc/kubernetes/admin.conf'} | combine(k8s_proxy_env | default({})) }}"
   register: k8s_control_plane_cilium_install
   changed_when: true
   when: k8s_control_plane_cilium_release.stdout | length == 0

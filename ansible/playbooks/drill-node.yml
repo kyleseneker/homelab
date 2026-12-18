@@ -15,3 +15,9 @@
         - always
   roles:
     - drill_node
+
+- name: Stand in for the NAS, the gateway's DNS and the offsite bucket (ADR-037)
+  hosts: site
+  become: true
+  roles:
+    - drill_site

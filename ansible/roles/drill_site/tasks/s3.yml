@@ -1,0 +1,208 @@
+---
+- name: Check for the Garage binary
+  ansible.builtin.stat:
+    path: /usr/local/bin/garage
+  register: drill_site_garage_binary
+
+- name: Take Garage from production's image through the registry cache
+  when: not drill_site_garage_binary.stat.exists
+  block:
+    - name: Pull production's Garage image
+      ansible.builtin.command: >-
+        ctr -n drill-site images pull --hosts-dir /etc/containerd/certs.d {{ drill_site_garage_image }}
+      changed_when: true
+
+    - name: Create the image mount point
+      ansible.builtin.file:
+        path: /mnt/garage-image
+        state: directory
+        mode: "0755"
+
+    - name: Mount the image
+      ansible.builtin.command: ctr -n drill-site images mount {{ drill_site_garage_image }} /mnt/garage-image
+      changed_when: true
+
+    - name: Install the Garage binary
+      ansible.builtin.copy:
+        src: /mnt/garage-image/garage
+        dest: /usr/local/bin/garage
+        remote_src: true
+        mode: "0755"
+  always:
+    - name: Unmount the image
+      ansible.builtin.command: ctr -n drill-site images unmount /mnt/garage-image
+      changed_when: true
+      failed_when: false
+
+- name: Create Garage's secrets
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    printf 'GARAGE_RPC_SECRET=%s\nGARAGE_ADMIN_TOKEN=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > /etc/garage.env
+  args:
+    creates: /etc/garage.env
+    executable: /bin/bash
+
+- name: Configure Garage
+  ansible.builtin.template:
+    src: garage.toml.j2
+    dest: /etc/garage.toml
+    mode: "0644"
+  notify: Restart Garage
+
+- name: Install the Garage service
+  ansible.builtin.copy:
+    src: garage.service
+    dest: /etc/systemd/system/garage.service
+    mode: "0644"
+  notify: Restart Garage
+
+- name: Start Garage
+  ansible.builtin.systemd_service:
+    name: garage
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Apply Garage changes before configuring it
+  ansible.builtin.meta: flush_handlers
+
+- name: Read Garage's admin token
+  ansible.builtin.slurp:
+    src: /etc/garage.env
+  register: drill_site_garage_env
+  no_log: true
+
+- name: Keep the admin token for the API calls
+  ansible.builtin.set_fact:
+    drill_site_garage_token: "{{ drill_site_garage_env.content | b64decode | regex_search('GARAGE_ADMIN_TOKEN=(\\S+)', '\\1') | first }}"
+  no_log: true
+
+- name: Wait for Garage's admin API
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3903/v2/GetClusterStatus
+    headers:
+      Authorization: Bearer {{ drill_site_garage_token }}
+  register: drill_site_garage_status
+  retries: 30
+  delay: 2
+  until: drill_site_garage_status.status == 200
+  no_log: true
+
+- name: Give the node its storage role
+  when: drill_site_garage_status.json.nodes[0].role is none
+  block:
+    - name: Stage the layout
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3903/v2/UpdateClusterLayout
+        method: POST
+        headers:
+          Authorization: Bearer {{ drill_site_garage_token }}
+        body_format: json
+        body:
+          roles:
+            - id: "{{ drill_site_garage_status.json.nodes[0].id }}"
+              zone: drill
+              capacity: "{{ drill_site_s3_capacity | int }}"
+              tags: []
+      no_log: true
+
+    - name: Read the staged layout
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3903/v2/GetClusterLayout
+        headers:
+          Authorization: Bearer {{ drill_site_garage_token }}
+      register: drill_site_garage_layout
+      no_log: true
+
+    - name: Apply the layout
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3903/v2/ApplyClusterLayout
+        method: POST
+        headers:
+          Authorization: Bearer {{ drill_site_garage_token }}
+        body_format: json
+        body:
+          version: "{{ drill_site_garage_layout.json.version + 1 }}"
+      no_log: true
+
+- name: Look up the bucket
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3903/v2/GetBucketInfo?globalAlias={{ drill_site_s3_bucket }}
+    headers:
+      Authorization: Bearer {{ drill_site_garage_token }}
+    status_code: [200, 400, 404]
+  register: drill_site_bucket
+  no_log: true
+
+- name: Create the bucket
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3903/v2/CreateBucket
+    method: POST
+    headers:
+      Authorization: Bearer {{ drill_site_garage_token }}
+    body_format: json
+    body:
+      globalAlias: "{{ drill_site_s3_bucket }}"
+  register: drill_site_bucket_created
+  when: drill_site_bucket.status != 200
+  no_log: true
+
+- name: Create the copy's credentials outside the repository
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    printf '[default]\naws_access_key_id = GK%s\naws_secret_access_key = %s\n' \
+      "$(openssl rand -hex 12)" "$(openssl rand -hex 32)" > {{ drill_site_s3_credentials | quote }}
+  args:
+    creates: "{{ drill_site_s3_credentials }}"
+    executable: /bin/bash
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Read the copy's credentials
+  ansible.builtin.set_fact:
+    drill_site_key_id: "{{ lookup('ansible.builtin.ini', 'aws_access_key_id', section='default', file=drill_site_s3_credentials) }}"
+    drill_site_key_secret: "{{ lookup('ansible.builtin.ini', 'aws_secret_access_key', section='default', file=drill_site_s3_credentials) }}"
+  no_log: true
+
+- name: Look up the key
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3903/v2/GetKeyInfo?id={{ drill_site_key_id }}
+    headers:
+      Authorization: Bearer {{ drill_site_garage_token }}
+    status_code: [200, 400, 404]
+  register: drill_site_key
+  no_log: true
+
+- name: Import the key
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3903/v2/ImportKey
+    method: POST
+    headers:
+      Authorization: Bearer {{ drill_site_garage_token }}
+    body_format: json
+    body:
+      accessKeyId: "{{ drill_site_key_id }}"
+      secretAccessKey: "{{ drill_site_key_secret }}"
+      name: drill
+  when: drill_site_key.status != 200
+  no_log: true
+
+- name: Let the key read and write the bucket
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3903/v2/AllowBucketKey
+    method: POST
+    headers:
+      Authorization: Bearer {{ drill_site_garage_token }}
+    body_format: json
+    body:
+      bucketId: "{{ (drill_site_bucket.json if drill_site_bucket.status == 200 else drill_site_bucket_created.json).id }}"
+      accessKeyId: "{{ drill_site_key_id }}"
+      permissions:
+        read: true
+        write: true
+        owner: false
+  changed_when: false
+  no_log: true

@@ -12,15 +12,16 @@ Drills rehearse the [disaster recovery](disaster-recovery.md) procedures on disp
 | Proxmox identity | `drill@pve`, limited to those VMs, the template, `vmbr1`, VM storage and read-only node status; `make drill-access` creates it and its API token |
 | Drill addresses | `172.26.0.0/24` on `vmbr1`, from `172.26.0.20` |
 | Administrator | `drill`, key in `.lab/id_ed25519`, through the Proxmox host |
-| Ansible inventory | `ansible/inventory/drill`; its host names differ from production's, so the two never merge |
+| Ansible inventory | `ansible/inventory/drill/<drill>.yml`; host names differ from production's, so the two never merge |
+| Site machine | `drill-site` in the rebuild drill, at `172.26.0.30` with the NAS's address `192.168.10.10` and the gateway's `192.168.10.1` |
 
-`make drill-up DRILL=<name>` creates a drill's machines and `make drill-down` destroys them. Proxmox removes a VM's permissions when the VM is deleted, so `make drill-up` restores the identity's permissions first. Machines do not start with Proxmox. `make drill-node` fits them to the fence: production's address beside the drill address, containerd pulling through the registry caches, the host's time server and the apt proxy. It refuses any machine whose address and gateway are not the fence's.
+`make drill-up DRILL=<name>` creates a drill's machines and `make drill-down` destroys them. Proxmox removes a VM's permissions when the VM is deleted, so `make drill-up` restores the identity's permissions first. Machines do not start with Proxmox. `make drill-node DRILL=<name>` fits them to the fence: production's address beside the drill address, the kubelet registering with production's address, containerd pulling through the registry caches, the host's time server and the apt proxy. It refuses any machine whose address and gateway are not the fence's.
 
 ## Before a Drill
 
 1. `make drill-fence-check` passes.
 2. A drill machine takes memory that production's VMs already hold, so the host runs above 90% during a drill. Silence `HighNodeMemory` for the host for the drill's length.
-3. [Export the AWS credentials](disaster-recovery.md#recover-aws-credentials-from-hcp-terraform) to `.lab/recovery-credentials`, as an outage would need.
+3. [Export the AWS credentials](disaster-recovery.md#recover-aws-credentials-from-hcp-terraform) to `.lab/recovery-credentials`, as an outage would need. The export includes `drill-reader.credentials`, which can only read the Velero and Vault offsite backups.
 
 ## Control-Plane Drill
 
@@ -53,6 +54,30 @@ Rehearses [Lost Control-Plane Node](disaster-recovery.md#lost-control-plane-node
 4. `make drill-down`, delete `.lab/etcd-recovery-<timestamp>`, the download and `.lab/recovery-credentials`, expire the silence and check every firing alert.
 
 DaemonSets and anything else the restored scheduler places on the drill machine run with no way out. They do not use the proxy, and nothing else leaves the bridge.
+
+## Rebuild Drill
+
+Rehearses [Complete Cluster Rebuild](disaster-recovery.md#complete-cluster-rebuild) on fresh copies of production's three nodes, from the offsite copies alone. Its machines take about 23 GB of memory, which the host has only once production is right-sized.
+
+The site machine stands in for what production reaches outside the cluster, at production's addresses: an empty NFS share at the NAS's address and path, DNS that answers production's names with the Gateway's address and nothing else, and an S3 bucket with production's bucket name. `make drill-node` starts them. Production's iGPU stays with production, so `make drill-gpu` labels the drill's node-3 like production's and advertises its GPU slots; Jellyfin and Tdarr schedule unchanged and transcode in software.
+
+1. `make drill-up DRILL=rebuild` and `make drill-node DRILL=rebuild`.
+2. Follow the procedure, with these differences:
+    - Step 1 is `make drill-cluster`, which runs production's cluster playbook on the drill inventory. Then start `make drill-tunnel` in its own terminal, run `make drill-kubeconfig` and `make drill-gpu`, and point `KUBECONFIG` at `.lab/kubeconfig` for every later command.
+    - Step 2 uses the site's empty share as the replacement NFS storage.
+    - Before step 3, `make drill-copy` copies the Velero offsite backups onto the site's bucket with the read-only drill user. Where the procedure bootstraps Argo CD, use `make drill-bootstrap`. It applies production's ApplicationSet with the overlay in `k8s/drills`, which sends Argo CD and Vault through the fence's proxy and points the offsite location at the site's bucket, read-only.
+    - Step 4 also creates the site bucket's credential:
+
+        ```bash
+        kubectl create secret generic drill-offsite-copy -n backups \
+          --from-file=cloud=.lab/drill-site-s3.credentials
+        ```
+
+    - Step 5 downloads the snapshot with `AWS_SHARED_CREDENTIALS_FILE=.lab/recovery-credentials/drill-reader.credentials`.
+3. Apply [ADR-034](../decisions/034-restore-testing.md)'s checks to the backups the drill recovered from with `kubectl -n backups create job --from=cronjob/restore-test-offsite drill-check`. The result goes to the drill's own Pushgateway.
+4. Restore one application in place by [Backup & Restore](backup-and-restore.md).
+5. The drill passes when Vault reports its original cluster ID unsealed, the check job passes, the in-place restore works, and every Application is Synced and Healthy apart from what needs a path the fence withholds: certificate renewal, Slack, the heartbeat, the VPN and the UniFi, UPS and NAS exporters. A drill that found a wrong step passes only once the runbook is fixed. Push the result with `scripts/drill-report.py rebuild` and a phase for each step.
+6. `make drill-down`, delete `.lab/recovery-credentials` and the Vault snapshot, expire the silence and check every firing alert.
 
 ## Last Passed
 

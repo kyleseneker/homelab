@@ -1,0 +1,9 @@
+---
+- name: Stand in for the NAS
+  ansible.builtin.import_tasks: nas.yml
+
+- name: Stand in for the gateway's DNS
+  ansible.builtin.import_tasks: dns.yml
+
+- name: Stand in for the offsite bucket
+  ansible.builtin.import_tasks: s3.yml

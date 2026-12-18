@@ -51,7 +51,7 @@
 
     - name: Record the running API server's manifest hash
       ansible.builtin.command: >-
-        {{ k8s_control_plane_kubectl }} -n kube-system get pod kube-apiserver-{{ inventory_hostname }}
+        {{ k8s_control_plane_kubectl }} -n kube-system get pod kube-apiserver-{{ k8s_node_name | default(inventory_hostname) }}
         -o jsonpath={.metadata.annotations.kubernetes\.io/config\.hash}
       register: k8s_control_plane_apiserver_hash
       changed_when: false
@@ -71,7 +71,7 @@
           apiVersion: kubeadm.k8s.io/v1beta4
           kind: InitConfiguration
           localAPIEndpoint:
-            advertiseAddress: {{ ansible_host }}
+            advertiseAddress: {{ k8s_node_address | default(ansible_host) }}
             bindPort: 6443
           ---
           {{ k8s_control_plane_desired_cluster | to_nice_yaml }}
@@ -84,7 +84,7 @@
 
     - name: Wait for the API server to restart with the new manifest
       ansible.builtin.command: >-
-        {{ k8s_control_plane_kubectl }} -n kube-system get pod kube-apiserver-{{ inventory_hostname }}
+        {{ k8s_control_plane_kubectl }} -n kube-system get pod kube-apiserver-{{ k8s_node_name | default(inventory_hostname) }}
         -o jsonpath={.metadata.annotations.kubernetes\.io/config\.hash}
       register: k8s_control_plane_apiserver_new_hash
       changed_when: false

@@ -7,7 +7,7 @@ networking:
 apiServer:
   extraArgs:
     - name: advertise-address
-      value: "{{ ansible_host }}"
+      value: "{{ k8s_node_address | default(ansible_host) }}"
     - name: audit-policy-file
       value: /etc/kubernetes/audit/audit-policy.yml
     - name: audit-log-path

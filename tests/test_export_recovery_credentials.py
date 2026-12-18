@@ -19,7 +19,9 @@ class ExportRecoveryTests(unittest.TestCase):
                   'velero_offsite_bucket_name': 'fixture-bucket',
                   'etcd_encryption_key_arn': 'arn:aws:kms:us-east-1:123456789012:key/etcd-fixture',
                   'etcd_encryption_access_key_id': 'etcd-fixture',
-                  'etcd_encryption_secret_access_key': 'etcd-secret-fixture'}
+                  'etcd_encryption_secret_access_key': 'etcd-secret-fixture',
+                  'drill_reader_access_key_id': 'drill-fixture',
+                  'drill_reader_secret_access_key': 'drill-secret-fixture'}
         return {k: {'value': v} for k, v in values.items()}
 
     def test_private_complete_export_and_no_overwrite(self):

@@ -43,7 +43,9 @@ variable "drills" {
   type = map(map(object({
     role         = string
     ip           = string
-    identity_ip  = optional(string)
+    identity_ips = optional(list(string), [])
+    nameserver   = optional(string)
+    iot_nic      = optional(bool, false)
     vm_id        = number
     cores        = optional(number, 4)
     memory       = optional(number, 16384)
@@ -106,4 +108,19 @@ variable "l2_pool_cidrs" {
   type        = list(string)
   default     = []
   description = "Cilium L2 LoadBalancer pool; with the node's own address, the only sources its NIC may send from. Empty leaves the VM firewall off (ADR-016)"
+}
+
+variable "iot_nic" {
+  type = object({
+    vlan_id = optional(number)
+    subnet  = string
+    attachments = optional(list(object({
+      name      = string
+      address   = string
+      tcp_ports = optional(list(number), [])
+      udp_ports = optional(list(number), [])
+    })), [])
+  })
+  default     = null
+  description = "Production's IoT NIC for drill machines with iot_nic set (ADR-028), untagged on the drill bridge"
 }
