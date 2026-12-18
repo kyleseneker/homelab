@@ -8,7 +8,7 @@ See the [hardware inventory](../reference/hardware.md), [network infrastructure]
 
 **Upgrade Kubernetes to a supported release.** Production runs 1.35.10, which reaches end of life on 2027-02-28. The next step, 1.35 to 1.36, waits for Kyverno 1.20.1. Rehearse each minor on an upgrade drill built at production's version before production takes it. Verify the destination image and a fresh node join before completing the migration. Follow [Phase 2.1](phase-2-kubernetes-hardening.md#21-upgrade-the-unsupported-platform).
 
-**Run the rebuild drill.** It rebuilds the cluster from production's definition and restores from the offsite copies alone. It waits on right-sizing production from 30 days of Prometheus data, so the host has memory for a full drill cluster. Remove the retired restore lab's code alongside it. Follow [Phase 1.3](phase-1-foundations.md#13-run-recovery-drills-and-test-ups-shutdown).
+**Run the rebuild drill.** It rebuilds the cluster from production's definition and restores from the offsite copies alone. It waits on right-sizing production from 30 days of Prometheus data, so the host has memory for a full drill cluster. Follow [Phase 1.3](phase-1-foundations.md#13-run-recovery-drills-and-test-ups-shutdown).
 
 Continue the remaining [recovery checks](phase-1-foundations.md#12-verify-recovery) alongside both.
 
