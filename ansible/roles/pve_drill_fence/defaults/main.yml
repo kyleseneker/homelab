@@ -14,7 +14,7 @@ pve_drill_fence_registries:
   - name: ghcr.io
     upstream: https://ghcr.io
     port: 5002
-    probe: external-secrets/external-secrets:v2.15.0
+    probe: external-secrets/external-secrets:v3.0.0
   - name: quay.io
     upstream: https://quay.io
     port: 5003
@@ -34,7 +34,7 @@ pve_drill_fence_registries:
   - name: us-docker.pkg.dev
     upstream: https://us-docker.pkg.dev
     port: 5007
-    probe: fairwinds-ops/oss/goldilocks:v4.16.5
+    probe: fairwinds-ops/oss/goldilocks:v4.16.6
   - name: public.ecr.aws
     upstream: https://public.ecr.aws
     port: 5008

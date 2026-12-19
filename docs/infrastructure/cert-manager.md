@@ -8,7 +8,7 @@ cert-manager issues and renews the cluster's TLS certificates. It watches Certif
 |-------|-------|
 | Chart | `cert-manager` |
 | Repository | <https://charts.jetstack.io> |
-| Version | v1.21.3 |
+| Version | v1.22.0 |
 | Namespace | `cert-manager` (CreateNamespace=true) |
 
 ## Key Configuration

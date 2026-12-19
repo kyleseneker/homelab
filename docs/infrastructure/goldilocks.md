@@ -8,7 +8,7 @@ Goldilocks creates a VPA object for every workload in the cluster and serves a d
 |-------|-------|
 | Chart | `goldilocks` |
 | Repository | <https://charts.fairwinds.com/stable> |
-| Version | 11.3.2 |
+| Version | 11.3.3 |
 | Namespace | `goldilocks` |
 
 ## Key Configuration

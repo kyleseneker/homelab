@@ -7,7 +7,7 @@ The Rancher Local-Path Provisioner creates node-local PersistentVolumes backed b
 | Field | Value |
 |-------|-------|
 | Type | Plain manifests in `k8s/components/local-path-provisioner` (`sourceType: git`) |
-| Image | `rancher/local-path-provisioner:v0.0.38` |
+| Image | `rancher/local-path-provisioner:v0.0.39` |
 | Namespace | `local-path-storage` |
 | StorageClass | `local-path` |
 | Volume binding mode | `WaitForFirstConsumer` |
