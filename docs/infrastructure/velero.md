@@ -30,6 +30,7 @@ The offsite bucket also holds the [etcd backup](etcd-backup.md) and the [Vault s
 
 - **Default method**: File system backup through Kopia (`defaultVolumesToFsBackup: true`)
 - **Node agent**: A DaemonSet on every node, the control plane included, copies volume data at the file-system level
+- **Volume policy**: The `velero-volume-policy` ConfigMap skips volumes in the `proxmox-lvm` class, whose databases and TSDB a file copy cannot capture consistently ([ADR-040](../decisions/040-proxmox-csi-volumes.md)). Every schedule and `make k8s-backup` use it.
 
 ### Backup Schedules
 

@@ -55,7 +55,7 @@ All of the namespace's pods reach the API server. Only the controller reaches th
 
 ## Backups
 
-Velero backs up pod volumes with its file-system backup by default. Workloads on `proxmox-lvm` leave their volumes out through `backup.velero.io/backup-volumes-excludes`, and their exports onto `nfs-client` volumes remain the backup ([ADR-013](../decisions/013-backup-strategy.md)).
+Velero backs up pod volumes with its file-system backup by default. Its [volume policy](velero.md#volume-backup) skips every `proxmox-lvm` volume. The applications' exports onto `nfs-client` volumes remain their backup ([ADR-013](../decisions/013-backup-strategy.md)).
 
 ## Upstream Documentation
 

@@ -156,6 +156,7 @@ k8s-bootstrap: ## Install ArgoCD and its self-managing Applications (new cluster
 k8s-backup: ## Trigger an on-demand Velero backup of all namespaces
 	velero backup create manual-$$(date +%Y%m%d-%H%M%S) \
 		--default-volumes-to-fs-backup \
+		--resource-policies-configmap velero-volume-policy \
 		--exclude-namespaces kube-system,kube-public
 	@echo "Backup started. Run 'make k8s-backup-status' to check progress."
 

@@ -59,6 +59,9 @@ schedules:
         - auth
         - home-automation
       defaultVolumesToFsBackup: true
+      resourcePolicy:
+        kind: configmap
+        name: velero-volume-policy
       ttl: 168h0m0s
       storageLocation: local
   weekly-full-cluster:
@@ -75,6 +78,9 @@ schedules:
         - garage
         - restore-sandbox
       defaultVolumesToFsBackup: true
+      resourcePolicy:
+        kind: configmap
+        name: velero-volume-policy
       ttl: 720h0m0s
       storageLocation: local
   weekly-offsite:
@@ -91,6 +97,9 @@ schedules:
         - external-secrets
         - home-automation
       defaultVolumesToFsBackup: true
+      resourcePolicy:
+        kind: configmap
+        name: velero-volume-policy
       ttl: 720h0m0s
       storageLocation: offsite
 deployNodeAgent: true
