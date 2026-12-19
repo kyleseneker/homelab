@@ -19,6 +19,8 @@ pve_api_token_terraform_privileges:
   - VM.GuestAgent.Audit
   - Datastore.AllocateSpace
   - Datastore.Audit
+  - Pool.Allocate
+  - Pool.Audit
   - Sys.Audit
   - Sys.Modify
   - SDN.Use

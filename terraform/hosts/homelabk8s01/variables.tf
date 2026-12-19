@@ -18,6 +18,12 @@ variable "target_node" {
   description = "Proxmox node name"
 }
 
+variable "pool_id" {
+  type        = string
+  default     = null
+  description = "Proxmox pool holding the cluster's VMs, which scopes the CSI plugin's access (ADR-040)"
+}
+
 variable "clone_template_id" {
   type        = number
   default     = 9000

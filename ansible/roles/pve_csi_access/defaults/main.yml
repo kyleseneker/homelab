@@ -1,0 +1,13 @@
+---
+# The Proxmox CSI plugin's identity (ADR-040). Terraform adds the cluster's VMs to the pool.
+pve_csi_access_pool: homelabk8s01
+pve_csi_access_storage: local-lvm
+pve_csi_access_role: KubernetesCSI
+pve_csi_access_user: kubernetes-csi@pve
+pve_csi_access_token_name: csi
+pve_csi_access_privileges:
+  - VM.Audit
+  - VM.Config.Disk
+  - Datastore.Allocate
+  - Datastore.AllocateSpace
+  - Datastore.Audit

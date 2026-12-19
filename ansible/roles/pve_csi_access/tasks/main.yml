@@ -1,0 +1,102 @@
+---
+- name: Read existing Proxmox pools
+  ansible.builtin.command: pveum pool list --output-format json
+  register: pve_csi_access_pools
+  changed_when: false
+
+- name: Create the cluster's Proxmox pool
+  ansible.builtin.command: pveum pool add {{ pve_csi_access_pool }} --comment "Kubernetes cluster VMs and the storage its CSI driver may use"
+  changed_when: true
+  when: pve_csi_access_pool not in (pve_csi_access_pools.stdout | from_json | map(attribute='poolid'))
+
+- name: Read the pool's members
+  ansible.builtin.command: pvesh get /pools --poolid {{ pve_csi_access_pool }} --output-format json
+  register: pve_csi_access_pool_detail
+  changed_when: false
+
+- name: Add the thin pool's storage to the pool
+  ansible.builtin.command: pveum pool modify {{ pve_csi_access_pool }} --storage {{ pve_csi_access_storage }}
+  changed_when: true
+  when: >-
+    (pve_csi_access_pool_detail.stdout | from_json | first).members | default([])
+    | selectattr('type', 'eq', 'storage')
+    | selectattr('storage', 'eq', pve_csi_access_storage) | list | length == 0
+
+- name: Read existing Proxmox roles
+  ansible.builtin.command: pveum role list --output-format json
+  register: pve_csi_access_roles
+  changed_when: false
+
+- name: Create the CSI role
+  ansible.builtin.command: >-
+    pveum role add {{ pve_csi_access_role }} --privs "{{ pve_csi_access_privileges | join(',') }}"
+  changed_when: true
+  when: pve_csi_access_role not in (pve_csi_access_roles.stdout | from_json | map(attribute='roleid'))
+
+- name: Keep the CSI role's privileges exact
+  ansible.builtin.command: >-
+    pveum role modify {{ pve_csi_access_role }} --privs "{{ pve_csi_access_privileges | join(',') }}"
+  vars:
+    pve_csi_access_current: >-
+      {{ (pve_csi_access_roles.stdout | from_json | selectattr('roleid', 'eq', pve_csi_access_role) | first).privs }}
+  changed_when: true
+  when:
+    - pve_csi_access_role in (pve_csi_access_roles.stdout | from_json | map(attribute='roleid'))
+    - pve_csi_access_current.split(',') | sort != pve_csi_access_privileges | sort
+
+- name: Read existing Proxmox users
+  ansible.builtin.command: pveum user list --output-format json
+  register: pve_csi_access_users
+  changed_when: false
+
+- name: Create the CSI identity
+  ansible.builtin.command: pveum user add {{ pve_csi_access_user }} --comment "Proxmox CSI plugin (ADR-040)"
+  changed_when: true
+  when: pve_csi_access_user not in (pve_csi_access_users.stdout | from_json | map(attribute='userid'))
+
+- name: Read existing CSI API tokens
+  ansible.builtin.command: pveum user token list {{ pve_csi_access_user }} --output-format json
+  register: pve_csi_access_tokens
+  changed_when: false
+
+# With privilege separation the token holds only what both it and the user are granted.
+- name: Create the CSI API token
+  ansible.builtin.command: >-
+    pveum user token add {{ pve_csi_access_user }} {{ pve_csi_access_token_name }} --privsep 1 --output-format json
+  no_log: true
+  register: pve_csi_access_token
+  changed_when: true
+  when: pve_csi_access_token_name not in (pve_csi_access_tokens.stdout | from_json | map(attribute='tokenid'))
+
+- name: Save the CSI token secret on the host
+  ansible.builtin.copy:
+    dest: /root/.kubernetes-csi-api-token
+    content: "{{ (pve_csi_access_token.stdout | from_json).value }}"
+    mode: "0600"
+  no_log: true
+  when: pve_csi_access_token is not skipped
+
+- name: Read current Proxmox ACLs
+  ansible.builtin.command: pveum acl list --output-format json
+  register: pve_csi_access_acls
+  changed_when: false
+
+- name: Grant the CSI role on the pool only
+  ansible.builtin.command: >-
+    pveum acl modify /pool/{{ pve_csi_access_pool }} --{{ item.kind }} '{{ item.id }}' --roles {{ pve_csi_access_role }}
+  changed_when: true
+  loop:
+    - {kind: users, id: "{{ pve_csi_access_user }}"}
+    - {kind: tokens, id: "{{ pve_csi_access_user }}!{{ pve_csi_access_token_name }}"}
+  when: >-
+    (pve_csi_access_acls.stdout | from_json
+    | selectattr('ugid', 'eq', item.id)
+    | selectattr('path', 'eq', '/pool/' ~ pve_csi_access_pool)
+    | selectattr('roleid', 'eq', pve_csi_access_role) | list | length) == 0
+
+- name: Explain where the token goes
+  ansible.builtin.debug:
+    msg: >-
+      The CSI token secret is in /root/.kubernetes-csi-api-token on the Proxmox host.
+      Store it in Vault as homelab/proxmox-csi token_secret.
+  when: pve_csi_access_token is not skipped

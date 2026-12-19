@@ -69,6 +69,12 @@ variable "tags" {
   default = []
 }
 
+variable "pool_id" {
+  type        = string
+  default     = null
+  description = "Proxmox pool the VM belongs to"
+}
+
 variable "pci_mappings" {
   type        = list(string)
   default     = []

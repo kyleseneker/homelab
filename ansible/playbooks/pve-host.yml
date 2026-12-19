@@ -29,7 +29,10 @@
     - role: pve_cloud_init
       when: pve_cloud_init_enabled | default(false) | bool
     - pve_pci_mapping
-    - pve_api_token
+    - role: pve_api_token
+      tags: [pve_api_token]
+    - role: pve_csi_access
+      tags: [pve_csi_access]
     - role: pve_ups
       tags: [pve_ups]
     - role: pve_node_exporter

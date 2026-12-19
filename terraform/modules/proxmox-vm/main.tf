@@ -38,6 +38,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
   node_name = var.target_node
   vm_id     = var.vm_id
   tags      = var.tags
+  pool_id   = var.pool_id
   on_boot   = var.onboot
   started   = var.started
 
@@ -111,6 +112,11 @@ resource "proxmox_virtual_environment_vm" "vm" {
       username = var.username
       keys     = [var.ssh_public_key]
     }
+  }
+
+  # The Proxmox CSI plugin attaches and detaches volumes as extra disks (ADR-040).
+  lifecycle {
+    ignore_changes = [disk]
   }
 }
 

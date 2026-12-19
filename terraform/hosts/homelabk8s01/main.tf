@@ -18,6 +18,7 @@ module "vm" {
   agent_enabled     = var.agent_enabled
   onboot            = var.onboot
   tags              = concat(var.tags, [each.value.role], each.value.tags)
+  pool_id           = var.pool_id
   pci_mappings      = each.value.pci_mappings
 
   # ADR-016 hypervisor enforcement: an access-port NIC and anti-spoofing filters.
