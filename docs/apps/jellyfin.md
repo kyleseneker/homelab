@@ -19,7 +19,7 @@ Jellyfin is the media server for movies and TV. It serves client apps and a web 
 
 | Volume | Type | Size | Mount Path | Notes |
 |--------|------|------|------------|-------|
-| `config` | PVC `jellyfin-config` (`local-path`) | 5Gi | `/config` | Jellyfin configuration and metadata |
+| `config` | PVC `jellyfin-config` (`proxmox-lvm`) | 5Gi | `/config` | Jellyfin configuration and metadata |
 | `media` | PVC (existing `media-data`) | -- | `/data/media` | Shared media library (`subPath: media`) |
 | `dri` | hostPath | -- | `/dev/dri` | Intel GPU device for hardware transcoding |
 

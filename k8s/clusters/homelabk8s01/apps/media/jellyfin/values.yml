@@ -38,6 +38,9 @@ controllers:
             memory: 4Gi
             gpu.intel.com/i915: 1
 defaultPodOptions:
+  securityContext:
+    fsGroup: 988
+    fsGroupChangePolicy: OnRootMismatch
   annotations:
     backup.velero.io/backup-volumes-excludes: media,dri
   nodeSelector:
