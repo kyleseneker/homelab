@@ -56,7 +56,7 @@ nodes = {
     ip        = "<ip-address>/24"
     vm_id     = <unique-vm-id>
     cores     = 4
-    memory    = 16384
+    memory    = 12288
     disk_size = 64
   }
 }

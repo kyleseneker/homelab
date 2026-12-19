@@ -61,7 +61,7 @@ nodes = {
     ip        = "192.168.10.51/24"
     vm_id     = 201
     cores     = 4
-    memory    = 16384
+    memory    = 12288
     disk_size = 64
   }
   homelabk8s01-node-3 = {
@@ -69,7 +69,7 @@ nodes = {
     ip           = "192.168.10.52/24"
     vm_id        = 202
     cores        = 4
-    memory       = 24576
+    memory       = 12288
     disk_size    = 64
     tags         = ["gpu"]
     pci_mappings = ["igpu"]

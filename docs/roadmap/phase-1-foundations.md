@@ -43,7 +43,7 @@ Run checks that need a separate cluster in a [recovery drill](../runbooks/recove
 
 [Recovery drills](../runbooks/recovery-drills.md) build disposable machines behind the [drill fence](../infrastructure/drill-fence.md) ([ADR-037](../decisions/037-disposable-recovery-drills.md)).
 
-- [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook). It waits on right-sizing production from 30 days of Prometheus data, so the host has memory for a full drill cluster
+- [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook)
 - [ ] Repeat the drills quarterly and after Kubernetes minor upgrades, major etcd, Cilium, Velero or Argo CD upgrades, and backup-format or storage changes
 - [ ] Test UPS monitoring stability and orderly shutdown; record the result
 

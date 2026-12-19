@@ -57,7 +57,7 @@ DaemonSets and anything else the restored scheduler places on the drill machine 
 
 ## Rebuild Drill
 
-Rehearses [Complete Cluster Rebuild](disaster-recovery.md#complete-cluster-rebuild) on fresh copies of production's three nodes, from the offsite copies alone. Its machines take about 23 GB of memory, which the host has only once production is right-sized.
+Rehearses [Complete Cluster Rebuild](disaster-recovery.md#complete-cluster-rebuild) on fresh copies of production's three nodes, from the offsite copies alone. Its machines take about 23 GB of memory, most of what the host has beside production.
 
 The site machine stands in for what production reaches outside the cluster, at production's addresses: an empty NFS share at the NAS's address and path, DNS that answers production's names with the Gateway's address and nothing else, and an S3 bucket with production's bucket name. `make drill-node` starts them. Production's iGPU stays with production, so `make drill-gpu` labels the drill's node-3 like production's and advertises its GPU slots; Jellyfin and Tdarr schedule unchanged and transcode in software.
 

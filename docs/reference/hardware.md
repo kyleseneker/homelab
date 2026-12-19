@@ -81,10 +81,10 @@ Proxmox VE hypervisor. Runs all Kubernetes VMs.
 | Node | Role | vCPU | RAM | PCI Passthrough |
 |------|------|------|-----|-----------------|
 | homelabk8s01-node-1 | Control plane | 2 | 8 GB | -- |
-| homelabk8s01-node-2 | Worker | 4 | 16 GB | -- |
-| homelabk8s01-node-3 | Worker | 4 | 24 GB | Intel Iris Xe (i915) |
+| homelabk8s01-node-2 | Worker | 4 | 12 GB | -- |
+| homelabk8s01-node-3 | Worker | 4 | 12 GB | Intel Iris Xe (i915) |
 
-Production allocation: 10 vCPU / 48 GB of 14C / 64 GB physical.
+Production allocation: 10 vCPU / 32 GB of 14C / 64 GB physical. Each worker can hold the other's movable workloads during a drain.
 
 #### Recovery Drill Machines
 

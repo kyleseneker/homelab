@@ -57,3 +57,129 @@ patches:
                 command: ["sh", "-c"]
                 args:
                   - /bin/cp --update=none /usr/local/bin/argocd /var/run/argocd/argocd && /bin/ln -sf /var/run/argocd/argocd /var/run/argocd/argocd-cmp-server
+  - target:
+      kind: StatefulSet
+      name: argocd-application-controller
+    patch: |
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: argocd-application-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-application-controller
+                resources:
+                  requests:
+                    memory: 832Mi
+                  limits:
+                    memory: 2Gi
+  - target:
+      kind: Deployment
+      name: argocd-repo-server
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-repo-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-repo-server
+                resources:
+                  requests:
+                    memory: 320Mi
+                  limits:
+                    memory: 1280Mi
+  - target:
+      kind: Deployment
+      name: argocd-server
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-server
+                resources:
+                  requests:
+                    memory: 128Mi
+                  limits:
+                    memory: 384Mi
+  - target:
+      kind: Deployment
+      name: argocd-applicationset-controller
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-applicationset-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-applicationset-controller
+                resources:
+                  requests:
+                    memory: 128Mi
+                  limits:
+                    memory: 256Mi
+  - target:
+      kind: Deployment
+      name: argocd-notifications-controller
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-notifications-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-notifications-controller
+                resources:
+                  requests:
+                    memory: 128Mi
+                  limits:
+                    memory: 256Mi
+  - target:
+      kind: Deployment
+      name: argocd-dex-server
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-dex-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: dex
+                resources:
+                  requests:
+                    memory: 128Mi
+                  limits:
+                    memory: 256Mi
+  - target:
+      kind: Deployment
+      name: argocd-redis
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-redis
+      spec:
+        template:
+          spec:
+            containers:
+              - name: redis
+                resources:
+                  requests:
+                    memory: 64Mi
+                  limits:
+                    memory: 256Mi
