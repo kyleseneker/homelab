@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Node-local volumes are set by [ADR-040](040-proxmox-csi-volumes.md).
 
 ## Context
 

@@ -28,7 +28,6 @@ The next step is 1.35 → 1.36, which Cilium 1.20 already supports. Production's
 
 - [ ] Use at least a representative workload cycle of VPA/Prometheus and OOM history to set namespace budgets.
 - [ ] Add measured ResourceQuotas and selected LimitRanges with room for upgrade surge, Jobs and recovery. Avoid arbitrary limits on all system namespaces.
-- [ ] Add local-path directory usage visibility; PVC capacity declarations do not enforce a directory quota.
 - [ ] Apply topology spread to multi-replica stateless services when placement can improve availability. Respect node affinity and local storage.
 - [ ] Verify certificate readiness, expiry and missing metrics alerts independently.
 
@@ -37,6 +36,18 @@ The next step is 1.35 → 1.36, which Cilium 1.20 already supports. Production's
 Garage runs as shared object storage in its own namespace ([ADR-039](../decisions/039-shared-object-storage.md)), but nothing yet shows how full each bucket is.
 
 - [ ] Add a usage job with an admin token scoped to bucket reads. Push each bucket's size and quota to the Pushgateway, and alert when a bucket passes 80% of its quota.
+
+## 2.5 Move node-local volumes to Proxmox disks
+
+Fifteen `local-path` claims keep their data inside a worker VM's disk, so they cannot leave that node, are down while it restarts, and have no enforced size. [ADR-040](../decisions/040-proxmox-csi-volumes.md) moves them to Proxmox disks through the Proxmox CSI plugin.
+
+- [ ] Create the Proxmox pool, role, user and token with Ansible, scoped to the node VMs and the thin pool, and store the token in Vault.
+- [ ] Set the kubelet's region and zone labels, make the VM module ignore disk changes, and admit the control-plane node to the Proxmox API in the host firewall.
+- [ ] Deploy the plugin with its StorageClass, CA trust, network policy and Kyverno exception. Prove create, attach, detach, expansion and a node drain with a test claim.
+- [ ] Give the drill overlay a `local-path` stand-in for the StorageClass and leave the plugin out.
+- [ ] Migrate the claims one application at a time, Vault last after a Raft snapshot. Keep the new volumes out of Velero's file-system backup and confirm the restore tests still pass.
+- [ ] Alert on per-volume usage.
+- [ ] Remove the local-path provisioner from production. Update ADR-006's and ADR-039's consequences, the storage docs, assessment K42 and the Phase 8 Jellyfin item.
 
 ## Definition of Done
 
