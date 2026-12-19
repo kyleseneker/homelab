@@ -1,0 +1,9 @@
+---
+# The kubelet copies these labels onto its Node object at every start.
+- name: Label the node with its Proxmox region and zone
+  ansible.builtin.replace:
+    path: /etc/default/kubelet
+    regexp: '^(KUBELET_EXTRA_ARGS=.*?)(?: --node-labels=\S+)?((?: (?!--node-labels=)\S+)*)$'
+    replace: >-
+      \1 --node-labels=topology.kubernetes.io/region={{ k8s_node_topology_region }},topology.kubernetes.io/zone={{ k8s_node_topology_zone }}\2
+  notify: Restart kubelet

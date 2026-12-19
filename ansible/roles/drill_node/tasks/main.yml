@@ -39,8 +39,8 @@
 - name: Register the node with production's address
   ansible.builtin.replace:
     path: /etc/default/kubelet
-    regexp: '^(KUBELET_EXTRA_ARGS=.*?)(?: --node-ip=\S+)?$'
-    replace: '\1 --node-ip={{ k8s_node_address }}'
+    regexp: '^(KUBELET_EXTRA_ARGS=.*?)(?: --node-ip=\S+)?((?: (?!--node-ip=)\S+)*)$'
+    replace: '\1 --node-ip={{ k8s_node_address }}\2'
   when: k8s_node_address is defined
 
 - name: Create the timesyncd drop-in directory

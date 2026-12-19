@@ -48,6 +48,16 @@
       tags:
         - k8s_node_disk
 
+- name: Proxmox topology labels for the CSI plugin (ADR-040)
+  hosts: k8s_cluster
+  become: true
+  serial: 1
+  roles:
+    - role: k8s_node_topology
+      when: k8s_node_topology_zone is defined
+      tags:
+        - k8s_node_topology
+
 - name: IoT VLAN NIC on workers (ADR-028)
   hosts: workers
   become: true

@@ -118,7 +118,7 @@ SECRET_PATH ?=
 KEY ?=
 VAL ?=
 
-.PHONY: k8s-init k8s-plan k8s-infra k8s-control-plane k8s-configure k8s-deploy k8s-destroy k8s-bootstrap k8s-iot-nic k8s-node-disk cilium-upgrade k8s-backup k8s-backup-status k8s-restore k8s-kubeconfig k8s-ssh-cp k8s-render k8s-crd-schemas k8s-check-alerts vault-init vault-put-secret vault-status media-keys-adopt aws-init aws-plan aws-apply
+.PHONY: k8s-init k8s-plan k8s-infra k8s-control-plane k8s-configure k8s-deploy k8s-destroy k8s-bootstrap k8s-iot-nic k8s-node-disk k8s-node-topology cilium-upgrade k8s-backup k8s-backup-status k8s-restore k8s-kubeconfig k8s-ssh-cp k8s-render k8s-crd-schemas k8s-check-alerts vault-init vault-put-secret vault-status media-keys-adopt aws-init aws-plan aws-apply
 
 k8s-init: ## Initialize Terraform for K8s VMs
 	terraform -chdir=$(TF_DIR) init
@@ -177,6 +177,9 @@ k8s-iot-nic: ## Configure the workers' IoT VLAN NIC for Multus attachments (ADR-
 
 k8s-node-disk: ## Cap node journals and set kubelet image cleanup, one node at a time
 	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(CLUSTER)/hosts.yml playbooks/k8s-cluster.yml --tags k8s_node_disk
+
+k8s-node-topology: ## Set the kubelet's Proxmox region and zone labels (ADR-040)
+	cd $(ANSIBLE_DIR) && ansible-playbook $(PLAYBOOK_VAULT_ARGS) -i inventory/$(CLUSTER)/hosts.yml playbooks/k8s-cluster.yml --tags k8s_node_topology
 
 cilium-upgrade: ## Upgrade Cilium and enable Gateway API + L2 announcements on existing cluster
 	cilium upgrade --version $(CILIUM_VER) --values ansible/roles/k8s_control_plane/files/cilium-values.yml --set k8sServiceHost=$(CP_IP) --set k8sServicePort=6443 --set upgradeCompatibility=$(CILIUM_UPGRADE_COMPAT)

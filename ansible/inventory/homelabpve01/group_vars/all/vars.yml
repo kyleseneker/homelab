@@ -15,6 +15,8 @@ pve_firewall_management_sources:
 pve_firewall_host_rules:
   - rule: IN ACCEPT -source 192.168.10.50,192.168.10.51,192.168.10.52 -p tcp -dport 3493,9100 -log nolog
     comment: "Cluster monitoring: NUT and node-exporter"
+  - rule: IN ACCEPT -source 192.168.10.50 -p tcp -dport 8006 -log nolog
+    comment: "Proxmox CSI controller on the control-plane node (ADR-040)"
   - rule: IN ACCEPT -p icmp -log nolog
     comment: Ping
   - rule: IN ACCEPT -i vmbr1 -source 172.26.0.0/24 -dest 172.26.0.1 -p tcp -dport 3129,5001:5008 -log nolog

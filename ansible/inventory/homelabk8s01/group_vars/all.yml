@@ -4,3 +4,6 @@ nfs_nas_export_path: "/volume/3378ed38-0d32-49cd-b634-08ab63e14f07/.srv/.unifi-d
 nfs_mount_path: "/media"
 # ADR-028: the workers' IoT VLAN NIC (Proxmox net1), a bare link for Multus attachments.
 k8s_iot_nic_enabled: true
+# ADR-040: the Proxmox CSI plugin's topology. The zone is the Proxmox node.
+k8s_node_topology_region: homelab
+k8s_node_topology_zone: homelabpve01
