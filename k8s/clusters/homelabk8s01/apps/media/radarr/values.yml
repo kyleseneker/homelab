@@ -87,6 +87,9 @@ route:
             namespace: auth
             port: 9000
 defaultPodOptions:
+  securityContext:
+    fsGroup: 988
+    fsGroupChangePolicy: OnRootMismatch
   annotations:
     reloader.stakater.com/auto: 'true'
     backup.velero.io/backup-volumes-excludes: data

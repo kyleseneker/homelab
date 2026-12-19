@@ -18,7 +18,7 @@ Radarr automates movies. It watches for releases, searches indexers and sends do
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `config` | PVC `radarr-config` (`local-path`) | 5Gi | `/config` |
+| `config` | PVC `radarr-config` (`proxmox-lvm`) | 5Gi | `/config` |
 | `data` | PVC (existing `media-data`) | -- | `/data` |
 
 Velero skips `data`.
