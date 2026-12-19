@@ -72,7 +72,7 @@ pve_drill_fence_proxy_hosts:
     - kyverno.github.io
     - prometheus-community.github.io
     - stakater.github.io
-    - vmware-tanzu.github.io
+    - velero-io.github.io
     - ghcr.io
     - pkg-containers.githubusercontent.com
 

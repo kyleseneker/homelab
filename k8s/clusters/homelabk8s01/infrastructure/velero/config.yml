@@ -1,9 +1,9 @@
 appName: velero
 namespace: backups
 sourceType: helm
-chartRepo: https://vmware-tanzu.github.io/helm-charts
+chartRepo: https://velero-io.github.io/helm-chart
 chartName: velero
-chartVersion: 12.2.5
+chartVersion: 12.2.6
 createNamespace: true
 hasResources: true
 syncOptions:

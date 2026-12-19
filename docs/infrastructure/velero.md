@@ -7,8 +7,8 @@ Velero backs up and restores Kubernetes resources and persistent volume data ([A
 | Field | Value |
 |-------|-------|
 | Chart | `velero` |
-| Repository | <https://vmware-tanzu.github.io/helm-charts> |
-| Version | 12.2.5 |
+| Repository | <https://velero-io.github.io/helm-chart> |
+| Version | 12.2.6 |
 | Server | `velero/velero:v1.18.5`, pinned in values because the chart's default trails releases |
 | AWS plugin | `velero/velero-plugin-for-aws:v1.14.5`; Renovate updates it together with the server |
 | Namespace | `backups` (CreateNamespace=true) |
