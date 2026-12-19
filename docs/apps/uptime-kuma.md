@@ -18,7 +18,7 @@ Uptime Kuma runs synthetic HTTP, TCP and DNS checks against services and serves 
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `data` | PVC `uptime-kuma-data` (`local-path`) | 1Gi | `/app/data` |
+| `data` | PVC `uptime-kuma-data` (`proxmox-lvm`) | 1Gi | `/app/data` |
 | `tmp` | emptyDir | -- | `/tmp` |
 
 ### Resources
@@ -30,7 +30,7 @@ Uptime Kuma runs synthetic HTTP, TCP and DNS checks against services and serves 
 
 ## Key Configuration
 
-- `UPTIME_KUMA_DB_TYPE` is `sqlite`. The database lives on the local-path PVC.
+- `UPTIME_KUMA_DB_TYPE` is `sqlite`. The database lives on the `proxmox-lvm` PVC.
 - `TZ` is `America/Chicago`, set directly since `media-env` is in another namespace.
 - `NODE_TLS_REJECT_UNAUTHORIZED` is `0`, so HTTPS checks do not validate certificates. The Blackbox probes cover routes and TLS.
 - Runs as UID 1000 with a read-only root filesystem. Egress is limited to the cluster.

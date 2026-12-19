@@ -220,8 +220,8 @@ spec:
             summary: uptime-kuma backup is stale
             description: >-
               No successful uptime-kuma database dump in over 36 hours, or none has ever
-              been reported. kuma.db lives on local-path, which Velero's file-system backup
-              cannot read, so this CronJob is the only thing placing it in a backup.
+              been reported. kuma.db lives on a proxmox-lvm volume, which Velero's file-system
+              backup skips, so this CronJob is the only thing placing it in a backup.
         - alert: UptimeKumaBackupVolumeUnmounted
           expr: |
             kube_deployment_status_replicas_available{deployment="uptime-kuma-backup-holder", namespace="monitoring"} < 1
