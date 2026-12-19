@@ -26,8 +26,8 @@ spec:
             summary: media config backup is stale
             description: >-
               {{ $labels.cronjob }} has not completed a successful run in over 36 hours,
-              or has never reported one. These SQLite databases live on local-path, which
-              Velero's file-system backup cannot read, so this CronJob is the only thing
+              or has never reported one. These SQLite databases live on proxmox-lvm volumes,
+              which Velero's file-system backup skips, so this CronJob is the only thing
               placing them in a backup.
         - alert: MediaConfigBackupFailed
           expr: |

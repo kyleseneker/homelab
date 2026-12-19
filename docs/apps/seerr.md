@@ -18,7 +18,7 @@ Seerr handles media requests. It is the merged successor to Jellyseerr and Overs
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `config` | PVC `seerr-config` (`local-path`) | 5Gi | `/app/config` |
+| `config` | PVC `seerr-config` (`proxmox-lvm`) | 5Gi | `/app/config` |
 
 Seerr does not mount the shared `media-data` volume, because it reaches media through the Sonarr, Radarr and Jellyfin APIs.
 

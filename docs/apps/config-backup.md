@@ -15,7 +15,7 @@ Nightly CronJobs stage SQLite dumps for six apps, Jellyfin's and Seerr's setting
 
 ## Why It Exists
 
-The seven database-backed media config PVCs live on `local-path`, which Velero's file-system backup cannot read, so Velero captures them with no data. [Backups](../architecture/backups.md) explains the gap.
+The seven database-backed media config PVCs live on `proxmox-lvm` volumes, which Velero's [volume policy](../infrastructure/velero.md#volume-backup) skips, so Velero captures them with no data. [Backups](../architecture/backups.md) explains the gap.
 
 A byte copy of a live WAL-mode SQLite database is not guaranteed consistent. Each job uses SQLite's online backup API instead, which takes a consistent snapshot of a database in use.
 
