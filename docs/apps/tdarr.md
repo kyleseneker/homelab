@@ -20,7 +20,7 @@ containers. It does not re-encode video ([ADR-019](../decisions/019-transcode-po
 
 | Volume | Type | Size | Mount Path | Notes |
 |--------|------|------|------------|-------|
-| `config` | PVC `tdarr-config` (`local-path`) | 5Gi | `/app/server` | Server database and configuration |
+| `config` | PVC `tdarr-config` (`proxmox-lvm`) | 5Gi | `/app/server` | Server database and configuration |
 | `data` | PVC (existing `media-data`) | -- | `/data` | Shared media library and transcode cache, mounted whole so the two share a filesystem |
 | `dri` | hostPath | -- | `/dev/dri` | Intel GPU device |
 

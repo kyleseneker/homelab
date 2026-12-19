@@ -67,6 +67,9 @@ controllers:
               failureThreshold: 30
               periodSeconds: 10
 defaultPodOptions:
+  securityContext:
+    fsGroup: 988
+    fsGroupChangePolicy: OnRootMismatch
   annotations:
     backup.velero.io/backup-volumes-excludes: data,dri
   nodeSelector:
