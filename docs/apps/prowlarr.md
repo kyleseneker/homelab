@@ -18,7 +18,7 @@ Prowlarr manages indexers for the PVR apps. Trackers are added once in Prowlarr 
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `config` | PVC `prowlarr-config` (`local-path`) | 1Gi | `/config` |
+| `config` | PVC `prowlarr-config` (`proxmox-lvm`) | 1Gi | `/config` |
 
 Prowlarr does not mount the shared `media-data` volume, because it never touches media files.
 

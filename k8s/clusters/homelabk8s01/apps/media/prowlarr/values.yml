@@ -1,4 +1,7 @@
 defaultPodOptions:
+  securityContext:
+    fsGroup: 988
+    fsGroupChangePolicy: OnRootMismatch
   annotations:
     reloader.stakater.com/auto: 'true'
 controllers:
