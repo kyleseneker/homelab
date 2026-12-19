@@ -32,7 +32,7 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | SNMP Exporter | monitoring | helm | prometheus-snmp-exporter | 9.21.1 |
 | unpoller | monitoring | helm | app-template | 5.4.0 |
 | Pushgateway | monitoring | helm | prometheus-pushgateway | 3.11.2 |
-| Authentik | auth | helm | authentik | 2026.11.0 |
+| Authentik | auth | helm | authentik | 2026.11.1 |
 | Reloader | kube-system | helm | reloader | 2.2.21 |
 | Descheduler | kube-system | helm | descheduler | 0.36.0 |
 | Kured | kube-system | helm | kured | 6.1.0 |
