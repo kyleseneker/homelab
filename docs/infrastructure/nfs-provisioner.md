@@ -32,7 +32,7 @@ Any PVC without an explicit `storageClassName` gets an `nfs-client` volume. Its 
 
 The [restore test](restore-test.md)'s `nfs-restore-test` StorageClass uses the same provisioner, with `Delete` reclaim and `nosharecache`. The shared media library `media-data` is a static NFS volume outside the provisioner.
 
-SQLite-backed application configuration, Prometheus, Loki's write-ahead log, Vault's Raft storage and Garage's metadata use `local-path` instead ([ADR-006](../decisions/006-nfs-local-path-storage.md)).
+SQLite-backed application configuration, Prometheus, Loki's write-ahead log, Vault's Raft storage and Garage's metadata use [Proxmox disks](proxmox-csi.md) instead ([ADR-040](../decisions/040-proxmox-csi-volumes.md)).
 
 The provisioner must be running before the monitoring stack, backup services or applications request PVCs. Nothing enforces that. A PVC created first stays Pending until the provisioner appears.
 

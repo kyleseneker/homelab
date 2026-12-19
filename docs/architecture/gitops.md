@@ -65,7 +65,7 @@ Each app directory contains up to three files consumed by the ApplicationSet:
 
 Each Application syncs independently. ApplicationSet-generated apps have no cross-app sync dependencies. A broken app does not block fixes to other apps.
 
-The cost of that independence is that **there is no ordering mechanism at all**. `argocd.argoproj.io/sync-wave` orders resources *within* one Application's sync. It does nothing between Applications, because the applicationset-controller creates them directly and no parent Application syncs them. A wave annotation on a generated Application, such as the one in `local-path-provisioner/config.yml`, is inert.
+The cost of that independence is that **there is no ordering mechanism at all**. `argocd.argoproj.io/sync-wave` orders resources *within* one Application's sync. It does nothing between Applications, because the applicationset-controller creates them directly and no parent Application syncs them. A wave annotation on a generated Application is inert.
 
 Ordering comes from failure and retry instead. An app targeting the `media` namespace before `media-prereqs` has created it fails, backs off and succeeds on a later attempt. With `retry: limit 10` and backoff from 10s to 3m, dependencies converge after transient failures. Missing secret material, an uninitialized Vault or a dependency that outlasts the retry budget still needs intervention and a new sync. [Deployment Ordering](../infrastructure/index.md#deployment-ordering) shows the dependency layers.
 

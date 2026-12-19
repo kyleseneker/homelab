@@ -61,8 +61,8 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
 
 ### State and configuration
 
-- Schedule the pod only on workers labelled `home.seneker.io/iot-vlan=true`, so its `local-path` volume is created on a node that can carry the attachment.
-- Keep `/config` on a `local-path` volume, because the recorder's SQLite database must not live on NFS ([ADR-006](006-nfs-local-path-storage.md)). Velero cannot read `local-path` volumes, so the plaintext `.storage` never leaves the node except inside encrypted backups.
+- Schedule the pod only on workers labelled `home.seneker.io/iot-vlan=true`, the workers that can carry the attachment.
+- Keep `/config` on a Proxmox disk ([ADR-040](040-proxmox-csi-volumes.md)), because the recorder's SQLite database must not live on NFS ([ADR-006](006-nfs-local-path-storage.md)). Velero skips those disks, so the plaintext `.storage` never leaves the host except inside encrypted backups.
 - Keep the runtime virtualenv (`/config/.venv`) on an `emptyDir`, out of the config volume and its backups.
 - Keep `configuration.yaml` in Git, mounted read-only over the generated file, for the URLs and integrations that still accept YAML, such as the recorder and the Prometheus export. Automations, scripts and scenes made in the UI stay in their own files on the config volume. HTTP settings (forwarded headers, trusted proxies, IP banning) are UI state: Home Assistant imports an `http:` YAML block only once and ignores it afterwards. They are set during onboarding and recorded in the app doc. So is the network adapter used for discovery: auto-detection picks the multicast route on `eth0`, so only the VLAN 20 attachment is enabled once it exists.
 
@@ -110,7 +110,7 @@ Home Assistant's VLAN 20 address depends on the gateway restrictions in [ADR-016
 ## Consequences
 
 - Home automation depends on the cluster's control plane, Cilium, Multus and Kyverno. A worker drain, Cilium upgrade or admission outage interrupts automations. Once the household relies on them, schedule disruptive platform work with that in mind.
-- `local-path` pins Home Assistant to one worker that has the VLAN 20 NIC. Draining that worker stops Home Assistant until it returns.
+- Only workers with the VLAN 20 NIC can run Home Assistant. Draining one restarts it on the other, and automations stop for about a minute.
 - Home Assistant concentrates credentials: vendor clouds, a read-only UniFi account, and control of physical devices. Its compromise is a household-security incident. The pod's own isolation, the restricted credentials and the network filters limit what that compromise reaches.
 - Any IoT device can reach whatever ports the Proxmox filter admits, or impersonate an address on VLAN 20. Home Assistant's authentication and encrypted device protocols are the boundary on that side.
 - With no apps, each companion service is its own app to deploy, upgrade, secure and back up. Thread border routing has no supported container path, so Thread needs a network border router on VLAN 20. Apple border routers block Matter firmware updates from Home Assistant ([Matter integration](https://www.home-assistant.io/integrations/matter/)).

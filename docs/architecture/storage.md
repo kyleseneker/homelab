@@ -1,6 +1,6 @@
 # Storage
 
-How the cluster stores data: the NFS provisioner, node-local volumes, the shared media volume and the NAS folder layout ([ADR-006](../decisions/006-nfs-local-path-storage.md)).
+How the cluster stores data: the NFS provisioner, Proxmox disks, the shared media volume and the NAS folder layout ([ADR-006](../decisions/006-nfs-local-path-storage.md), [ADR-040](../decisions/040-proxmox-csi-volumes.md)).
 
 ## Storage Architecture
 
@@ -14,11 +14,15 @@ flowchart TD
         nfsExport --- pvcDirs
     end
 
+    subgraph pve["Proxmox Host"]
+        thinPool["local-lvm thin pool"]
+    end
+
     subgraph k8sCluster["Kubernetes Cluster"]
         nfsProv["NFS Subdir External Provisioner"]
-        localProv["Local-Path Provisioner"]
+        csiPlugin["Proxmox CSI Plugin"]
         scNfsClient["StorageClass: nfs-client"]
-        scLocalPath["StorageClass: local-path"]
+        scProxmox["StorageClass: proxmox-lvm"]
 
         subgraph sharedVol["Shared Media Volume"]
             mediaPV["PV: media-data (10Ti)"]
@@ -30,10 +34,10 @@ flowchart TD
             otherPVC["PVC: Garage, Grafana, ..."]
         end
 
-        subgraph localVols["Local-Path Config Volumes"]
+        subgraph diskVols["Proxmox Disk Volumes"]
             sonmediaPVC["PVC: sonarr-config"]
             radmediaPVC["PVC: radarr-config"]
-            moreLocalPVC["PVC: ..."]
+            moreDiskPVC["PVC: ..."]
         end
 
         subgraph appPods["Application Pods"]
@@ -49,11 +53,12 @@ flowchart TD
     pvcDirs --> nfsProv
     nfsProv --> scNfsClient
     scNfsClient --> nfsVols
-    localProv --> scLocalPath
-    scLocalPath --> localVols
+    thinPool --> csiPlugin
+    csiPlugin --> scProxmox
+    scProxmox --> diskVols
     mediaPVC --> appPods
     nfsVols --> appPods
-    localVols --> appPods
+    diskVols --> appPods
 ```
 
 The NAS exports one NFS share at `192.168.10.10` on the Homelab VLAN. The shared media volume mounts its `library` directory, and the provisioner creates per-PVC directories at its root. The share is exported only to the node addresses, 192.168.10.50 to .52, so a replacement node must reuse one of those addresses or be added to the export.
@@ -69,24 +74,25 @@ The path pattern `${.PVC.namespace}-${.PVC.name}` gives predictable directory na
 !!! warning "Released PVs share directories with live ones"
     Because the path pattern derives the directory from the *claim* name, a deleted-and-recreated PVC of the same name reuses the same directory. `Retain` means the old PV stays `Released` while pointing at data the new PV is actively writing. Never delete the backing directory when cleaning up a `Released` PV without first confirming no `Bound` PV shares it.
 
-### Local-Path Provisioner
+### Proxmox CSI Plugin
 
-The [local-path provisioner](../infrastructure/local-path-provisioner.md) provides node-local storage for SQLite-backed applications. They run SQLite in WAL mode, which coordinates through a memory-mapped `-shm` file that SQLite does not support over a network filesystem, so their databases cannot live on NFS.
+The [Proxmox CSI plugin](../infrastructure/proxmox-csi.md) provisions each claim as a disk in the Proxmox host's `local-lvm` thin pool and attaches it to the node that runs the claim's pod. It holds data that needs a local filesystem. The media applications run SQLite in WAL mode, which coordinates through a memory-mapped `-shm` file that SQLite does not support over a network filesystem, so their databases cannot live on NFS.
 
 | Setting | Value |
 |---------|-------|
-| StorageClass Name | `local-path` |
+| StorageClass Name | `proxmox-lvm` |
 | Volume Binding Mode | WaitForFirstConsumer |
 | Reclaim Policy | Retain |
-| Storage Path | `/opt/local-path-provisioner/` |
+| Filesystem | ext4 |
+| Expansion | Online, by raising the claim's request |
 
 Applications using this StorageClass define their PVCs as standalone kustomize resources and reference them with `existingClaim` in their Helm values.
 
-!!! warning "Node Affinity"
-    Pods using local-path PVCs are pinned to the node where the volume was created. If the node becomes unavailable, the pod cannot reschedule to another node until the original node recovers.
+!!! note "Disks follow their pods"
+    When a worker drains, a pod with a `proxmox-lvm` claim restarts on the other worker, and its disk moves with it in about 20 seconds. The disks belong to the host rather than to a node VM, so a worker can be rebuilt without moving data. Jellyfin and Tdarr run only on the worker with the iGPU.
 
-!!! danger "local-path volumes are not in any Velero backup"
-    Velero's file-system backup cannot read the `hostPath` volumes local-path creates, so a restore recreates them empty. Application dumps on NFS cover the databases instead; see [Backups](backups.md#volume-data).
+!!! danger "proxmox-lvm volumes are not in any Velero backup"
+    Velero's volume policy skips the class, because a file copy of a live SQLite database or TSDB is not consistent, so a restore recreates the volumes empty. Application dumps on NFS cover the databases instead; see [Backups](backups.md#volume-data).
 
 ## Shared Media Volume (media-data)
 
@@ -123,22 +129,22 @@ Downloads and the library sit under one `/data` root:
 
 ## Per-Application Config Volumes
 
-Each application has its own PVC for configuration and database storage. SQLite-backed volumes use `local-path`.
+Each application has its own PVC for configuration and database storage. SQLite-backed volumes use `proxmox-lvm`.
 
 | Application | PVC Name | StorageClass | Size |
 |------------|----------|-------------|------|
-| Jellyfin | `jellyfin-config` | `local-path` | 5Gi |
-| Sonarr | `sonarr-config` | `local-path` | 5Gi |
-| Radarr | `radarr-config` | `local-path` | 5Gi |
-| Seerr | `seerr-config` | `local-path` | 5Gi |
-| Tdarr | `tdarr-config` | `local-path` | 5Gi |
-| Prowlarr | `prowlarr-config` | `local-path` | 1Gi |
-| Bazarr | `bazarr-config` | `local-path` | 1Gi |
-| Home Assistant | `home-assistant-config` | `local-path` | 5Gi |
-| Uptime Kuma | `uptime-kuma-data` | `local-path` | 1Gi |
+| Jellyfin | `jellyfin-config` | `proxmox-lvm` | 5Gi |
+| Sonarr | `sonarr-config` | `proxmox-lvm` | 5Gi |
+| Radarr | `radarr-config` | `proxmox-lvm` | 5Gi |
+| Seerr | `seerr-config` | `proxmox-lvm` | 5Gi |
+| Tdarr | `tdarr-config` | `proxmox-lvm` | 5Gi |
+| Prowlarr | `prowlarr-config` | `proxmox-lvm` | 1Gi |
+| Bazarr | `bazarr-config` | `proxmox-lvm` | 1Gi |
+| Home Assistant | `home-assistant-config` | `proxmox-lvm` | 5Gi |
+| Uptime Kuma | `uptime-kuma-data` | `proxmox-lvm` | 1Gi |
 | qBittorrent | `downloads-qbit-config` | `nfs-client` | 1Gi |
 | Gluetun | `downloads-gluetun-config` | `nfs-client` | 256Mi |
-| Recyclarr | `recyclarr` | `nfs-client` | 256Mi |
+| Recyclarr | `recyclarr-state` | `nfs-client` | 256Mi |
 | Config backups | `config-backups` | `nfs-client` | 2Gi |
 | Uptime Kuma backups | `uptime-kuma-backups` | `nfs-client` | 1Gi |
 | Home Assistant backups | `home-assistant-backups` | `nfs-client` | 10Gi |
@@ -147,21 +153,21 @@ Each application has its own PVC for configuration and database storage. SQLite-
 
 | Component | PVC | StorageClass | Size | Purpose |
 |-----------|-----|--------------|------|---------|
-| Prometheus | `prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | `local-path` | 20Gi | Metrics time-series data |
-| Alertmanager | `alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0` and `-1` | `local-path` | 1Gi each | Silences and notification log |
-| Loki | `storage-loki-0` | `local-path` | 10Gi | Write-ahead log and working files; chunks and index live in Garage |
+| Prometheus | `prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | `proxmox-lvm` | 25Gi | Metrics time-series data |
+| Alertmanager | `alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0` and `-1` | `proxmox-lvm` | 1Gi each | Silences and notification log |
+| Loki | `storage-loki-0` | `proxmox-lvm` | 10Gi | Write-ahead log and working files; chunks and index live in Garage |
 | Grafana | `kube-prometheus-stack-grafana` | `nfs-client` | 2Gi | Dashboards and data source configuration |
 | Garage | `garage-data` | `nfs-client` | 50Gi | S3 object storage: Velero's local backups and Loki's chunks |
 | Garage | `garage-snapshots` | `nfs-client` | 1Gi | Garage metadata snapshots |
-| Garage | `garage-meta` | `local-path` | 1Gi | Garage SQLite metadata, kept off NFS |
+| Garage | `garage-meta` | `proxmox-lvm` | 1Gi | Garage SQLite metadata, kept off NFS |
 | etcd snapshots | `etcd-snapshots` | `nfs-client` | 1Gi | Nightly etcd snapshots + PKI tarballs |
 | Authentik | `data-authentik-postgresql-0` | `nfs-client` | 5Gi | Identity provider database |
 | Authentik backups | `authentik-backups` | `nfs-client` | 2Gi | Daily PostgreSQL dumps |
-| Vault | `vault-raft-data` | `local-path` | 1Gi | Integrated (Raft) storage for KV v2 secrets |
+| Vault | `vault-raft-data` | `proxmox-lvm` | 1Gi | Integrated (Raft) storage for KV v2 secrets |
 | Vault | `data-vault-0` | `nfs-client` | 1Gi | Retained pre-Raft file backend; unmounted |
 
-Prometheus is on `local-path` because heavy random TSDB I/O over NFS degrades queries and risks corruption. The trade-off is that it is pinned to one node and outside the backup path. Its size retention caps persisted blocks only; the WAL and head need more space, and the PVC size is not a filesystem quota, so node disk alerts still matter.
+Prometheus is on `proxmox-lvm` because heavy random TSDB I/O over NFS degrades queries and risks corruption. The trade-off is that its history is outside the backup path. Its size retention caps persisted blocks only. The WAL and head need more space, so the claim is larger than the cap, and the volume usage alerts warn before it fills.
 
-Alertmanager runs two replicas, one per worker, each with its own `local-path` volume. While a node is drained its replica waits for it and the other keeps alerting, and alerting never waits on the NAS.
+Alertmanager runs two replicas, one per worker, each with its own `proxmox-lvm` volume. While a node is drained its replica waits for it and the other keeps alerting, and alerting never waits on the NAS.
 
-Loki's write-ahead log is on `local-path` for a similar reason. It holds files open for long periods, and a NAS reboot can leave it with a stale NFS file handle. Its chunks and index reach the NAS through Garage's S3 API instead ([ADR-038](../decisions/038-loki-object-storage.md)).
+Loki's write-ahead log is on `proxmox-lvm` for a similar reason. It holds files open for long periods, and a NAS reboot can leave it with a stale NFS file handle. Its chunks and index reach the NAS through Garage's S3 API instead ([ADR-038](../decisions/038-loki-object-storage.md)).

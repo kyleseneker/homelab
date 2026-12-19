@@ -83,7 +83,7 @@ an independently protected copy. The local `.lab` export alone is not that copy.
     velero --namespace backups backup-location get
     ```
 
-    Select an offsite backup by its storage location in the output. Restore application namespaces selectively into empty targets; review cluster-scoped resources and avoid restoring old PV node affinity or admission/networking resources indiscriminately. Use the local-path database procedure in [Backup & Restore](backup-and-restore.md#restoring-local-path-application-databases). A `Completed` Velero Restore does not copy database dumps into the applications' local PVCs automatically.
+    Select an offsite backup by its storage location in the output. Restore application namespaces selectively into empty targets; review cluster-scoped resources and avoid restoring old PV node affinity or admission/networking resources indiscriminately. Use the database procedure in [Backup & Restore](backup-and-restore.md#restoring-application-databases). A `Completed` Velero Restore does not copy database dumps into the applications' `proxmox-lvm` PVCs automatically.
 
 8. Validate data and authentication before resuming Argo CD. Check Vault reads through ESO, application logins, library contents, downloads through VPN, and one representative playback. If application databases were reinitialized, run `make media-keys-adopt` and validate Seerr profile IDs. Resume GitOps in stages and inspect drift before allowing prune.
 
@@ -249,17 +249,21 @@ The [control-plane drill](recovery-drills.md#control-plane-drill) rehearses this
 
 Inspect the Terraform plan and the failed VM before replacement; restarting Terraform does not automatically identify every guest failure. A control-plane loss needs one of the recovery paths above. A worker is replaced and rejoined as below.
 
-Local-path volumes live in `/opt/local-path-provisioner` on the worker's own disk, and their PVs are pinned to its hostname. A replacement with the same name matches those PVs but starts with empty directories, and an application that starts there initializes an empty database.
+`proxmox-lvm` volumes are disks in the host's thin pool, not part of the worker VM, so replacing the VM keeps them. Kubernetes releases a failed node's disks only once it knows the node is down, and their pods cannot start elsewhere until then. A drain proves the move; a failed node has not been rehearsed.
 
-1. List the local-path PVs on the worker and the workloads that use them:
+1. Confirm in Proxmox that the VM is stopped, then mark the node out of service. Kubernetes deletes its pods and detaches their volumes, and the pods restart on the other worker:
 
     ```bash
-    kubectl get pv -o custom-columns=NAME:.metadata.name,CLASS:.spec.storageClassName,NAMESPACE:.spec.claimRef.namespace,CLAIM:.spec.claimRef.name,NODE:.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]
+    kubectl taint node homelabk8s01-node-<n> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
     ```
 
-    Pause their Applications with `argocd.argoproj.io/skip-reconcile=true` and scale them to zero.
+    Jellyfin and Tdarr wait for a node with the iGPU.
 
-2. If the old disk can still be read, archive `/opt/local-path-provisioner` with numeric ownership and permissions. Otherwise each volume comes back from its own backup. The media applications and Uptime Kuma have their dumps, Vault its S3 snapshot, Garage the metadata snapshot in `garage-snapshots`, and Home Assistant its native backups. Prometheus history and Loki's unflushed write-ahead log have no backup.
+2. Check that no volume is still attached to the VM before replacing it. A volume disk is named `vm-9999-pvc-<id>`:
+
+    ```bash
+    ssh root@192.168.10.2 qm config <vmid> | grep vm-9999-pvc
+    ```
 
 3. Delete the old Node object and replace the VM:
 
@@ -278,11 +282,9 @@ Local-path volumes live in `/opt/local-path-provisioner` on the worker's own dis
       --limit homelabk8s01-node-<n>
     ```
 
-    The worker role creates a 15-minute join token on the control plane only when the node has no `kubelet.conf`, and revokes it after the join attempt. The same run applies the rest of the node's configuration, such as disk limits, the IoT NIC and the GPU setup on GPU nodes.
+    The worker role creates a 15-minute join token on the control plane only when the node has no `kubelet.conf`, and revokes it after the join attempt. The same run applies the rest of the node's configuration, such as disk limits, topology labels, the IoT NIC and the GPU setup on GPU nodes.
 
-5. Put the data back before the workloads start. Unpack the archive into `/opt/local-path-provisioner` with the same directory names, or restore each volume from its backup, such as [Restoring Local-Path Application Databases](backup-and-restore.md#restoring-local-path-application-databases) and [Restore a Native S3 Snapshot](backup-and-restore.md#restore-a-native-s3-snapshot). Bring nothing else from the old disk, such as kubelet credentials or containerd or Cilium state. Then remove the pauses.
-
-6. Check that the node is Ready, its Cilium agent is healthy, and the restored applications serve their data.
+5. Check that the node is Ready, its Cilium agent is healthy, and the moved applications serve their data.
 
 ## NAS Failure
 

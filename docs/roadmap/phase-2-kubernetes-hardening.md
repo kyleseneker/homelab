@@ -2,7 +2,7 @@
 
 **Status:** In progress. Enforce-mode Kyverno policies, default-deny Cilium policies, resource limits and operational alerts already exist.
 
-**Goal:** Run a supported and maintainable cluster with explicit access and capacity boundaries. Addresses K2, K3, K9, K11, K15, K34 and K42–K49 in the [assessment](assessment.md).
+**Goal:** Run a supported and maintainable cluster with explicit access and capacity boundaries. Addresses K2, K3, K9, K11, K15, K34 and K43–K49 in the [assessment](assessment.md).
 
 ## 2.1 Upgrade the unsupported platform
 
@@ -39,10 +39,9 @@ Garage runs as shared object storage in its own namespace ([ADR-039](../decision
 
 ## 2.5 Move node-local volumes to Proxmox disks
 
-All fifteen former `local-path` claims are Proxmox disks attached through the Proxmox CSI plugin ([ADR-040](../decisions/040-proxmox-csi-volumes.md)). The provisioner is still installed.
+All fifteen former `local-path` claims are Proxmox disks attached through the Proxmox CSI plugin ([ADR-040](../decisions/040-proxmox-csi-volumes.md)), and the local-path provisioner now runs only in drill clusters.
 
 - [ ] Confirm the nightly restore test passes on the first backup taken with `velero-volume-policy`.
-- [ ] Remove the local-path provisioner from production and keep it in the drill overlay for the stand-in class. Update ADR-006's and ADR-039's consequences, the storage docs, assessment K42 and the Phase 8 Jellyfin item.
 
 ## Definition of Done
 

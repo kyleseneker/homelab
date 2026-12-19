@@ -134,7 +134,7 @@ kubectl logs -n nfs-provisioner -l app=nfs-subdir-external-provisioner
 - The `nfs-client` StorageClass does not exist
 - NAS NFS exports are misconfigured or unreachable
 
-A `local-path` claim stays `Pending` until a pod uses it. That StorageClass waits for the first consumer, so this is expected.
+A `proxmox-lvm` claim stays `Pending` until a pod uses it. That StorageClass waits for the first consumer, so this is expected.
 
 ### Permission Issues
 

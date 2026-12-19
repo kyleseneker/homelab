@@ -31,7 +31,7 @@ Argo CD is installed from `k8s/bootstrap/argocd`, outside the ApplicationSet, so
 | `cert-manager` | Prometheus on 9402; the API server to the webhook on 10250 | DNS, API; the controller to HTTPS for ACME and Route53, and DNS to 1.1.1.1 and 9.9.9.9 for DNS-01 checks |
 | `goldilocks` | Authentik's outpost to the dashboard on 8080 | DNS, API |
 | `intel-gpu-operator` | The API server to the webhook on 9443 | DNS, API |
-| `local-path-storage`, `nfs-provisioner` | None | DNS, API |
+| `nfs-provisioner` | None | DNS, API |
 | `proxmox-csi` | None | DNS, API; the controller to the Proxmox API on 8006 |
 | `garage` | Pods in `backups` and Loki on 3900; Prometheus on 3903; same namespace | DNS, same namespace |
 | `arrchitect` | Prometheus on 8443 | DNS, API; the media apps' ports |

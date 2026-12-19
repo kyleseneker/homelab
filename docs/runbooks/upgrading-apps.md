@@ -55,7 +55,7 @@ git push
 
 Argo CD syncs the application back to the previous version. Its UI rollback does not work here, because Argo CD refuses a rollback while automated sync is on, and every generated Application has it.
 
-An app that migrated its database during the upgrade may not start on the older version. Restore its database from backup in that case ([Backup and Restore](backup-and-restore.md#restoring-local-path-application-databases)).
+An app that migrated its database during the upgrade may not start on the older version. Restore its database from backup in that case ([Backup and Restore](backup-and-restore.md#restoring-application-databases)).
 
 ## Post-Upgrade Verification
 

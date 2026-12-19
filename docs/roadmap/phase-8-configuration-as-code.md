@@ -25,7 +25,7 @@
 - [ ] Verify Gluetun blocks download traffic before tunnel readiness and after tunnel loss; confirm forwarded-port updates reach qBittorrent.
 - [ ] Run a request-to-playback acceptance test: Seerr request, acquisition, import, Jellyfin refresh, subtitles, hardware-assisted playback and resume.
 - [ ] Verify new requests use the intended quality profile; existing library profile migration is a separately reviewed operation.
-- [ ] Measure Jellyfin metadata/trickplay and media growth before changing local-path claims or adding plugins; requested PVC size is not enforcement.
+- [ ] Measure Jellyfin metadata/trickplay and media growth before adding plugins; `jellyfin-config` fills at its requested size.
 - [ ] Evaluate Usenet only when acquisition failures justify another paid dependency and its secrets/network policy are defined.
 - [ ] Evaluate retention in dry-run with explicit protected-content rules. Do not enable deletion until the household policy is reviewed.
 - [ ] Add desired household UX features such as invites, watch analytics, collections and playback plugins after the core acceptance test passes.

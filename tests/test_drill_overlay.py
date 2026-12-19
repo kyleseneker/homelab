@@ -55,11 +55,24 @@ class DrillOverlayTest(unittest.TestCase):
             'value': {'path': str((csi / 'config.yml').relative_to(ROOT)), 'exclude': True},
         }, patches('ApplicationSet', 'cluster-apps'))
         [production_class] = yaml.safe_load((csi / 'values.yml').read_text())['storageClass']
-        stand_in = yaml.safe_load((DRILL / 'bootstrap/storageclass.yml').read_text())
-        self.assertIn('storageclass.yml', yaml.safe_load((DRILL / 'bootstrap/kustomization.yml').read_text())['resources'])
+        local_path = DRILL / 'local-path-provisioner'
+        stand_in = yaml.safe_load((local_path / 'storageclass.yml').read_text())
+        self.assertIn('storageclass.yml', yaml.safe_load((local_path / 'kustomization.yml').read_text())['resources'])
         self.assertEqual(stand_in['metadata']['name'], production_class['name'])
         self.assertEqual(stand_in['provisioner'], 'rancher.io/local-path')
         self.assertEqual(stand_in['reclaimPolicy'], production_class['reclaimPolicy'])
+        self.assertIn('local-path-application.yml', yaml.safe_load((DRILL / 'bootstrap/kustomization.yml').read_text())['resources'])
+        application = yaml.safe_load((DRILL / 'bootstrap/local-path-application.yml').read_text())
+        self.assertEqual(application['spec']['source']['path'], str(local_path.relative_to(ROOT)))
+
+    def test_production_has_no_local_path_provisioner(self):
+        for path in (ROOT / 'k8s').glob('**/*.yml'):
+            if DRILL in path.parents:
+                continue
+            for document in yaml.safe_load_all(path.read_text()):
+                if isinstance(document, dict) and document.get('kind') == 'StorageClass':
+                    with self.subTest(str(path.relative_to(ROOT))):
+                        self.assertNotEqual(document.get('provisioner'), 'rancher.io/local-path')
 
     def test_self_managing_applications_follow_the_overlay(self):
         for name, path in (('argocd', 'k8s/drills/argocd'), ('cluster-apps', 'k8s/drills/bootstrap')):

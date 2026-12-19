@@ -66,4 +66,4 @@ Uptime Kuma has its own job, `uptime-kuma-backup`, which does the same for `kuma
 
 ## Restoring
 
-The dumps are plain SQLite files on the `config-backups` volume. Follow [Backup & Restore](../runbooks/backup-and-restore.md#restoring-local-path-application-databases). Other apps' settings files, artwork and caches are not captured. qBittorrent's config is on NFS and follows the ordinary Velero path.
+The dumps are plain SQLite files on the `config-backups` volume. Follow [Backup & Restore](../runbooks/backup-and-restore.md#restoring-application-databases). Other apps' settings files, artwork and caches are not captured. qBittorrent's config is on NFS and follows the ordinary Velero path.

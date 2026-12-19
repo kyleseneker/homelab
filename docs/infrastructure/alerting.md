@@ -171,7 +171,7 @@ The `homelab-recovery-drills` group reads the results each [recovery drill](../r
 
 These supplement the default kube-prometheus-stack node alerts, which use predictive thresholds. They select no job, so they also cover the Proxmox host (`instance="homelabpve01"`). The default alerts cover only the Kubernetes nodes. The chart's `KubePersistentVolumeFillingUp` rules watch each `proxmox-lvm` volume ([Proxmox CSI](proxmox-csi.md#volume-usage)).
 
-The root filesystem holds container images, the journal and `local-path` volumes. `make k8s-node-disk` caps the journal at 1G and sets the kubelet to remove images unused for 7 days, and any unused image once the disk passes 75%, so images alone do not reach the 80% alert. kubeadm's default starts that cleanup only at 85%. The kubelet settings are `k8s_kubelet_config` in `ansible/playbooks/group_vars/all/vars.yml`, used by `kubeadm init` and merged into the cluster's `kubelet-config` ConfigMap, which joins and upgrades copy to each node.
+The root filesystem holds container images, the journal and `emptyDir` volumes. `make k8s-node-disk` caps the journal at 1G and sets the kubelet to remove images unused for 7 days, and any unused image once the disk passes 75%, so images alone do not reach the 80% alert. kubeadm's default starts that cleanup only at 85%. The kubelet settings are `k8s_kubelet_config` in `ansible/playbooks/group_vars/all/vars.yml`, used by `kubeadm init` and merged into the cluster's `kubelet-config` ConfigMap, which joins and upgrades copy to each node.
 
 ### Proxmox Host Health
 

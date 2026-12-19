@@ -50,14 +50,14 @@ flowchart LR
 
 Velero's file-system backup, powered by Kopia, copies PVC data at the file level. It works with mounted volumes, NFS included, without volume snapshot support from the storage provider.
 
-!!! danger "Kopia cannot read local-path volumes"
-    File-system backup skips `hostPath` volumes, which is what the `local-path` provisioner creates. Every media app config PVC, the Prometheus TSDB, Uptime Kuma's database, Home Assistant's config and Garage's metadata are captured as objects holding **no data**. Velero records this as a warning rather than an error, so the backup reports `Completed`.
+!!! danger "Velero skips proxmox-lvm volumes"
+    The [volume policy](../infrastructure/velero.md#volume-backup) skips every `proxmox-lvm` volume, because a file copy of a live SQLite database or TSDB is not consistent. Every media app config PVC, the Prometheus TSDB, Uptime Kuma's database, Home Assistant's config, Vault's Raft storage and Garage's metadata are captured as objects holding **no data**, and the backup still reports `Completed`.
 
-    The application databases are covered instead by the `config-backup` and `uptime-kuma-backup` CronJobs, which dump SQLite through its online backup API onto `nfs-client` volumes that Velero does read. Authentik has a native PostgreSQL dump, and Home Assistant writes its own encrypted backups to NFS. SQLite dumps omit non-database application files. Prometheus TSDB history has no dump and is not protected. See [Storage](storage.md#local-path-provisioner).
+    The application databases are covered instead by the `config-backup` and `uptime-kuma-backup` CronJobs, which dump SQLite through its online backup API onto `nfs-client` volumes that Velero does read. Authentik has a native PostgreSQL dump, and Home Assistant writes its own encrypted backups to NFS. SQLite dumps omit non-database application files. Prometheus TSDB history has no dump and is not protected. See [Storage](storage.md#proxmox-csi-plugin).
 
     Kopia also reads only volumes attached to a **running** pod. Each backup volume is kept mounted by a holder Deployment; without it the backup captures nothing.
 
-Do not suppress these local-path warnings globally. A new unsupported stateful volume would then be a silent coverage gap.
+The policy matches the class, so a new `proxmox-lvm` claim is outside Velero's backups from the start. Give it an export onto `nfs-client` before it holds data that matters.
 
 ## Backup Schedules
 
@@ -139,13 +139,13 @@ The inventory below separates a captured volume from a demonstrated application 
 | `auth/authentik-backups` | Daily custom-format PostgreSQL archive, mounted by a holder and captured by Velero | The restore test restores it nightly into Postgres on production's image, with users, groups, applications and flows present. Login, MFA, clients and outpost recovery unverified |
 | `backups/etcd-snapshots` | Daily complete etcd, PKI and host-configuration set, uploaded to `etcd-snapshots/` in S3 | Seven completed sets retained. The restore test restores the newest set daily and its S3 copy weekly. The [control-plane drill](../runbooks/recovery-drills.md) rehearses a full control-plane recovery from it |
 | `garage/garage-data` | Local Velero object store data and Loki's chunks | Excluded from Velero to avoid recursive copying; recover applications from the independent S3 copies. Logs are not backed up |
-| `garage/garage-meta` | Garage SQLite metadata on `local-path`, snapshotted every 6 hours to `garage/garage-snapshots` | Skipped by Velero like other local-path volumes; rebuilding on another node requires restoring the latest snapshot with the data volume |
-| `home-automation/home-assistant-config` | `local-path` `/config` with the recorder database; skipped by Velero like other local-path volumes | Recovered only from Home Assistant's native encrypted backups; restoring one into Home Assistant unverified |
+| `garage/garage-meta` | Garage SQLite metadata on `proxmox-lvm`, snapshotted every 6 hours to `garage/garage-snapshots` | Skipped by Velero like other `proxmox-lvm` volumes; losing the volume requires restoring the latest snapshot with the data volume |
+| `home-automation/home-assistant-config` | `proxmox-lvm` `/config` with the recorder database; skipped by Velero like other `proxmox-lvm` volumes | Recovered only from Home Assistant's native encrypted backups; restoring one into Home Assistant unverified |
 | `home-automation/home-assistant-backups` | Home Assistant's native encrypted backups on NFS, mounted by `home-assistant-backup-holder` and captured daily and weekly offsite by Velero | The restore test decrypts the newest backup nightly with the key from Vault and finds Home Assistant's configuration inside. Restoring it into Home Assistant unverified |
-| `monitoring/alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0` and `-1` | `local-path` silences and notification log, excluded from Velero | Not backed up. Each replica holds a copy, and losing both loses only silences |
+| `monitoring/alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0` and `-1` | `proxmox-lvm` silences and notification log, skipped by Velero | Not backed up. Each replica holds a copy, and losing both loses only silences |
 | `monitoring/kube-prometheus-stack-grafana` | Live NFS volume backup; provisioned dashboards and datasources in Git | SQLite consistency and recovery of non-provisioned settings unverified |
-| `monitoring/prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | Local-path TSDB, skipped by Velero | Historical metrics have no independent backup |
-| `monitoring/storage-loki-0` | `local-path` write-ahead log, excluded from Velero; chunks and index in Garage's `loki` bucket | Not backed up. Logs are kept 7 days, and losing the node loses only logs not yet flushed to Garage |
+| `monitoring/prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | `proxmox-lvm` TSDB, skipped by Velero | Historical metrics have no independent backup |
+| `monitoring/storage-loki-0` | `proxmox-lvm` write-ahead log, skipped by Velero; chunks and index in Garage's `loki` bucket | Not backed up. Logs are kept 7 days, and losing the volume loses only logs not yet flushed to Garage |
 | `monitoring/uptime-kuma-data` | Daily SQLite online dump to `uptime-kuma-backups` | The restore test starts it nightly. Production holds no monitors or status pages, so there is nothing further to compare |
 | `monitoring/uptime-kuma-backups` | NFS dump staging volume mounted by its holder | The restore test restores it from every daily backup and every weekly offsite copy |
 | `nfs-provisioner/pvc-nfs-provisioner-nfs-subdir-external-provisioner` | Root export mount used by the provisioner | Not a separate copy of child PVC data; reconstruct provisioning from Git |

@@ -34,9 +34,9 @@ Each policy autogenerates rules for DaemonSets, Deployments, Jobs, CronJobs, Rep
 
 | Policy | What It Checks | Excluded Namespaces |
 |--------|----------------|---------------------|
-| `require-resource-limits` | All containers have CPU and memory limits | backups, local-path-storage |
-| `require-run-as-nonroot` | Containers set `runAsNonRoot: true` | auth, backups, intel-gpu-operator, media, restore-sandbox, monitoring, nfs-provisioner, local-path-storage, proxmox-csi |
-| `require-readonly-rootfs` | Containers set `readOnlyRootFilesystem: true` | auth, backups, media, restore-sandbox, monitoring, nfs-provisioner, local-path-storage, proxmox-csi |
+| `require-resource-limits` | All containers have CPU and memory limits | backups |
+| `require-run-as-nonroot` | Containers set `runAsNonRoot: true` | auth, backups, intel-gpu-operator, media, restore-sandbox, monitoring, nfs-provisioner, proxmox-csi |
+| `require-readonly-rootfs` | Containers set `readOnlyRootFilesystem: true` | auth, backups, media, restore-sandbox, monitoring, nfs-provisioner, proxmox-csi |
 | `disallow-latest-tag` | Images use a non-latest tag or SHA-256 digest | |
 | `require-labels` | Pods have the `app.kubernetes.io/name` label | backups, intel-gpu-operator, nfs-provisioner |
 
@@ -90,8 +90,9 @@ Kyverno 1.20.0 also applies autogen's `object.spec` rewrite to exception conditi
 | Intel GPU plugin | `intel-gpu-operator` | `hostPath` for the device nodes and kubelet plugin sockets; SELinux type `container_device_plugin_t` |
 | Alloy | `monitoring` | `hostPath` `/var/log/kubernetes/audit` |
 | node-exporter | `monitoring` | `hostNetwork`, `hostPID`, host port 9100, `hostPath` `/`, `/proc`, `/sys` |
-| local-path helper pods | `local-path-storage` | `hostPath` `/opt/local-path-provisioner` |
 | Proxmox CSI node plugin (`app.kubernetes.io/component: node`) | `proxmox-csi` | Privileged `proxmox-csi-plugin-node` container, `SYS_ADMIN`, `hostPath` `/var/lib/kubelet`, the plugin's socket and registration directories under it, `/dev` and `/sys` |
+
+Drill clusters add exceptions for the local-path provisioner's helper pods, which serve the `proxmox-lvm` class there ([Recovery Drills](../runbooks/recovery-drills.md#rebuild-drill)). They live with the provisioner in `k8s/drills/local-path-provisioner`, not in production's policies.
 
 A new workload that needs host access needs its exception before it deploys. An exception trusts its label within its namespace, so any pod there with that label receives the exception's values. `kubectl debug node/<node>` creates a pod with the host's namespaces and root filesystem, so run it in `kube-system` with `kubectl debug -n kube-system node/<node> -it --image=<image>`.
 

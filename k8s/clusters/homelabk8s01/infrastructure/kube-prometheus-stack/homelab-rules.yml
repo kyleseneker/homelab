@@ -355,7 +355,7 @@ spec:
             severity: critical
           annotations:
             summary: "Proxmox NVMe {{ $labels.device }} reports a critical warning"
-            description: "Critical warning bits {{ $value }}: 1 spare below threshold, 2 temperature, 4 reliability degraded, 8 read-only, 16 volatile backup failed. Every VM disk and local-path volume lives on this drive."
+            description: "Critical warning bits {{ $value }}: 1 spare below threshold, 2 temperature, 4 reliability degraded, 8 read-only, 16 volatile backup failed. Every VM disk and Proxmox CSI volume lives on this drive."
 
         - alert: ProxmoxNVMeMediaErrors
           expr: nvme_media_errors_total{job="proxmox-host"} > 0
@@ -552,7 +552,7 @@ spec:
             severity: warning
           annotations:
             summary: "Root filesystem above 80% on {{ $labels.instance }}"
-            description: "Node {{ $labels.instance }} root filesystem is {{ $value | printf \"%.1f\" }}% full. local-path PVCs live on / and have no quota, so one volume can fill the node."
+            description: "Node {{ $labels.instance }} root filesystem is {{ $value | printf \"%.1f\" }}% full. On cluster nodes it holds container images, pod logs and emptyDir volumes."
 
         - alert: ContainerOOMKilled
           expr: |

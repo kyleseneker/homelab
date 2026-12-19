@@ -4,7 +4,7 @@
 
 **Goal:** Complete metrics, logs and traces, make dashboards reproducible, and add SLO-driven operations alongside tested alert delivery.
 
-**Addresses:** K10, K14, K15, K30–K32, K35, K37 and K42 in the [assessment](assessment.md).
+**Addresses:** K10, K14, K15, K30–K32, K35 and K37 in the [assessment](assessment.md).
 
 ## 5.1 Add Distributed Tracing
 

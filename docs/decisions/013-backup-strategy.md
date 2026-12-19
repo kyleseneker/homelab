@@ -18,7 +18,7 @@ Two backup pipelines, both storing data locally on the NAS for fast recovery and
 
 **A CronJob** handles etcd snapshots. It runs `etcdctl snapshot save` daily at 02:00 UTC on the control plane node, stores snapshots on an NFS-backed PVC with 7-snapshot retention, and uploads each snapshot to the same S3 bucket under an `etcd-snapshots/` prefix.
 
-Application backup Jobs export local-path configuration through SQLite backups or supported native archives onto NFS. Holder Deployments keep those NFS volumes mounted for Velero's file-system backup. Prometheus TSDB is excluded because its metrics history is diagnostic and can be recreated.
+Application backup Jobs export configuration from Proxmox disks through SQLite backups or supported native archives onto NFS. Holder Deployments keep those NFS volumes mounted for Velero's file-system backup. Prometheus TSDB is excluded because its metrics history is diagnostic and can be recreated.
 
 ## Alternatives Considered
 
@@ -35,7 +35,7 @@ Application backup Jobs export local-path configuration through SQLite backups o
 - **Two pipelines by design**: etcd snapshots solve "the cluster is dead" scenarios; Velero solves "I deleted a namespace" scenarios. These are fundamentally different recovery paths that cannot be unified without fragility.
 - **Every layer local + offsite**: Both Velero and etcd snapshots land on the NAS (fast restore) and S3 (disaster recovery). Consistent storage strategy across both pipelines.
 - **In-cluster S3 via MinIO**: Provides S3-compatible storage without cloud dependency. Velero's AWS plugin works unmodified against MinIO. An NFS-backed PVC with Retain policy preserves data on an intact NAS, but a rebuild must deliberately reconnect the original backup directory.
-- **Resource + volume data**: Velero backs up Kubernetes manifests and `nfs-client` PVC data via Kopia file-system backup. Kopia cannot read `hostPath` volumes, so `local-path` PVC data is outside this pipeline (see ADR-006).
+- **Resource + volume data**: Velero backs up Kubernetes manifests and `nfs-client` PVC data via Kopia file-system backup. A volume policy skips the Proxmox disks, whose live databases a file copy cannot capture consistently, so their data is outside this pipeline ([ADR-040](040-proxmox-csi-volumes.md)).
 - **Three Velero schedules**: Daily backups for stateful namespaces catch frequent changes. Weekly full-cluster and offsite backups provide broader coverage with longer retention.
 - **AWS S3 Standard-IA lifecycle**: Objects transition from S3 Standard to Standard-IA after 30 days. Noncurrent versions expire after 90 days, limiting retained object versions and storage costs.
 - **Selective restore**: Velero supports namespace-scoped and resource-scoped restores, allowing targeted recovery without affecting the rest of the cluster.
@@ -48,6 +48,6 @@ Application backup Jobs export local-path configuration through SQLite backups o
 - AWS credentials are stored in Vault and synced via ExternalSecret. During a DR rebuild where Vault is not yet available, credentials must be manually created from a password manager.
 - Velero restore may conflict with Argo CD's desired state. Argo CD sync should be verified after any restore.
 - The `vault-aws-kms` Secret is not backed up by Velero and must be manually created before Vault can start during disaster recovery.
-- Local-path backup coverage depends on each application's export process. Restore drills must cover both database contents and required configuration files; a database export alone does not capture the entire PVC.
+- Backup coverage for Proxmox disks depends on each application's export process. Restore drills must cover both database contents and required configuration files; a database export alone does not capture the entire PVC.
 - The etcd-backup CronJob requires `hostPath` access to `/etc/kubernetes/pki/` and connects to etcd via the node IP (downward API).
 - The CronJob backs up the full control plane PKI alongside each etcd snapshot. Both are required for disaster recovery on a replacement node.

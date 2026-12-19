@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  # Serves the Proxmox CSI plugin's class in a drill cluster (ADR-040).
+  name: drill-local-path
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/kyleseneker/homelab.git
+    targetRevision: HEAD
+    path: k8s/drills/local-path-provisioner
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: local-path-storage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        maxDuration: 3m
+        factor: 2

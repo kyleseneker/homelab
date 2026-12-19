@@ -59,7 +59,7 @@ Velero depends on Garage for its default backup storage location:
 !!! warning "Restore prerequisites"
     Recovery credentials must be available outside Vault. An offsite-only bootstrap does not need a working Garage or ESO. KMS auto-unseal needs existing Vault data and does not recreate it. Follow the staged [disaster recovery procedure](../runbooks/disaster-recovery.md#complete-cluster-rebuild), and do not start ordinary workloads until their data is restored.
 
-File-system backup cannot capture local-path or hostPath data. SQLite and native dumps on volumes that holder pods keep mounted cover part of that gap ([Local-Path Provisioner](local-path-provisioner.md)). Live databases on NFS still need application-consistent dumps. The [restore test](restore-test.md) restores every backup volume each night. See [Backup Architecture](../architecture/backups.md). The Velero alerts are listed in [Alerting](alerting.md#backup-health).
+The volume policy leaves `proxmox-lvm` data out. SQLite and native dumps on volumes that holder pods keep mounted cover part of that gap ([Proxmox CSI](proxmox-csi.md#backups)). Live databases on NFS still need application-consistent dumps. The [restore test](restore-test.md) restores every backup volume each night. See [Backup Architecture](../architecture/backups.md). The Velero alerts are listed in [Alerting](alerting.md#backup-health).
 
 ## Upstream Documentation
 

@@ -111,12 +111,11 @@ homelab/
 │   ├── bootstrap/                   # Applied by make k8s-bootstrap, then reconciled by Argo CD
 │   │   ├── argocd/                  # Argo CD installation overlay and HTTPRoute
 │   │   └── applicationsets/         # Root ApplicationSet and the two self-managing Applications
-│   ├── drills/                      # Overlay for drill clusters: bootstrap, Argo CD, fence egress and values
+│   ├── drills/                      # Overlay for drill clusters: bootstrap, Argo CD, fence egress, local-path stand-in and values
 │   ├── components/
 │   │   ├── argocd/                  # Pinned upstream Argo CD install
 │   │   ├── gateway-api/             # Gateway API CRDs
 │   │   ├── kyverno-policies/        # Shared ValidatingPolicy manifests
-│   │   ├── local-path-provisioner/  # Local-path provisioner manifests
 │   │   └── recyclarr-config/        # Shared Recyclarr configuration
 │   └── clusters/
 │       └── homelabk8s01/
@@ -130,9 +129,9 @@ homelab/
 │           │   ├── cert-manager/  descheduler/  etcd-backup/  external-secrets/
 │           │   ├── garage/  gateway/  gateway-api/  goldilocks/
 │           │   ├── intel-gpu-operator/  intel-gpu-plugin/  kube-prometheus-stack/
-│           │   ├── kured/  kyverno/  kyverno-policies/  local-path-provisioner/
-│           │   ├── loki/  metrics-server/  multus/  network-policies/
-│           │   ├── nfs-provisioner/  nut-exporter/  pushgateway/  reloader/
+│           │   ├── kured/  kyverno/  kyverno-policies/  loki/  metrics-server/
+│           │   ├── multus/  network-policies/  nfs-provisioner/  nut-exporter/
+│           │   ├── proxmox-csi/  pushgateway/  reloader/
 │           │   └── restore-test/  snmp-exporter/  unpoller/  velero/  vpa/
 │           └── apps/                # User-facing applications
 │               ├── arrchitect/      # Media app configuration operator

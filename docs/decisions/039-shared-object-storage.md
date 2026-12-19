@@ -38,5 +38,5 @@ Accepted
 ## Consequences
 
 - Garage remains one node with its data on the NAS. An outage affects every tenant at once.
-- Garage's metadata volume is `local-path`, so Garage stays pinned to the node that holds it.
+- Garage's metadata volume is a Proxmox disk ([ADR-040](040-proxmox-csi-volumes.md)), so a drain moves Garage to another worker with a restart.
 - Bucket usage is only as fresh as the job's last run.

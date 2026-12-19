@@ -19,7 +19,7 @@ Production runs Kubernetes 1.35.10, set by `k8s_control_plane_version` in `ansib
 - Compare containerd's `sandbox` image in `/etc/containerd/config.toml` with the target's pause image. The Kubernetes upgrade does not change containerd's configuration.
 - Check that each worker's Pods fit elsewhere. Draining one worker moves its Pods to the other worker and to workloads that tolerate the control plane. Compare CPU requests with allocatable capacity.
 - Confirm no PodDisruptionBudget reports zero allowed disruptions in `kubectl get pdb -A`. The repository's PDBs use `maxUnavailable: 1`, because a single-replica PDB with `minAvailable: 1` blocks every drain. Resolve a blocking PDB before you start. Do not use `--disable-eviction` to get around it.
-- Plan downtime for what cannot move. Local-path volumes stay on their node, the GPU worker's workloads have nowhere else to run, and Garage runs a single replica, so object storage is down while its node drains.
+- Plan downtime for what cannot move. The GPU worker's workloads have nowhere else to run. Single-replica applications with `proxmox-lvm` volumes, Garage among them, stop for about a minute while their disks move to the other worker.
 - Kyverno's admission controller runs one replica per node behind a fail-closed webhook. A drained node's replica stays Pending until the node returns, and the other two keep admitting Pods.
 - Confirm `kms-providers` reports `ok` in `kubectl get --raw='/readyz?verbose'`. `kubeadm upgrade apply` regenerates the API server manifest from the stored cluster configuration, which carries the audit and Secret encryption settings. The KMS plugin is a separate static pod that the upgrade does not touch.
 - Verify node readiness, Argo CD health, storage mounts and backup jobs.

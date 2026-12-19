@@ -30,14 +30,14 @@ Loki's chart comes from the grafana-community repository ([ADR-027](027-loki-com
 - **Alloy as log collector**: Grafana's recommended replacement for Promtail. Provides Kubernetes pod log discovery with automatic label enrichment (namespace, pod, container) and JSON parsing for structured audit logs.
 - **Unified Grafana**: One UI for metrics (Prometheus datasource) and logs (Loki datasource). Grafana is pre-configured with both datasources and Authentik SSO (ADR-010).
 - **Alertmanager → Slack**: Alert routing sends severity warning+ alerts to Slack with grouping by alertname and namespace. Critical alerts suppress corresponding warnings via inhibition rules.
-- **Retention sizing**: Prometheus retains up to 30 days of metrics, with an 18GB block-size cap and a 20Gi local-path claim. The size cap leaves room for the WAL and head block. Loki retains 7 days of logs in a Garage bucket with a 20 GiB quota.
+- **Retention sizing**: Prometheus retains up to 30 days of metrics, with an 18GB block-size cap and a 25Gi claim. The size cap leaves room for the WAL and head block. Loki retains 7 days of logs in a Garage bucket with a 20 GiB quota.
 
 ## Consequences
 
-- Alertmanager runs two replicas, one per worker, that gossip silences and the notification log and keep them on local-path PVCs. Draining a node or upgrading leaves one replica alerting, a restart of the whole host keeps silences, and alerting does not depend on the NAS.
-- Prometheus stores data on a local-path PVC, tying it to a specific node. Its diagnostic history is not backed up; recovery from volume loss starts with an empty TSDB.
-- Local-path claim sizes do not enforce filesystem quotas. Prometheus retention limits and node disk alerts manage storage growth.
-- Loki's chunks reach the NAS through Garage, and its write-ahead log ties it to one node (ADR-038).
+- Alertmanager runs two replicas, one per worker, that gossip silences and the notification log and keep them on Proxmox disks. Draining a node or upgrading leaves one replica alerting, a restart of the whole host keeps silences, and alerting does not depend on the NAS.
+- Prometheus stores data on a Proxmox disk that follows it between workers ([ADR-040](040-proxmox-csi-volumes.md)). Its diagnostic history is not backed up; recovery from volume loss starts with an empty TSDB.
+- Prometheus's claim is its own filesystem. Retention limits and the volume usage alerts manage its growth.
+- Loki's chunks reach the NAS through Garage, and its write-ahead log is on a Proxmox disk (ADR-038).
 - Single-binary Loki cannot be horizontally scaled. If log volume outgrows a single instance, it would move to a scalable mode against the same object store.
 - Some kube-prometheus-stack default scrape targets are disabled (kubeProxy, kubeEtcd, kubeControllerManager, kubeScheduler) because kubeadm's control plane configuration does not expose their metrics endpoints by default.
 - ServiceMonitor and PodMonitor resources are discovered cluster-wide (`nilUsesHelmValues: false`), meaning any namespace can expose metrics to Prometheus by creating a monitor resource.

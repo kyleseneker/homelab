@@ -4,7 +4,7 @@ This runbook covers Velero backup and restore commands, and restoring the data t
 
 ## Automated Backup Schedules
 
-The Velero schedules are listed on the [Velero page](../infrastructure/velero.md#backup-schedules); times are UTC. The offsite schedule copies a chosen set of namespaces to S3. It leaves out `backups` and `garage` so local archives are not copied again. Velero cannot read local-path volumes, so those applications come back from the dumps described below. Vault and etcd have their own jobs that upload straight to S3.
+The Velero schedules are listed on the [Velero page](../infrastructure/velero.md#backup-schedules); times are UTC. The offsite schedule copies a chosen set of namespaces to S3. It leaves out `backups` and `garage` so local archives are not copied again. Velero skips `proxmox-lvm` volumes, so those applications come back from the dumps described below. Vault and etcd have their own jobs that upload straight to S3.
 
 ## Manual Backup
 
@@ -174,11 +174,11 @@ If a restore completes but PVC data is missing:
 1. Verify the backup included volume data: `velero --namespace backups backup describe <backup-name> --details`
 2. Check that a running pod mounted the volume when the backup ran. Velero reads only mounted volumes, which is why each dump volume has a holder Deployment.
 3. Confirm that node-agent pods were running and healthy at the time of the backup.
-4. Local-path volumes never carry data in a Velero backup. Restore those applications from their dumps.
+4. `proxmox-lvm` volumes never carry data in a Velero backup. Restore those applications from their dumps.
 
-## Restoring Local-Path Application Databases
+## Restoring Application Databases
 
-The media applications and Uptime Kuma keep their databases on `local-path` volumes, which Velero cannot read. Nightly jobs dump them onto NFS volumes that Velero does back up: `config-backups` in `media` ([Config Backup](../apps/config-backup.md)) and `uptime-kuma-backups` in `monitoring`. Each application's directory in the dump volume mirrors the paths in its config volume. The dumps hold the databases, Jellyfin's and Seerr's settings files and Tdarr's native archive, not whole config directories.
+The media applications and Uptime Kuma keep their databases on `proxmox-lvm` volumes, which Velero skips. Nightly jobs dump them onto NFS volumes that Velero does back up: `config-backups` in `media` ([Config Backup](../apps/config-backup.md)) and `uptime-kuma-backups` in `monitoring`. Each application's directory in the dump volume mirrors the paths in its config volume. The dumps hold the databases, Jellyfin's and Seerr's settings files and Tdarr's native archive, not whole config directories.
 
 Take the dump from one of these:
 

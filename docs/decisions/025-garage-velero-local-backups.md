@@ -16,7 +16,7 @@ Replace MinIO with [Garage](https://garagehq.deuxfleurs.fr/), an actively mainta
 
 Run one Garage node with the repository's app-template chart (ADR-008) and a pinned official image:
 
-- Store metadata with the SQLite engine on `local-path` storage. Garage does not checksum its metadata; its documentation reports LMDB corruption after unclean shutdowns and recommends SQLite as the more robust engine ([deployment guidance](https://garagehq.deuxfleurs.fr/documentation/cookbook/real-world/)). Keeping the embedded database off NFS also avoids network-filesystem locking.
+- Store metadata with the SQLite engine on a Proxmox disk ([ADR-040](040-proxmox-csi-volumes.md)). Garage does not checksum its metadata; its documentation reports LMDB corruption after unclean shutdowns and recommends SQLite as the more robust engine ([deployment guidance](https://garagehq.deuxfleurs.fr/documentation/cookbook/real-world/)). Keeping the embedded database off NFS also avoids network-filesystem locking.
 - Write automatic metadata snapshots (`metadata_auto_snapshot_interval`) to a separate `nfs-client` volume (`metadata_snapshots_dir`), so losing the node does not lose the object index.
 - Store object data on `nfs-client` storage. Garage checksums data blocks itself.
 - Use `replication_factor = 1`.
@@ -34,7 +34,7 @@ Garage is Velero's `local` location, with path-style access, and the target of t
 
 - Garage's documentation reserves a replication factor of 1 for test deployments. The local copy has no redundancy; the offsite S3 location remains the durable copy.
 - Garage does not implement bucket versioning or object lock, so the local target provides no immutability.
-- The metadata volume pins Garage to one node, and local backups are unavailable while that node is drained. Recovering on another node requires restoring the latest metadata snapshot alongside the NFS data.
+- Garage runs one replica, so local backups are unavailable while it restarts, as it does when its node drains. Losing the metadata volume requires restoring the latest metadata snapshot alongside the NFS data.
 - Garage documents restic, Borg and Duplicity but not Velero or Kopia. The nightly restore tests through Garage are the compatibility evidence ([ADR-034](034-restore-testing.md)).
 - Garage's own Helm chart lives in its source repository rather than a chart repository. Deploying with app-template avoids that dependency but makes this repository own Garage's configuration file.
 - Loki also keeps its chunks and index in Garage, in its own bucket with a quota ([ADR-038](038-loki-object-storage.md)). While Garage is down, Loki's flushes wait along with local backups.

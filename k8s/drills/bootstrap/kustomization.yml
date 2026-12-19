@@ -7,7 +7,7 @@ kind: Kustomization
 resources:
   - ../../bootstrap/applicationsets
   - fence-application.yml
-  - storageclass.yml
+  - local-path-application.yml
 patches:
   - target:
       kind: ApplicationSet

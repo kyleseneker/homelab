@@ -142,7 +142,7 @@ Replace the `<placeholder>` values with your application's specifics. The user a
 
 The hostname needs no DNS record. The UniFi wildcard record `*.home.seneker.io` already resolves it to the Gateway ([DNS](../architecture/network-infrastructure.md#dns)). To put the app behind Authentik, follow [Adding an App to SSO](adding-app-to-sso.md).
 
-An app that keeps a SQLite database needs its config on `local-path` instead, through a standalone PVC referenced by `existingClaim`, because SQLite cannot lock over NFS. Velero cannot read `local-path` volumes, so also add the app to [Config Backup](../apps/config-backup.md). [Storage](../architecture/storage.md) explains both.
+An app that keeps a SQLite database needs its config on `proxmox-lvm` instead, through a standalone PVC referenced by `existingClaim`, because SQLite cannot lock over NFS. A new volume's root belongs to root, so an app that drops to `PUID` also sets the pod's `fsGroup` to `PGID`. Velero skips `proxmox-lvm` volumes, so also add the app to [Config Backup](../apps/config-backup.md). [Storage](../architecture/storage.md) explains both.
 
 !!! tip
     Use an existing app's `values.yml` as a starting point. The Sonarr values at `k8s/clusters/homelabk8s01/apps/media/sonarr/values.yml` are a good reference for a typical media application.

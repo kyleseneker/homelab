@@ -76,7 +76,7 @@ flowchart TD
 
 Prometheus is the central metrics store. Besides Node Exporter, kube-state-metrics and the kubelets, it scrapes the exporters above and any target declared by a ServiceMonitor or PodMonitor; scrape annotations alone are not a discovery mechanism. Velero, Garage, Alloy and Loki expose their own ServiceMonitors.
 
-Prometheus keeps its TSDB on a `local-path` volume, so it is pinned to one node and not backed up. [Storage](storage.md#infrastructure-storage) explains the trade-off.
+Prometheus keeps its TSDB on a `proxmox-lvm` volume, which follows it between workers and is not backed up. [Storage](storage.md#infrastructure-storage) explains the trade-off.
 
 Blackbox `Probe` resources check trusted HTTPS against direct health endpoints, and the expected Authentik login redirect for protected routes ([ADR-022](../decisions/022-synthetic-monitoring-and-delivery.md)). A redirect proves that DNS, TLS, the Gateway and the outpost work, not that the backend is healthy, so application and workload metrics stay alongside it.
 
@@ -84,7 +84,7 @@ unpoller brings the network into the same stack ([ADR-033](../decisions/033-netw
 
 ## Logs
 
-Loki runs as a single binary. It keeps chunks and index in Garage's `loki` bucket, and only its write-ahead log and working files on a `local-path` volume ([ADR-038](../decisions/038-loki-object-storage.md)), so incoming logs never wait on the NAS. Logs are kept 7 days. Loki's ruler evaluates LogQL alert rules and sends them to Alertmanager.
+Loki runs as a single binary. It keeps chunks and index in Garage's `loki` bucket, and only its write-ahead log and working files on a `proxmox-lvm` volume ([ADR-038](../decisions/038-loki-object-storage.md)), so incoming logs never wait on the NAS. Logs are kept 7 days. Loki's ruler evaluates LogQL alert rules and sends them to Alertmanager.
 
 Alloy runs on every node and ships two streams:
 

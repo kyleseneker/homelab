@@ -14,7 +14,6 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Multus | kube-system | git | (upstream manifest, patched) | v4.3.1 |
 | Metrics Server | kube-system | helm | metrics-server | 3.14.0 |
 | NFS Provisioner | nfs-provisioner | helm | nfs-subdir-external-provisioner | 4.0.18 |
-| Local-Path Provisioner | local-path-storage | git | (plain manifests) | v0.0.39 |
 | Proxmox CSI | proxmox-csi | helm | proxmox-csi-plugin | 0.5.17 |
 | Garage | garage | helm | app-template | 5.4.0 |
 | Velero | backups | helm | velero | 12.2.6 |
@@ -44,7 +43,7 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 ## Deployment Ordering
 
 !!! warning "There is no ordering mechanism"
-    The ApplicationSet controller creates the Application objects directly, and no parent Application syncs them. `argocd.argoproj.io/sync-wave` only orders resources within one sync, so a wave annotation on a generated Application does nothing. That includes the one in `local-path-provisioner/config.yml`.
+    The ApplicationSet controller creates the Application objects directly, and no parent Application syncs them. `argocd.argoproj.io/sync-wave` only orders resources within one sync, so a wave annotation on a generated Application does nothing.
 
     The cluster converges through `retry: limit 10` with exponential backoff (10s to 3m) plus `selfHeal`. An Application whose dependency is missing fails, backs off and succeeds on a later attempt.
 

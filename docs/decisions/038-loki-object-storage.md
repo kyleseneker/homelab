@@ -16,14 +16,14 @@ Grafana's guidance points the same way:
 - The filesystem object store is not supported for production. Chunks and the index belong in object storage ([filesystem store](https://grafana.com/docs/loki/latest/operations/storage/filesystem/)).
 - Community reports show the same "stale NFS file handle" checkpoint error from Loki on NFS.
 
-The cluster already keeps SQLite databases and Prometheus's TSDB off NFS for the same class of reason, and Garage keeps its own metadata on `local-path` ([ADR-025](025-garage-velero-local-backups.md)). Garage is also an S3-compatible object store the cluster already runs, with its data on the NAS.
+The cluster already keeps SQLite databases and Prometheus's TSDB off NFS for the same class of reason, and Garage keeps its own metadata on local disk ([ADR-025](025-garage-velero-local-backups.md)). Garage is also an S3-compatible object store the cluster already runs, with its data on the NAS.
 
 ## Decision
 
 Follow Grafana's production layout: chunks and the index in object storage, the write-ahead log on local disk.
 
 - **Object storage**: Loki stores chunks, the TSDB index and delete requests in a dedicated `loki` bucket in Garage. Its access key works only on that bucket, and a bucket quota keeps logs from crowding out the Velero backups that share Garage.
-- **Local disk**: the write-ahead log and Loki's working directories (the TSDB head and cache, and the compactor's scratch space) live on a `local-path` volume. Loki stays one replica, pinned to that node the way Prometheus is.
+- **Local disk**: the write-ahead log and Loki's working directories (the TSDB head and cache, and the compactor's scratch space) live on a Proxmox disk ([ADR-040](040-proxmox-csi-volumes.md)). Loki stays one replica, as Prometheus does.
 - **Retention**: 7 days, enforced by the compactor against the bucket.
 - **Alerts**: `AlloyLogsDropped` covers ingestion loss. `LokiChunkFlushFailures` covers failed chunk flushes, which is also how a full bucket shows up, and `LokiCompactorStalled` a compactor that stops completing runs.
 
@@ -48,4 +48,4 @@ Follow Grafana's production layout: chunks and the index in object storage, the 
 - Velero does not capture Loki's data, because it does not back up Garage. Logs are operational data with a 7-day retention, so they are not backed up.
 - A long Garage outage holds chunks in memory and in the write-ahead log until flushes succeed, so Loki's memory grows with the outage.
 - Loki cannot start while Garage is unreachable: its compactor exits during startup, so a Loki restart during a Garage outage crash-loops until Garage returns.
-- `local-path` volumes report no capacity series, so node disk alerts cover the write-ahead log's volume.
+- The write-ahead log's volume reports its own usage, so the volume usage alerts cover it.

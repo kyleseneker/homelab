@@ -65,7 +65,7 @@ flowchart LR
 | Cluster | kubeadm, Cilium CNI, Multus (IoT VLAN attachments), etcd Secret encryption through AWS KMS |
 | GitOps | Self-managed Argo CD with an ApplicationSet, Renovate |
 | Networking | Cilium Gateway API, Cilium L2, cert-manager (Let's Encrypt) |
-| Storage | NFS dynamic provisioning, local-path (SQLite workloads), Garage (S3-compatible object storage) |
+| Storage | NFS dynamic provisioning, Proxmox CSI disks (SQLite workloads), Garage (S3-compatible object storage) |
 | Secrets | HashiCorp Vault (AWS KMS auto-unseal) + External Secrets Operator |
 | Auth | Authentik SSO (proxy outpost, OIDC for Grafana and Argo CD, LDAP for Jellyfin) |
 | Monitoring | Prometheus, Grafana, Loki, Alloy, Alertmanager, Exportarr, NUT Exporter, SNMP Exporter, unpoller, Blackbox Exporter, Pushgateway, Uptime Kuma |

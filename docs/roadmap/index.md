@@ -10,7 +10,7 @@ See the [hardware inventory](../reference/hardware.md), [network infrastructure]
 
 **Run the rebuild drill.** It rebuilds the cluster from production's definition and restores from the offsite copies alone. Follow [Phase 1.3](phase-1-foundations.md#13-run-recovery-drills-and-test-ups-shutdown).
 
-**Finish the move to Proxmox disks.** Every stateful claim is on a Proxmox disk. Removing the local-path provisioner remains. Follow [Phase 2.5](phase-2-kubernetes-hardening.md#25-move-node-local-volumes-to-proxmox-disks).
+**Finish the move to Proxmox disks.** Every stateful claim is on a Proxmox disk, and production no longer runs the local-path provisioner. Confirming the restore test on the first backup taken with the volume policy remains. Follow [Phase 2.5](phase-2-kubernetes-hardening.md#25-move-node-local-volumes-to-proxmox-disks).
 
 Continue the remaining [recovery checks](phase-1-foundations.md#12-verify-recovery) alongside both.
 
