@@ -7,6 +7,7 @@ kind: Kustomization
 resources:
   - ../../bootstrap/applicationsets
   - fence-application.yml
+  - storageclass.yml
 patches:
   - target:
       kind: ApplicationSet
@@ -64,6 +65,11 @@ patches:
                   duration: 10s
                   maxDuration: 3m
                   factor: 2
+      - op: add
+        path: /spec/generators/0/git/files/-
+        value:
+          path: k8s/clusters/homelabk8s01/infrastructure/proxmox-csi/config.yml
+          exclude: true
   - target:
       kind: Application
       name: argocd

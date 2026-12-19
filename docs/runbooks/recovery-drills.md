@@ -65,7 +65,7 @@ The site machine stands in for what production reaches outside the cluster, at p
 2. Follow the procedure, with these differences:
     - Step 1 is `make drill-cluster`, which runs production's cluster playbook on the drill inventory. Then start `make drill-tunnel` in its own terminal, run `make drill-kubeconfig` and `make drill-gpu`, and point `KUBECONFIG` at `.lab/kubeconfig` for every later command.
     - Step 2 uses the site's empty share as the replacement NFS storage.
-    - Before step 3, `make drill-copy` copies the Velero offsite backups onto the site's bucket with the read-only drill user. Where the procedure bootstraps Argo CD, use `make drill-bootstrap`. It applies production's ApplicationSet with the overlay in `k8s/drills`, which sends Argo CD and Vault through the fence's proxy and points the offsite location at the site's bucket, read-only.
+    - Before step 3, `make drill-copy` copies the Velero offsite backups onto the site's bucket with the read-only drill user. Where the procedure bootstraps Argo CD, use `make drill-bootstrap`. It applies production's ApplicationSet with the overlay in `k8s/drills`, which sends Argo CD and Vault through the fence's proxy and points the offsite location at the site's bucket, read-only. The overlay leaves out the [Proxmox CSI](../infrastructure/proxmox-csi.md) plugin, which the fence keeps from the Proxmox API, and serves its `proxmox-lvm` class from `local-path`.
     - Step 4 also creates the site bucket's credential:
 
         ```bash

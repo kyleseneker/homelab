@@ -98,5 +98,5 @@
   ansible.builtin.debug:
     msg: >-
       The CSI token secret is in /root/.kubernetes-csi-api-token on the Proxmox host.
-      Store it in Vault as homelab/proxmox-csi token_secret.
+      Store it in Vault at homelab/infrastructure/proxmox-csi as tokenSecret.
   when: pve_csi_access_token is not skipped

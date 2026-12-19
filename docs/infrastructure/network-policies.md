@@ -32,6 +32,7 @@ Argo CD is installed from `k8s/bootstrap/argocd`, outside the ApplicationSet, so
 | `goldilocks` | Authentik's outpost to the dashboard on 8080 | DNS, API |
 | `intel-gpu-operator` | The API server to the webhook on 9443 | DNS, API |
 | `local-path-storage`, `nfs-provisioner` | None | DNS, API |
+| `proxmox-csi` | None | DNS, API; the controller to the Proxmox API on 8006 |
 | `garage` | Pods in `backups` and Loki on 3900; Prometheus on 3903; same namespace | DNS, same namespace |
 | `arrchitect` | Prometheus on 8443 | DNS, API; the media apps' ports |
 
@@ -68,13 +69,15 @@ NFS volumes are mounted by the kubelet on the node, outside any pod's policy, so
 
 `deny-infrastructure-admin`, a CiliumClusterwideNetworkPolicy, selects every pod and denies egress to:
 
-- The Proxmox host's SSH (22), rpcbind (111), SPICE proxy (3128) and web UI (8006) on 192.168.10.2. NUT (3493) and node-exporter (9100) stay reachable for monitoring.
+- The Proxmox host's SSH (22), rpcbind (111) and SPICE proxy (3128) on 192.168.10.2. NUT (3493) and node-exporter (9100) stay reachable for monitoring.
 - The NAS's SSH (22) and web UI (80, 443) on 192.168.10.10. NFS and SNMP stay reachable.
 - The whole Management VLAN, 192.168.99.0/24.
 
+`deny-proxmox-api` denies the Proxmox web UI and API (8006) to every pod except the [Proxmox CSI](proxmox-csi.md) controller ([ADR-040](../decisions/040-proxmox-csi-volumes.md)). It has two rules: one for pods outside `proxmox-csi`, one for that namespace's pods other than the controller.
+
 `deny-gateway-console` denies the UniFi console on 192.168.10.1:443 to every pod except unpoller in `monitoring`. The gateway firewall opens that port to the nodes for unpoller, and pod traffic leaves the cluster from node addresses, so without it any pod could reach the console's login. It has two rules: one for pods not labelled `unpoller`, one for pods labelled `unpoller` outside `monitoring` ([unpoller](unpoller.md#access-to-the-console)).
 
-Deny rules take precedence over any allow rule. Both policies set `enableDefaultDeny` to false in both directions. They also select `kube-system`, which `baseline` leaves out, and a policy with egress rules of any kind would otherwise put those pods into default-deny egress. They do not cover host-network pods or the nodes themselves. The Proxmox host firewall and the zone firewall cover those ([ADR-016](../decisions/016-vlan-segmentation.md)).
+Deny rules take precedence over any allow rule. All three policies set `enableDefaultDeny` to false in both directions. They also select `kube-system`, which `baseline` leaves out, and a policy with egress rules of any kind would otherwise put those pods into default-deny egress. They do not cover host-network pods or the nodes themselves. The Proxmox host firewall and the zone firewall cover those ([ADR-016](../decisions/016-vlan-segmentation.md)).
 
 ## Remaining Boundaries
 

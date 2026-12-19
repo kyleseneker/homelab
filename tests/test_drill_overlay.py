@@ -39,10 +39,27 @@ def helm_apps():
 class DrillOverlayTest(unittest.TestCase):
     def test_application_set_matches_production_but_for_drill_values(self):
         production = yaml.safe_load((PRODUCTION / 'cluster-apps.yml').read_text())['spec']['templatePatch']
-        [replace] = patches('ApplicationSet', 'cluster-apps')
-        self.assertEqual(replace['path'], '/spec/templatePatch')
+        [replace] = [op for op in patches('ApplicationSet', 'cluster-apps') if op['path'] == '/spec/templatePatch']
+        self.assertEqual(replace['op'], 'replace')
         self.assertEqual(production.count(VALUE_FILES), 1, 'production valueFiles changed; update the drill overlay')
         self.assertEqual(replace['value'], production.replace(VALUE_FILES, DRILL_VALUE_FILES))
+
+    def test_proxmox_csi_is_left_out_with_a_local_path_stand_in(self):
+        production = yaml.safe_load((PRODUCTION / 'cluster-apps.yml').read_text())
+        self.assertEqual(production['spec']['generators'][0]['git']['files'][0]['path'],
+                         'k8s/clusters/homelabk8s01/**/config.yml')
+        csi = helm_apps()['proxmox-csi']
+        self.assertIn({
+            'op': 'add',
+            'path': '/spec/generators/0/git/files/-',
+            'value': {'path': str((csi / 'config.yml').relative_to(ROOT)), 'exclude': True},
+        }, patches('ApplicationSet', 'cluster-apps'))
+        [production_class] = yaml.safe_load((csi / 'values.yml').read_text())['storageClass']
+        stand_in = yaml.safe_load((DRILL / 'bootstrap/storageclass.yml').read_text())
+        self.assertIn('storageclass.yml', yaml.safe_load((DRILL / 'bootstrap/kustomization.yml').read_text())['resources'])
+        self.assertEqual(stand_in['metadata']['name'], production_class['name'])
+        self.assertEqual(stand_in['provisioner'], 'rancher.io/local-path')
+        self.assertEqual(stand_in['reclaimPolicy'], production_class['reclaimPolicy'])
 
     def test_self_managing_applications_follow_the_overlay(self):
         for name, path in (('argocd', 'k8s/drills/argocd'), ('cluster-apps', 'k8s/drills/bootstrap')):

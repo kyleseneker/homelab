@@ -1,0 +1,11 @@
+appName: proxmox-csi
+namespace: proxmox-csi
+sourceType: helm
+chartRepo: ghcr.io/sergelogvinov/charts
+chartName: proxmox-csi-plugin
+chartVersion: 0.5.17
+createNamespace: true
+hasResources: true
+syncOptions:
+  - ServerSideApply=true
+  - ServerSideDiff=true

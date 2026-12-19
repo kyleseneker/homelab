@@ -41,13 +41,10 @@ Garage runs as shared object storage in its own namespace ([ADR-039](../decision
 
 Fifteen `local-path` claims keep their data inside a worker VM's disk, so they cannot leave that node, are down while it restarts, and have no enforced size. [ADR-040](../decisions/040-proxmox-csi-volumes.md) moves them to Proxmox disks through the Proxmox CSI plugin.
 
-- [ ] Create the Proxmox pool, role, user and token with Ansible, scoped to the node VMs and the thin pool, and store the token in Vault.
-- [ ] Set the kubelet's region and zone labels, make the VM module ignore disk changes, and admit the control-plane node to the Proxmox API in the host firewall.
 - [ ] Deploy the plugin with its StorageClass, CA trust, network policy and Kyverno exception. Prove create, attach, detach, expansion and a node drain with a test claim.
-- [ ] Give the drill overlay a `local-path` stand-in for the StorageClass and leave the plugin out.
 - [ ] Migrate the claims one application at a time, Vault last after a Raft snapshot. Keep the new volumes out of Velero's file-system backup and confirm the restore tests still pass.
 - [ ] Alert on per-volume usage.
-- [ ] Remove the local-path provisioner from production. Update ADR-006's and ADR-039's consequences, the storage docs, assessment K42 and the Phase 8 Jellyfin item.
+- [ ] Remove the local-path provisioner from production and keep it in the drill overlay for the stand-in class. Update ADR-006's and ADR-039's consequences, the storage docs, assessment K42 and the Phase 8 Jellyfin item.
 
 ## Definition of Done
 

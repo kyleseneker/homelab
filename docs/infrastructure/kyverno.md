@@ -35,8 +35,8 @@ Each policy autogenerates rules for DaemonSets, Deployments, Jobs, CronJobs, Rep
 | Policy | What It Checks | Excluded Namespaces |
 |--------|----------------|---------------------|
 | `require-resource-limits` | All containers have CPU and memory limits | backups, local-path-storage |
-| `require-run-as-nonroot` | Containers set `runAsNonRoot: true` | auth, backups, intel-gpu-operator, media, restore-sandbox, monitoring, nfs-provisioner, local-path-storage |
-| `require-readonly-rootfs` | Containers set `readOnlyRootFilesystem: true` | auth, backups, media, restore-sandbox, monitoring, nfs-provisioner, local-path-storage |
+| `require-run-as-nonroot` | Containers set `runAsNonRoot: true` | auth, backups, intel-gpu-operator, media, restore-sandbox, monitoring, nfs-provisioner, local-path-storage, proxmox-csi |
+| `require-readonly-rootfs` | Containers set `readOnlyRootFilesystem: true` | auth, backups, media, restore-sandbox, monitoring, nfs-provisioner, local-path-storage, proxmox-csi |
 | `disallow-latest-tag` | Images use a non-latest tag or SHA-256 digest | |
 | `require-labels` | Pods have the `app.kubernetes.io/name` label | backups, intel-gpu-operator, nfs-provisioner |
 
@@ -58,6 +58,7 @@ The five policies above exclude namespaces where compliance is not feasible:
 - **intel-gpu-operator**: the GPU device plugin DaemonSet needs host-level access
 - **monitoring**: Alloy needs root to read host log files
 - **nfs-provisioner**: needs host-level access for NFS mounts
+- **proxmox-csi**: the [Proxmox CSI](proxmox-csi.md) node plugin runs as root with a writable root filesystem to format and mount disks
 
 ### Pod Security Baseline
 
@@ -73,9 +74,9 @@ Seven policies enforce the Pod Security baseline. They exclude only `kube-system
 | `restrict-sysctls` | Sysctls outside the baseline's safe set |
 | `restrict-security-profiles` | Unconfined seccomp or AppArmor, and SELinux options other than the container types |
 
-Namespaces are not excluded from these controls, because one workload that needs host access would exempt every other workload sharing its namespace. A workload that needs one gets a `PolicyException` in `baseline-exceptions.yml` instead. The exception lists exactly the values the workload uses in `allowedValues`, and the policy reads them through `exceptions.allowedValues`. Anything else is still denied. `disallow-host-path` also accepts a `prefix:<directory>/` value for a workload whose paths differ per pod. It admits paths below that directory, but not the directory itself or a path containing `..`. Other values, including a path with a trailing slash, match exactly.
+Namespaces are not excluded from these controls, because one workload that needs host access would exempt every other workload sharing its namespace. A workload that needs one gets a `PolicyException` in `baseline-exceptions.yml` instead. The exception lists exactly the values the workload uses in `allowedValues`, and the policy reads them through `exceptions.allowedValues`. Anything else is still denied. `disallow-host-path` also accepts a `prefix:<directory>/` value for a workload whose paths differ per pod. It admits paths below that directory, but not the directory itself or a path containing `..`. Other values, including a path with a trailing slash, match exactly. `disallow-privileged-containers` admits a privileged container only by name, through a `privileged:<container>` value.
 
-Exceptions match the namespace and the pod template's name label, whether the admitted object is the Pod, its controller or a CronJob. Pods a controller creates have no name at admission, so exceptions cannot match names. Velero's hosting pods are the one case that can match on a name. Node-agent creates each one directly, names it after its PodVolumeBackup or PodVolumeRestore and sets the same name in a label, so their exception requires a bare Pod whose label equals its name.
+Exceptions match the namespace and a label of the pod template, usually its name label, whether the admitted object is the Pod, its controller or a CronJob. Pods a controller creates have no name at admission, so exceptions cannot match names. Velero's hosting pods are the one case that can match on a name. Node-agent creates each one directly, names it after its PodVolumeBackup or PodVolumeRestore and sets the same name in a label, so their exception requires a bare Pod whose label equals its name.
 
 Kyverno 1.20.0 also applies autogen's `object.spec` rewrite to exception conditions. It rewrites these controller paths a second time and denies every controller an exception covers ([kyverno#18675](https://github.com/kyverno/kyverno/issues/18675)). The fix ships in 1.20.1, and Renovate skips chart 3.10.0.
 
@@ -90,6 +91,7 @@ Kyverno 1.20.0 also applies autogen's `object.spec` rewrite to exception conditi
 | Alloy | `monitoring` | `hostPath` `/var/log/kubernetes/audit` |
 | node-exporter | `monitoring` | `hostNetwork`, `hostPID`, host port 9100, `hostPath` `/`, `/proc`, `/sys` |
 | local-path helper pods | `local-path-storage` | `hostPath` `/opt/local-path-provisioner` |
+| Proxmox CSI node plugin (`app.kubernetes.io/component: node`) | `proxmox-csi` | Privileged `proxmox-csi-plugin-node` container, `SYS_ADMIN`, `hostPath` `/var/lib/kubelet`, the plugin's socket and registration directories under it, `/dev` and `/sys` |
 
 A new workload that needs host access needs its exception before it deploys. An exception trusts its label within its namespace, so any pod there with that label receives the exception's values. `kubectl debug node/<node>` creates a pod with the host's namespaces and root filesystem, so run it in `kube-system` with `kubectl debug -n kube-system node/<node> -it --image=<image>`.
 

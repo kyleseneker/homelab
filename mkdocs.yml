@@ -89,6 +89,7 @@ nav:
       - External Secrets: infrastructure/external-secrets.md
       - NFS Provisioner: infrastructure/nfs-provisioner.md
       - Local-Path Provisioner: infrastructure/local-path-provisioner.md
+      - Proxmox CSI: infrastructure/proxmox-csi.md
       - Intel GPU: infrastructure/intel-gpu.md
       - kube-prometheus-stack: infrastructure/kube-prometheus-stack.md
       - Loki: infrastructure/loki.md

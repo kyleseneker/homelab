@@ -48,6 +48,7 @@ All secrets live under the `homelab` KV v2 mount, organized by layer. The Extern
 | `infrastructure/garage` | `garage-secrets`; `velero-local-credentials`; `loki-s3-credentials` | `garage`; `backups`; `monitoring` |
 | `infrastructure/grafana` | `grafana-admin` | `monitoring` |
 | `infrastructure/grafana-oidc` | `grafana-oidc-secret`; `authentik-credentials` | `monitoring`; `auth` |
+| `infrastructure/proxmox-csi` | `proxmox-csi-config` | `proxmox-csi` |
 | `infrastructure/restore-test` | `restore-test-aws`, `restore-test-vault` | `backups` |
 | `infrastructure/restore-test-canary` | `restore-test-vault` | `backups` |
 | `infrastructure/unas-snmp` | `unas-snmp` | `monitoring` |

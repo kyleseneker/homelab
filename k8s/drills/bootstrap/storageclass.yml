@@ -1,0 +1,9 @@
+# The fence keeps the Proxmox API out of reach, so local-path serves the
+# Proxmox CSI plugin's class in a drill (ADR-040).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: proxmox-lvm
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain

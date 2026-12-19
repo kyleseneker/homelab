@@ -147,6 +147,7 @@ The nodes and the host share 192.168.10.0/24, so the zone firewall never sees tr
 |------|---------|--------------|
 | 22, 8006, 3128 | SSH, web UI and API, SPICE proxy | `management` set: 192.168.10.160/27, 192.168.3.0/24, 192.168.99.0/24 |
 | 3493, 9100 | NUT, node-exporter | Nodes 192.168.10.50 -- .52, which pod traffic is masqueraded behind |
+| 8006 | API, for the [Proxmox CSI](../infrastructure/proxmox-csi.md) controller | Control-plane node 192.168.10.50 |
 | 3129, 5001 -- 5008, NTP | [Drill fence](../infrastructure/drill-fence.md) proxy, registry caches and time on 172.26.0.1 | Drill machines on `vmbr1` (172.26.0.0/24) |
 | ICMP | Ping | Anywhere |
 
@@ -158,7 +159,8 @@ The rules above give this access from the workstation block (192.168.10.160/27),
 
 | Endpoint | Workstation | Node | Pod |
 |----------|-------------|------|-----|
-| Proxmox 192.168.10.2: SSH, web UI, SPICE, rpcbind | Open | Refused | Refused |
+| Proxmox 192.168.10.2: SSH, SPICE, rpcbind | Open | Refused | Refused |
+| Proxmox 192.168.10.2: web UI and API 8006 | Open | **Open** from the control-plane node | Refused; only the Proxmox CSI controller |
 | Proxmox 192.168.10.2: NUT 3493, node-exporter 9100 | Open | Open | Open |
 | Management VLAN: Proxmox 192.168.99.2, AMT, switch and PDU SSH | Open | Refused | Refused |
 | Gateway web console 192.168.10.1:443 | Open | **Open** | Refused; only unpoller in `monitoring` |

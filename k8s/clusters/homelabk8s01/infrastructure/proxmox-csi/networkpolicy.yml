@@ -1,0 +1,28 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: proxmox-csi
+  namespace: proxmox-csi
+spec:
+  endpointSelector: {}
+  egress:
+    - toEntities:
+        - kube-apiserver
+---
+# ADR-040: only the controller reaches the Proxmox API, on the control-plane node.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: proxmox-csi-controller
+  namespace: proxmox-csi
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: controller
+  egress:
+    - toCIDRSet:
+        - cidrGroupRef: proxmox-host
+      toPorts:
+        - ports:
+            - port: "8006"
+              protocol: TCP

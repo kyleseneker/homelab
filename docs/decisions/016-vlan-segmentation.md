@@ -71,7 +71,7 @@ The nodes, their pods and the Proxmox host share the Homelab VLAN, so traffic be
 
 - **Administration**: SSH (22), the web UI and API (8006) and the SPICE proxy (3128) accept connections only from Proxmox's `management` IP set: the workstation block `192.168.10.160/27`, WireGuard clients `192.168.3.0/24` and the Management VLAN.
 - **`local_network`**: Proxmox adds this alias to the `management` set, and auto-detects it as the host's whole subnet, which would admit every node and pod. It is set to the Management VLAN instead.
-- **Cluster access**: the node addresses reach only NUT (3493) and node-exporter (9100), which the cluster's monitoring uses. Pod traffic to the host arrives from the node addresses.
+- **Cluster access**: the node addresses reach only NUT (3493) and node-exporter (9100), which the cluster's monitoring uses, and the control-plane node also reaches the API (8006) for the Proxmox CSI controller ([ADR-040](040-proxmox-csi-volumes.md)). Pod traffic to the host arrives from the node addresses.
 - **Everything else**, including rpcbind (111), is dropped. ICMP is accepted.
 
 Pods face a second boundary in the cluster itself: a cluster-wide Cilium policy denies every pod the host's administration ports, the NAS's administration ports and the whole Management VLAN ([Network Policies](../infrastructure/network-policies.md#infrastructure-administration)).
