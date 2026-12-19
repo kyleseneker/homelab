@@ -91,6 +91,14 @@ spec:
             fsGroup: 1000
             seccompProfile:
               type: RuntimeDefault
+          # The data volume attaches to one node at a time, so the dump runs beside Uptime Kuma.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: uptime-kuma
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine

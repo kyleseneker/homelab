@@ -26,6 +26,14 @@ spec:
             fsGroup: 988
             seccompProfile:
               type: RuntimeDefault
+          # The app's volume attaches to one node at a time, so the dump runs beside the app.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: bazarr
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine
@@ -100,6 +108,13 @@ spec:
             fsGroup: 988
             seccompProfile:
               type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: jellyfin
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine
@@ -176,6 +191,13 @@ spec:
             fsGroup: 988
             seccompProfile:
               type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: prowlarr
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine
@@ -250,6 +272,13 @@ spec:
             fsGroup: 988
             seccompProfile:
               type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: radarr
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine
@@ -324,6 +353,13 @@ spec:
             fsGroup: 988
             seccompProfile:
               type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: seerr
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine
@@ -400,6 +436,13 @@ spec:
             fsGroup: 988
             seccompProfile:
               type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: sonarr
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine
@@ -474,6 +517,13 @@ spec:
             fsGroup: 988
             seccompProfile:
               type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: tdarr
+                  topologyKey: kubernetes.io/hostname
           containers:
             - name: dump
               image: python:3.15-alpine

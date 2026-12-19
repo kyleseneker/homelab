@@ -31,6 +31,8 @@ A byte copy of a live WAL-mode SQLite database is not guaranteed consistent. Eac
 | Sonarr | `35 1 * * *` | SQLite online backup |
 | Tdarr | `36 1 * * *` | Tdarr's own native archive |
 
+Each job mounts its app's config volume, which attaches to one node at a time, so a required pod affinity on `app.kubernetes.io/instance` runs it on the app's node.
+
 `EXTRA_FILES` on a job lists glob patterns, relative to the config volume, of files copied next to the dumps. A pattern that matches nothing fails the job.
 
 | App | Files | Holds |
@@ -45,7 +47,7 @@ Jellyfin's ASP.NET data-protection keys are readable only by its own user, so th
 
 For Tdarr, the job copies the newest ZIP from Tdarr's backup folder. It checks the ZIP's integrity and rejects an archive older than 48 hours, so a stale source cannot pass as a fresh backup. Tdarr's own backup schedule must therefore write an archive at least daily. The nightly [restore test](../infrastructure/restore-test.md) unpacks the archive and starts Tdarr on it.
 
-Uptime Kuma has its own job, `uptime-kuma-backup`, which does the same for `kuma.db`.
+Uptime Kuma has its own job, `uptime-kuma-backup`, which does the same for `kuma.db` on Uptime Kuma's node.
 
 ## The Holder Deployment
 
