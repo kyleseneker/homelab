@@ -30,3 +30,44 @@
     name: prometheus-node-exporter-nvme.timer
     enabled: true
     state: started
+
+- name: Install the LVM thin pool collector service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus-node-exporter-lvm.service
+    content: |
+      [Unit]
+      Description=Collect LVM thin pool metrics for prometheus-node-exporter
+
+      [Service]
+      Type=oneshot
+      Environment=TMPDIR=/var/lib/prometheus/node-exporter
+      ExecStart=/bin/sh -o pipefail -c "/usr/share/prometheus-node-exporter-collectors/lvm-prom-collector -t | sponge /var/lib/prometheus/node-exporter/lvm.prom"
+    owner: root
+    group: root
+    mode: "0644"
+  register: pve_node_exporter_lvm_service
+
+- name: Install the LVM thin pool collector timer
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus-node-exporter-lvm.timer
+    content: |
+      [Unit]
+      Description=Run LVM thin pool metrics collection every 5 minutes
+
+      [Timer]
+      OnBootSec=0
+      OnUnitActiveSec=5min
+
+      [Install]
+      WantedBy=timers.target
+    owner: root
+    group: root
+    mode: "0644"
+  register: pve_node_exporter_lvm_timer
+
+- name: Enable the LVM thin pool collector timer
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter-lvm.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ pve_node_exporter_lvm_service.changed or pve_node_exporter_lvm_timer.changed }}"

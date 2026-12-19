@@ -396,6 +396,46 @@ spec:
             summary: "Proxmox API certificate expiry data is stale"
             description: "The pve-certificate-metrics timer on homelabpve01 has not recorded the API certificate's expiry for over three hours, or /etc/pve/local/pveproxy-ssl.pem is missing, so ProxmoxCertificateExpiring cannot fire."
 
+        - alert: ProxmoxThinPoolFillingUp
+          expr: |
+            (
+              label_replace(node_lvm_thin_pools_allocated{job="proxmox-host"}, "space", "data", "", "")
+              or
+              label_replace(node_lvm_thin_pools_metadata{job="proxmox-host"}, "space", "metadata", "", "")
+            ) >= 80
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox thin pool {{ $labels.space }} is {{ $value | printf \"%.0f\" }}% used"
+            description: "Every node VM disk and Proxmox CSI volume writes into the local-lvm thin pool, and all of them stop writing when its data or metadata space fills. Run lvs pve on homelabpve01 to see which disks grew, then delete unused disks or move data to the NAS."
+
+        - alert: ProxmoxThinPoolFillingUp
+          expr: |
+            (
+              label_replace(node_lvm_thin_pools_allocated{job="proxmox-host"}, "space", "data", "", "")
+              or
+              label_replace(node_lvm_thin_pools_metadata{job="proxmox-host"}, "space", "metadata", "", "")
+            ) >= 90
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Proxmox thin pool {{ $labels.space }} is {{ $value | printf \"%.0f\" }}% used"
+            description: "At 100% every node VM disk and Proxmox CSI volume stops writing. Run lvs pve on homelabpve01 to see which disks grew, then delete unused disks or move data to the NAS."
+
+        - alert: ProxmoxThinPoolDataStale
+          expr: |
+            (time() - node_textfile_mtime_seconds{job="proxmox-host", file=~".*lvm\\.prom"}) > 3600
+            or
+            (absent(node_lvm_thin_pools_allocated{job="proxmox-host"}) and on() up{job="proxmox-host"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox thin pool usage data is stale"
+            description: "The prometheus-node-exporter-lvm timer on homelabpve01 has not written lvm.prom for over an hour, so ProxmoxThinPoolFillingUp cannot fire."
+
         - alert: ProxmoxCPUHot
           expr: node_hwmon_temp_celsius{job="proxmox-host", chip=~"platform_coretemp_.*", sensor="temp1"} >= 95
           for: 30m

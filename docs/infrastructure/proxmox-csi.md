@@ -65,6 +65,8 @@ The node plugin reports each volume's own filesystem to the kubelet, so `kubelet
 
 Both go to Slack. To grow a volume, raise its claim's request.
 
+The volumes share the host's `local-lvm` thin pool with the node VMs' disks, and a claim's size does not reserve space in it. `ProxmoxThinPoolFillingUp` watches the pool itself ([Alerting](alerting.md#proxmox-host-health)).
+
 ## Backups
 
 Velero backs up pod volumes with its file-system backup by default. Its [volume policy](velero.md#volume-backup) skips every `proxmox-lvm` volume. The applications' exports onto `nfs-client` volumes remain their backup ([ADR-013](../decisions/013-backup-strategy.md)).

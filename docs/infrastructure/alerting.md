@@ -187,6 +187,9 @@ Metrics come from node-exporter on the hypervisor ([Proxmox Host Metrics](proxmo
 | `ProxmoxCPUHot` | warning | 30m | CPU package at or above 95°C |
 | `ProxmoxCertificateExpiring` | warning | 1h | The API certificate expires in under 14 days, so its ACME renewal has been failing |
 | `ProxmoxCertificateDataStale` | warning | 15m | `pve_certificate.prom` is over three hours old, or missing while the host is up |
+| `ProxmoxThinPoolFillingUp` | warning | 15m | The `local-lvm` thin pool's data or metadata space is at least 80% used |
+| `ProxmoxThinPoolFillingUp` | critical | 5m | The thin pool's data or metadata space is at least 90% used |
+| `ProxmoxThinPoolDataStale` | warning | 15m | `lvm.prom` is over an hour old, or missing while the host is up |
 
 ### Patching
 
