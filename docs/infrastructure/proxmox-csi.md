@@ -18,6 +18,7 @@ The [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin) pr
     - `WaitForFirstConsumer` binding and the `Retain` reclaim policy
     - ext4 mounted with `noatime`, on a disk with SSD emulation and discard
     - Expansion: raise the claim's request, and the plugin grows the disk and its filesystem while the pod runs
+- **Node moves**: When a worker drains, a pod with a `proxmox-lvm` claim restarts on the other worker. Its disk detaches from the old node's VM and attaches to the new one in about 20 seconds, then the application starts.
 - **Controller**: One replica on the control-plane node, the only node the host firewall admits to the Proxmox API on port 8006. It connects to `https://proxmox.home.seneker.io:8006` and verifies the host's [Let's Encrypt certificate](#certificate) with its image's system roots.
 - **Node plugin**: A DaemonSet on the workers. It formats, mounts and resizes the attached disks, so its main container is privileged, adds `SYS_ADMIN` and mounts host paths under a [Kyverno exception](kyverno.md#pod-security-baseline).
 - **Topology**: Each node's kubelet sets `topology.kubernetes.io/region=homelab` and `topology.kubernetes.io/zone=homelabpve01` (`k8s_node_topology` role, `make k8s-node-topology`). The region names the plugin's Proxmox cluster entry, and the zone is the Proxmox node that holds the volume.
