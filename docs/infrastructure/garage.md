@@ -15,7 +15,7 @@ Garage provides S3-compatible object storage within the cluster, in its own name
 ## Key Configuration
 
 - **Mode**: Single node, `replication_factor = 1`
-- **Metadata**: SQLite (`db_engine = "sqlite"`) on the 1Gi `local-path` PVC `garage-meta`
+- **Metadata**: SQLite (`db_engine = "sqlite"`) on the 1Gi `proxmox-lvm` PVC `garage-meta`
 - **Metadata snapshots**: Every 6 hours to the 1Gi `nfs-client` PVC `garage-snapshots`
 - **Data**: 50Gi PVC `garage-data` using the `nfs-client` StorageClass
 - **Secrets**: ExternalSecret `garage-secrets` from Vault `infrastructure/garage` (keys: `rpcSecret`, `adminToken`, Velero's `accessKeyId` and `secretAccessKey`, Loki's `lokiAccessKeyId` and `lokiSecretAccessKey`)

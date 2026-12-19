@@ -5,10 +5,9 @@ metadata:
   name: garage-meta
   namespace: garage
 spec:
-  volumeName: pvc-050d86d6-09f1-4b20-8058-ca9b109d6ff2
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: proxmox-lvm
   resources:
     requests:
       storage: 1Gi
