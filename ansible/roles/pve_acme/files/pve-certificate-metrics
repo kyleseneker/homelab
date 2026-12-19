@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+dir=/var/lib/prometheus/node-exporter
+expiry=$(date -d "$(openssl x509 -enddate -noout -in /etc/pve/local/pveproxy-ssl.pem | cut -d= -f2)" +%s)
+printf '# HELP pve_api_certificate_expiry_timestamp_seconds When the certificate the Proxmox API serves expires.\n# TYPE pve_api_certificate_expiry_timestamp_seconds gauge\npve_api_certificate_expiry_timestamp_seconds %s\n' "$expiry" > "$dir/.pve_certificate.prom.tmp"
+mv "$dir/.pve_certificate.prom.tmp" "$dir/pve_certificate.prom"

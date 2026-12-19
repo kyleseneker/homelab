@@ -1,0 +1,9 @@
+---
+# The API's certificate, ordered and renewed by Proxmox's own ACME client (ADR-030).
+pve_acme_domain: proxmox.home.seneker.io
+pve_acme_directory: https://acme-v02.api.letsencrypt.org/directory
+pve_acme_account: default
+pve_acme_plugin: route53
+pve_acme_contact: ""
+pve_acme_aws_access_key_id: ""
+pve_acme_aws_secret_access_key: ""

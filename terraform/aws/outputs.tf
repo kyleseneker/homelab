@@ -87,6 +87,17 @@ output "cert_manager_dns01_secret_access_key" {
   sensitive   = true
 }
 
+output "proxmox_acme_dns01_access_key_id" {
+  description = "AWS access key ID for the proxmox-acme-dns01 IAM user"
+  value       = aws_iam_access_key.proxmox_acme_dns01.id
+}
+
+output "proxmox_acme_dns01_secret_access_key" {
+  description = "AWS secret access key for the proxmox-acme-dns01 IAM user"
+  value       = aws_iam_access_key.proxmox_acme_dns01.secret
+  sensitive   = true
+}
+
 output "restore_test_access_key_id" {
   description = "Access key ID for the read-only restore test user"
   value       = aws_iam_access_key.restore_test.id

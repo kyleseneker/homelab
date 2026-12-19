@@ -185,6 +185,8 @@ Metrics come from node-exporter on the hypervisor ([Proxmox Host Metrics](proxmo
 | `ProxmoxNVMeMediaErrors` | warning | 5m | The NVMe has logged any media and data integrity errors |
 | `ProxmoxNVMeWearing` | warning | 1h | More than 80% of rated write endurance used |
 | `ProxmoxCPUHot` | warning | 30m | CPU package at or above 95°C |
+| `ProxmoxCertificateExpiring` | warning | 1h | The API certificate expires in under 14 days, so its ACME renewal has been failing |
+| `ProxmoxCertificateDataStale` | warning | 15m | `pve_certificate.prom` is over three hours old, or missing while the host is up |
 
 ### Patching
 

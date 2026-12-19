@@ -1,0 +1,175 @@
+---
+- name: Require the ACME contact and Route 53 credentials
+  ansible.builtin.assert:
+    that:
+      - pve_acme_contact | length > 0
+      - pve_acme_aws_access_key_id | length > 0
+      - pve_acme_aws_secret_access_key | length > 0
+    quiet: true
+  no_log: true
+
+- name: Read the ACME accounts
+  ansible.builtin.command: pvesh get /cluster/acme/account --output-format json
+  register: pve_acme_accounts
+  changed_when: false
+
+- name: Register the ACME account
+  when: pve_acme_account not in (pve_acme_accounts.stdout | from_json | map(attribute='name'))
+  block:
+    - name: Read the CA's terms of service
+      ansible.builtin.command: pvesh get /cluster/acme/tos --directory {{ pve_acme_directory }} --output-format json
+      register: pve_acme_tos
+      changed_when: false
+
+    - name: Register with the CA, accepting its terms
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - create
+          - /cluster/acme/account
+          - --name
+          - "{{ pve_acme_account }}"
+          - --contact
+          - "{{ pve_acme_contact }}"
+          - --directory
+          - "{{ pve_acme_directory }}"
+          - --tos_url
+          - "{{ pve_acme_tos.stdout | from_json }}"
+      changed_when: true
+      no_log: true
+
+    - name: Wait for the registration task
+      ansible.builtin.command: pvesh get /cluster/acme/account --output-format json
+      register: pve_acme_registered
+      until: pve_acme_account in (pve_acme_registered.stdout | from_json | map(attribute='name'))
+      retries: 12
+      delay: 5
+      changed_when: false
+
+- name: Read the ACME plugins
+  ansible.builtin.command: pvesh get /cluster/acme/plugins --output-format json
+  register: pve_acme_plugins
+  changed_when: false
+  no_log: true
+
+- name: Configure the Route 53 DNS plugin
+  vars:
+    pve_acme_plugin_current: "{{ pve_acme_plugins.stdout | from_json | selectattr('plugin', 'eq', pve_acme_plugin) | list }}"
+    pve_acme_plugin_data: |-
+      AWS_ACCESS_KEY_ID={{ pve_acme_aws_access_key_id }}
+      AWS_SECRET_ACCESS_KEY={{ pve_acme_aws_secret_access_key }}
+  block:
+    - name: Add the Route 53 DNS plugin
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - create
+          - /cluster/acme/plugins
+          - --id
+          - "{{ pve_acme_plugin }}"
+          - --type
+          - dns
+          - --api
+          - aws
+          - --data
+          - "{{ pve_acme_plugin_data | b64encode }}"
+      changed_when: true
+      no_log: true
+      when: pve_acme_plugin_current | length == 0
+
+    - name: Update the Route 53 DNS plugin's credentials
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - set
+          - /cluster/acme/plugins/{{ pve_acme_plugin }}
+          - --api
+          - aws
+          - --data
+          - "{{ pve_acme_plugin_data | b64encode }}"
+      changed_when: true
+      no_log: true
+      when:
+        - pve_acme_plugin_current | length > 0
+        - >-
+          (pve_acme_plugin_current | first).api | default('') != 'aws' or
+          (pve_acme_plugin_current | first).data | default('') | trim != pve_acme_plugin_data
+
+- name: Read the node's ACME settings
+  ansible.builtin.command: pvesh get /nodes/{{ inventory_hostname }}/config --output-format json
+  register: pve_acme_node_config
+  changed_when: false
+
+- name: Point the node at the account and domain
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - /nodes/{{ inventory_hostname }}/config
+      - --acme
+      - account={{ pve_acme_account }}
+      - --acmedomain0
+      - domain={{ pve_acme_domain }},plugin={{ pve_acme_plugin }}
+  vars:
+    pve_acme_current: "{{ pve_acme_node_config.stdout | from_json }}"
+  changed_when: true
+  when: >-
+    pve_acme_current.acme | default('') != 'account=' ~ pve_acme_account or
+    pve_acme_current.acmedomain0 | default('') != 'domain=' ~ pve_acme_domain ~ ',plugin=' ~ pve_acme_plugin
+
+- name: Read the node's certificates
+  ansible.builtin.command: pvesh get /nodes/{{ inventory_hostname }}/certificates/info --output-format json
+  register: pve_acme_certificates
+  changed_when: false
+
+# Proxmox renews it from pve-daily-update once a third of its lifetime remains.
+- name: Order the API certificate
+  ansible.builtin.command: pvenode acme cert order
+  changed_when: true
+  when: >-
+    pve_acme_certificates.stdout | from_json
+    | selectattr('filename', 'eq', 'pveproxy-ssl.pem')
+    | selectattr('san', 'contains', pve_acme_domain) | list | length == 0
+  notify: Record the certificate's expiry
+
+- name: Install the certificate expiry collector
+  ansible.builtin.copy:
+    src: pve-certificate-metrics
+    dest: /usr/local/sbin/pve-certificate-metrics
+    mode: "0755"
+  notify: Record the certificate's expiry
+
+- name: Install the certificate expiry service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/pve-certificate-metrics.service
+    content: |
+      [Unit]
+      Description=Write the Proxmox API certificate's expiry for node-exporter
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/pve-certificate-metrics
+    mode: "0644"
+  register: pve_acme_metrics_service
+
+- name: Install the certificate expiry timer
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/pve-certificate-metrics.timer
+    content: |
+      [Unit]
+      Description=Hourly Proxmox API certificate expiry
+
+      [Timer]
+      OnCalendar=hourly
+
+      [Install]
+      WantedBy=timers.target
+    mode: "0644"
+  register: pve_acme_metrics_timer
+
+- name: Enable the certificate expiry timer
+  ansible.builtin.systemd_service:
+    name: pve-certificate-metrics.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ pve_acme_metrics_service.changed or pve_acme_metrics_timer.changed }}"

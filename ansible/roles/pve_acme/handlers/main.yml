@@ -1,0 +1,5 @@
+---
+- name: Record the certificate's expiry
+  ansible.builtin.systemd_service:
+    name: pve-certificate-metrics.service
+    state: started

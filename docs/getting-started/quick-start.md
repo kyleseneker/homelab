@@ -24,7 +24,7 @@ ansible/inventory/homelabpve01/hosts.yml
 make pve-configure
 ```
 
-This playbook configures networking, the host firewall, repositories and patching, IOMMU, UPS shutdown, host metrics, the HCP Terraform agent and the Proxmox API token. It can reboot the host when IOMMU settings change. Configuring the host never upgrades its packages; [Configuration](configuration.md#proxmox-bootstrap-secrets-and-template-ownership) describes the patch window. Store `vault_tfc_agent_token` and `vault_pve_ups_upsmon_password` in Ansible Vault before running it.
+This playbook configures networking, the host firewall, repositories and patching, IOMMU, UPS shutdown, host metrics, the HCP Terraform agent, the Proxmox API tokens and the API's certificate. It can reboot the host when IOMMU settings change. Configuring the host never upgrades its packages; [Configuration](configuration.md#proxmox-bootstrap-secrets-and-template-ownership) describes the patch window. Store `vault_tfc_agent_token`, `vault_pve_ups_upsmon_password`, `vault_pve_acme_contact` and the `proxmox-acme-dns01` key from `terraform/aws` (`vault_proxmox_acme_aws_access_key_id`, `vault_proxmox_acme_aws_secret_access_key`) in Ansible Vault before running it.
 
 !!! warning
     The role stores a new API token in `/root/.terraform-api-token` on the Proxmox host; it does not print the secret. Put the token in the HCP Terraform workspace as a sensitive variable. Template builds use their own temporary token.

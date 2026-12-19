@@ -33,6 +33,8 @@
       tags: [pve_api_token]
     - role: pve_csi_access
       tags: [pve_csi_access]
+    - role: pve_acme
+      tags: [pve_acme]
     - role: pve_ups
       tags: [pve_ups]
     - role: pve_node_exporter

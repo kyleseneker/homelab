@@ -15,7 +15,7 @@ Prometheus scrapes node-exporter on the Proxmox host, `homelabpve01`, for the ha
 
 ## How It Works
 
-The `pve_node_exporter` role installs node-exporter from the Debian repository and binds it to the host's Homelab VLAN address. The `prometheus-node-exporter-nvme` timer from the collectors package runs `nvme smart-log` every 15 minutes and writes `nvme.prom` into node-exporter's textfile directory, `/var/lib/prometheus/node-exporter`. The package's `apt` timer also publishes pending upgrades and `node_reboot_required`.
+The `pve_node_exporter` role installs node-exporter from the Debian repository and binds it to the host's Homelab VLAN address. The `prometheus-node-exporter-nvme` timer from the collectors package runs `nvme smart-log` every 15 minutes and writes `nvme.prom` into node-exporter's textfile directory, `/var/lib/prometheus/node-exporter`. The package's `apt` timer also publishes pending upgrades and `node_reboot_required`. The `pve_acme` role's hourly `pve-certificate-metrics` timer writes `pve_certificate.prom` with the API certificate's expiry ([Proxmox CSI](proxmox-csi.md#certificate)).
 
 The `ScrapeConfig` carries the `release: kube-prometheus-stack` label, which the chart's default `scrapeConfigSelector` matches, as the Blackbox `Probe` resources do. The nodes and the host share `192.168.10.0/24`, so scrapes do not cross the UniFi zone firewall. The gates are the Cilium egress policy and the host firewall, which accepts 9100 only from the node addresses.
 

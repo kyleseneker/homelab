@@ -1,5 +1,8 @@
 ---
 tfc_agent_token: "{{ vault_tfc_agent_token }}"
+pve_acme_contact: "{{ vault_pve_acme_contact }}"
+pve_acme_aws_access_key_id: "{{ vault_proxmox_acme_aws_access_key_id }}"
+pve_acme_aws_secret_access_key: "{{ vault_proxmox_acme_aws_secret_access_key }}"
 # ADR-016 hypervisor enforcement; see the hypervisor isolation runbook.
 pve_firewall_enabled: true
 pve_firewall_host_enabled: true

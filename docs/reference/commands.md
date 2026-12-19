@@ -31,11 +31,13 @@ All operational commands are defined as Makefile targets. Proxmox targets (`pve-
 
 | Command | Description |
 |---------|-------------|
-| `make pve-configure` | Configure the Proxmox host (repos, IOMMU, network, UPS, host metrics, API token, HCP Terraform agent) |
+| `make pve-configure` | Configure the Proxmox host (repos, IOMMU, network, UPS, host metrics, API tokens and certificate, HCP Terraform agent) |
 | `make pve-firewall` | Apply only the Proxmox datacenter and host firewall ([ADR-016](../decisions/016-vlan-segmentation.md)) |
 | `make pve-network` | Apply only host networking; needs console access ([ADR-016](../decisions/016-vlan-segmentation.md)) |
 | `make pve-node-exporter` | Install node-exporter and the NVMe collector on the host |
 | `make pve-ups` | Configure the UPS driver, NUT server and shutdown monitor |
+| `make pve-api-access` | Apply the Terraform and [Proxmox CSI](../infrastructure/proxmox-csi.md#proxmox-access) identities: roles, pool and tokens |
+| `make pve-acme` | Order the API certificate with Proxmox's ACME client and track its expiry ([Proxmox CSI](../infrastructure/proxmox-csi.md#certificate)) |
 | `make pve-ssh` | SSH into Proxmox host |
 
 ## Kubernetes
@@ -56,6 +58,7 @@ All operational commands are defined as Makefile targets. Proxmox targets (`pve-
 | `make k8s-kubeconfig` | Copy kubeconfig from control plane to local machine |
 | `make k8s-ssh-cp` | SSH into control plane |
 | `make k8s-node-disk` | Cap node journals and set kubelet image cleanup, one node at a time ([node disk limits](../infrastructure/alerting.md#node-health)) |
+| `make k8s-node-topology` | Set the kubelet's Proxmox region and zone labels ([ADR-040](../decisions/040-proxmox-csi-volumes.md)) |
 | `make k8s-iot-nic` | Configure the workers' IoT VLAN NIC for Multus attachments ([ADR-028](../decisions/028-multus-iot-attachments.md)) |
 | `make cilium-upgrade` | Upgrade Cilium with Gateway API and L2 announcements on an existing cluster |
 
@@ -102,7 +105,7 @@ Run `make k8s-render` before pushing any change under `k8s/`. It is the only che
 
 ## AWS
 
-`terraform/aws` holds the KMS keys for Vault auto-unseal and etcd Secret encryption, the offsite backup bucket, and the IAM users for those keys, offsite backups and the restore test.
+`terraform/aws` holds the KMS keys for Vault auto-unseal and etcd Secret encryption, the offsite backup bucket, the household domain's Route 53 zone, and the IAM users for those keys, offsite backups, the restore test and the ACME DNS-01 challenges of cert-manager and the Proxmox host.
 
 | Command | Description |
 |---------|-------------|

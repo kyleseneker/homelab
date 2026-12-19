@@ -497,3 +497,71 @@ resource "aws_iam_user_policy_attachment" "cert_manager_dns01" {
   user       = aws_iam_user.cert_manager_dns01.name
   policy_arn = aws_iam_policy.cert_manager_dns01.arn
 }
+
+# Dedicated IAM user for the Proxmox host's own ACME client, which orders the
+# API's certificate (ADR-030). Its DNS plugin finds the zone by listing zones.
+resource "aws_iam_user" "proxmox_acme_dns01" {
+  name = "proxmox-acme-dns01-${var.environment}"
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_iam_access_key" "proxmox_acme_dns01" {
+  user = aws_iam_user.proxmox_acme_dns01.name
+}
+
+data "aws_iam_policy_document" "proxmox_acme_dns01" {
+  statement {
+    sid       = "FindZone"
+    effect    = "Allow"
+    actions   = ["route53:ListHostedZones"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "ReadChangeStatus"
+    effect    = "Allow"
+    actions   = ["route53:GetChange"]
+    resources = ["arn:aws:route53:::change/*"]
+  }
+
+  statement {
+    sid       = "ListZoneRecords"
+    effect    = "Allow"
+    actions   = ["route53:ListResourceRecordSets"]
+    resources = [aws_route53_zone.household.arn]
+  }
+
+  statement {
+    sid       = "WriteChallengeRecord"
+    effect    = "Allow"
+    actions   = ["route53:ChangeResourceRecordSets"]
+    resources = [aws_route53_zone.household.arn]
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "route53:ChangeResourceRecordSetsNormalizedRecordNames"
+      values   = ["_acme-challenge.proxmox.${var.homelab_subdomain}.${var.household_domain}"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "route53:ChangeResourceRecordSetsRecordTypes"
+      values   = ["TXT"]
+    }
+  }
+}
+
+resource "aws_iam_policy" "proxmox_acme_dns01" {
+  name        = "proxmox-acme-dns01-${var.environment}"
+  description = "Proxmox ACME DNS-01: the Proxmox host's challenge TXT record only"
+  policy      = data.aws_iam_policy_document.proxmox_acme_dns01.json
+}
+
+resource "aws_iam_user_policy_attachment" "proxmox_acme_dns01" {
+  user       = aws_iam_user.proxmox_acme_dns01.name
+  policy_arn = aws_iam_policy.proxmox_acme_dns01.arn
+}

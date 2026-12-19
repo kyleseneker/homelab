@@ -375,6 +375,27 @@ spec:
             summary: "Proxmox NVMe {{ $labels.device }} is past 80% of its rated endurance"
             description: "The drive reports {{ $value | humanizePercentage }} of its rated write endurance used."
 
+        - alert: ProxmoxCertificateExpiring
+          expr: pve_api_certificate_expiry_timestamp_seconds{job="proxmox-host"} - time() < 14 * 24 * 3600
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Proxmox API certificate expires in under 14 days"
+            description: "pve-daily-update renews it once a third of its lifetime remains, so renewal has been failing. Check journalctl -u pve-daily-update and the ACME plugin's Route 53 credentials. Once it expires, the Proxmox CSI plugin cannot create, attach or detach volumes."
+
+        - alert: ProxmoxCertificateDataStale
+          expr: |
+            (time() - node_textfile_mtime_seconds{job="proxmox-host", file=~".*pve_certificate\\.prom"}) > 3 * 3600
+            or
+            (absent(pve_api_certificate_expiry_timestamp_seconds{job="proxmox-host"}) and on() up{job="proxmox-host"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox API certificate expiry data is stale"
+            description: "The pve-certificate-metrics timer on homelabpve01 has not recorded the API certificate's expiry for over three hours, or /etc/pve/local/pveproxy-ssl.pem is missing, so ProxmoxCertificateExpiring cannot fire."
+
         - alert: ProxmoxCPUHot
           expr: node_hwmon_temp_celsius{job="proxmox-host", chip=~"platform_coretemp_.*", sensor="temp1"} >= 95
           for: 30m

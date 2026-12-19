@@ -27,7 +27,7 @@ These are the hostnames routed by the Cilium Gateway API (`homelab-gateway`), re
 
 ## Outside the Cluster
 
-Not routed by the gateway; these are separate devices with their own certificates. `proxmox.home.seneker.io` is a UniFi DNS record for the Proxmox host. Proxmox VE serves a certificate from its own cluster CA, so browsers warn on it.
+Not routed by the gateway; these are separate devices with their own certificates. `proxmox.home.seneker.io` is a UniFi DNS record for the Proxmox host. Proxmox VE orders its own Let's Encrypt certificate for that name ([Proxmox CSI](../infrastructure/proxmox-csi.md#certificate)).
 
 | Service | URL | Network |
 |---------|-----|---------|
