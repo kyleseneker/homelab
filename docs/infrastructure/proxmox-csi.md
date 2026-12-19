@@ -53,6 +53,18 @@ An hourly timer writes the certificate's expiry to node-exporter's textfile dire
 
 All of the namespace's pods reach the API server. Only the controller reaches the Proxmox host, on 8006. `deny-proxmox-api` denies that port to every other pod, those in `proxmox-csi` included ([Network Policies](network-policies.md#infrastructure-administration)).
 
+## Volume Usage
+
+The node plugin reports each volume's own filesystem to the kubelet, so `kubelet_volume_stats_*` measure the volume rather than the node's disk. kube-prometheus-stack's default storage rules cover every claim:
+
+| Alert | Severity | For | Condition |
+|-------|----------|-----|-----------|
+| `KubePersistentVolumeFillingUp` | warning | 1h | Under 15% free and predicted to fill within four days |
+| `KubePersistentVolumeFillingUp` | critical | 1m | Under 3% free |
+| `KubePersistentVolumeInodesFillingUp` | warning, critical | 1h, 1m | The same thresholds for inodes |
+
+Both go to Slack. To grow a volume, raise its claim's request.
+
 ## Backups
 
 Velero backs up pod volumes with its file-system backup by default. Its [volume policy](velero.md#volume-backup) skips every `proxmox-lvm` volume. The applications' exports onto `nfs-client` volumes remain their backup ([ADR-013](../decisions/013-backup-strategy.md)).
