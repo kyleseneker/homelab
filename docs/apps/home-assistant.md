@@ -26,7 +26,7 @@ Home Assistant is the home automation hub for device integrations, automations a
 
 | Volume | Storage | Purpose |
 |--------|---------|---------|
-| `home-assistant-config` | `local-path`, 5Gi | `/config`, including the recorder's SQLite database, which must not live on NFS |
+| `home-assistant-config` | `proxmox-lvm`, 5Gi | `/config`, including the recorder's SQLite database, which must not live on NFS |
 | `home-assistant-backups` | `nfs-client`, 10Gi | `/config/backups`, Home Assistant's native encrypted backups |
 
 Velero's schedules include the namespace and copy only the backups volume. `home-assistant-backup-holder`, a `pause` pod on Home Assistant's node, mounts it read-only for Velero. The Home Assistant pod excludes every volume from Velero, so the plaintext `.storage` leaves the node only inside Home Assistant's encrypted backups. A restore of the backups volume never needs the pod with the IoT attachment.

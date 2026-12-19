@@ -48,7 +48,7 @@ spec:
             description: >-
               The last automatic backup failed, the newest successful one is over 36 hours
               old, a scheduled one is overdue, or automatic backups are off. Native backups
-              are the only copy of the config volume, which is on local-path and excluded
+              are the only copy of the config volume, which is on proxmox-lvm and excluded
               from Velero.
         - alert: HomeAssistantBackupVolumeUnmounted
           expr: |
