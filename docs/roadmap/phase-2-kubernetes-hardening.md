@@ -39,9 +39,9 @@ Garage runs as shared object storage in its own namespace ([ADR-039](../decision
 
 ## 2.5 Move node-local volumes to Proxmox disks
 
-Fifteen `local-path` claims keep their data inside a worker VM's disk, so they cannot leave that node, are down while it restarts, and have no enforced size. [ADR-040](../decisions/040-proxmox-csi-volumes.md) moves them to Proxmox disks through the Proxmox CSI plugin.
+All fifteen former `local-path` claims are Proxmox disks attached through the Proxmox CSI plugin ([ADR-040](../decisions/040-proxmox-csi-volumes.md)). The provisioner is still installed, and nothing alerts on a volume filling up.
 
-- [ ] Migrate the claims one application at a time, Vault last after a Raft snapshot. Keep the new volumes out of Velero's file-system backup and confirm the restore tests still pass.
+- [ ] Confirm the nightly restore test passes on the first backup taken with `velero-volume-policy`.
 - [ ] Alert on per-volume usage.
 - [ ] Remove the local-path provisioner from production and keep it in the drill overlay for the stand-in class. Update ADR-006's and ADR-039's consequences, the storage docs, assessment K42 and the Phase 8 Jellyfin item.
 

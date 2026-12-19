@@ -10,7 +10,7 @@ See the [hardware inventory](../reference/hardware.md), [network infrastructure]
 
 **Run the rebuild drill.** It rebuilds the cluster from production's definition and restores from the offsite copies alone. Follow [Phase 1.3](phase-1-foundations.md#13-run-recovery-drills-and-test-ups-shutdown).
 
-**Move node-local volumes to Proxmox disks.** Stateful applications stay on the node that holds their data and go down while it restarts. Follow [Phase 2.5](phase-2-kubernetes-hardening.md#25-move-node-local-volumes-to-proxmox-disks).
+**Finish the move to Proxmox disks.** Every stateful claim is on a Proxmox disk. Per-volume alerts and removing the local-path provisioner remain. Follow [Phase 2.5](phase-2-kubernetes-hardening.md#25-move-node-local-volumes-to-proxmox-disks).
 
 Continue the remaining [recovery checks](phase-1-foundations.md#12-verify-recovery) alongside both.
 
