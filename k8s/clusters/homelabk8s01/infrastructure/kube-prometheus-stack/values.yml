@@ -3,8 +3,8 @@ crds:
 prometheus:
   prometheusSpec:
     retention: 30d
-    # local-path PVC size is not a quota. Bound persisted blocks and leave
-    # headroom for the WAL/head, which this retention limit does not cap.
+    # Leaves room on the 25Gi volume for the WAL, the head and compaction,
+    # which writes a merged block before deleting its sources.
     retentionSize: 18GB
     resources:
       requests:
@@ -16,12 +16,12 @@ prometheus:
     storageSpec:
       volumeClaimTemplate:
         spec:
-          storageClassName: local-path
+          storageClassName: proxmox-lvm
           accessModes:
             - ReadWriteOnce
           resources:
             requests:
-              storage: 20Gi
+              storage: 25Gi
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false

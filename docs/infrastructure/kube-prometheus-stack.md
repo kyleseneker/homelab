@@ -16,7 +16,7 @@ kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, 
 ### Prometheus
 
 - **Retention**: 30 days or 18GB of persisted blocks, whichever comes first. The WAL and head need space beyond that.
-- **Storage**: 20Gi PVC on the `local-path` StorageClass, node-pinned and without a filesystem quota
+- **Storage**: 25Gi `proxmox-lvm` PVC, leaving room above the retention size for the WAL, the head and compaction
 - **Resources**: Requests 200m CPU and 512Mi memory, limits 1 CPU and 2Gi memory
 - **Route**: `prometheus.home.seneker.io`, behind the Authentik proxy outpost
 - **Service discovery**: `serviceMonitorSelectorNilUsesHelmValues` and `podMonitorSelectorNilUsesHelmValues` are `false`, so Prometheus picks up every ServiceMonitor and PodMonitor in every namespace. `Probe` and `ScrapeConfig` resources use the chart's default selector and need the `release: kube-prometheus-stack` label.
@@ -76,7 +76,7 @@ Applications expose metrics through `ServiceMonitor` or `PodMonitor` resources, 
 
 The API server reaches the operator's admission webhook on TCP 10250 through the `prometheus-operator` policy in the app's `networkpolicy.yml`. That lets rules be validated and mutated during both apply and Argo CD server-side diff. The rule includes Cilium's `remote-node` identity, because control-plane traffic can use the node's Cilium internal address.
 
-The stack depends on local-path for Prometheus and Alertmanager, NFS for Grafana and cert-manager for the Gateway certificate.
+The stack depends on `proxmox-lvm` for Prometheus and Alertmanager, NFS for Grafana and cert-manager for the Gateway certificate.
 
 ## Upgrades
 
