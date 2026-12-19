@@ -14,6 +14,8 @@ Most `media` apps load common environment variables from the `media-env` ConfigM
 | `PUID` | `977` |
 | `PGID` | `988` |
 
+Apps that start as root and drop to `PUID` set the pod's `fsGroup` to `PGID`, so the kubelet makes their `proxmox-lvm` config volumes writable for that group.
+
 The apps that work with media files share the `media-data` PersistentVolumeClaim, an NFS volume mounted at `/data`.
 
 ## Data Flow

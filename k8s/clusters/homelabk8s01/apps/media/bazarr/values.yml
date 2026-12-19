@@ -64,6 +64,9 @@ route:
             namespace: auth
             port: 9000
 defaultPodOptions:
+  securityContext:
+    fsGroup: 988
+    fsGroupChangePolicy: OnRootMismatch
   annotations:
     backup.velero.io/backup-volumes-excludes: data
 persistence:

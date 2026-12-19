@@ -18,7 +18,7 @@ Bazarr downloads subtitles for the media Sonarr and Radarr manage. It watches th
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `config` | PVC `bazarr-config` (`local-path`) | 1Gi | `/config` |
+| `config` | PVC `bazarr-config` (`proxmox-lvm`) | 1Gi | `/config` |
 | `data` | PVC (existing `media-data`) | -- | `/data` |
 
 ### Resources
