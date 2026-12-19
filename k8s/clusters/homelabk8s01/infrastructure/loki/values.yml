@@ -67,7 +67,7 @@ singleBinary:
     backup.velero.io/backup-volumes-excludes: storage
   persistence:
     enabled: true
-    storageClass: local-path
+    storageClass: proxmox-lvm
     size: 10Gi
 # The rules sidecar reads only ConfigMaps labelled loki_rule in this namespace.
 rbac:
