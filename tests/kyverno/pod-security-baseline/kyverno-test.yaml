@@ -48,12 +48,14 @@ results:
   - policy: disallow-host-path
     resources:
       - node-exporter-daemonset
+      - proxmox-csi-node
     kind: DaemonSet
     result: pass
   - policy: disallow-host-path
     resources:
       - host-path-etc
       - jellyfin-etc
+      - proxmox-csi-node-etc
       - sonarr-dri
       - velero-pvb-backstep
       - velero-pvb-elsewhere
@@ -99,12 +101,20 @@ results:
     resources:
       - privileged
       - proc-mount-unmasked
+      - proxmox-csi-controller-privileged
+      - proxmox-csi-node-elsewhere
+      - proxmox-csi-node-registrar-privileged
     kind: Pod
     result: fail
   - policy: disallow-privileged-containers
     resources:
       - compliant
     kind: Pod
+    result: pass
+  - policy: disallow-privileged-containers
+    resources:
+      - proxmox-csi-node
+    kind: DaemonSet
     result: pass
   - policy: restrict-capabilities
     resources:
@@ -119,6 +129,11 @@ results:
       - compliant
       - gluetun
     kind: Pod
+    result: pass
+  - policy: restrict-capabilities
+    resources:
+      - proxmox-csi-node
+    kind: DaemonSet
     result: pass
   - policy: restrict-security-profiles
     resources:

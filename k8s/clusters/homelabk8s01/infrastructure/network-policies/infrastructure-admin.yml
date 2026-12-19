@@ -22,8 +22,6 @@ spec:
               protocol: ANY
             - port: "3128"
               protocol: TCP
-            - port: "8006"
-              protocol: TCP
     - toCIDRSet:
         - cidrGroupRef: nas
       toPorts:
@@ -36,6 +34,51 @@ spec:
               protocol: TCP
     - toCIDRSet:
         - cidrGroupRef: management-vlan
+---
+# ADR-040: only the Proxmox CSI controller manages disks through the API.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: deny-proxmox-api
+specs:
+  - description: "Deny every pod outside proxmox-csi access to the Proxmox API"
+    endpointSelector:
+      matchExpressions:
+        - key: k8s:io.kubernetes.pod.namespace
+          operator: NotIn
+          values:
+            - proxmox-csi
+    enableDefaultDeny:
+      egress: false
+      ingress: false
+    egressDeny:
+      - toCIDRSet:
+          - cidrGroupRef: proxmox-host
+        toPorts:
+          - ports:
+              - port: "8006"
+                protocol: TCP
+  - description: "Deny proxmox-csi pods other than the controller access to the Proxmox API"
+    endpointSelector:
+      matchExpressions:
+        - key: k8s:io.kubernetes.pod.namespace
+          operator: In
+          values:
+            - proxmox-csi
+        - key: app.kubernetes.io/component
+          operator: NotIn
+          values:
+            - controller
+    enableDefaultDeny:
+      egress: false
+      ingress: false
+    egressDeny:
+      - toCIDRSet:
+          - cidrGroupRef: proxmox-host
+        toPorts:
+          - ports:
+              - port: "8006"
+                protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy

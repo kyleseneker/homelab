@@ -54,6 +54,7 @@ spec:
             - monitoring
             - nfs-provisioner
             - local-path-storage
+            - proxmox-csi
   matchConditions:
     - name: skip-cilium-connectivity-tests
       expression: namespaceObject == null || !namespaceObject.metadata.name.startsWith('cilium-test-')

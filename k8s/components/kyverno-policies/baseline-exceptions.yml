@@ -234,3 +234,33 @@ spec:
         (object.kind == 'Pod' ? object.metadata.?labels.orValue({}) :
            object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.metadata.?labels.orValue({}) :
            object.spec.template.metadata.?labels.orValue({}))[?'app.kubernetes.io/name'].orValue('') == 'local-path-provisioner-helper'
+---
+# Formats, mounts and resizes the Proxmox disks attached to the node (ADR-040).
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: baseline-proxmox-csi-node
+  namespace: kyverno
+spec:
+  policyRefs:
+    - name: disallow-privileged-containers
+      kind: ValidatingPolicy
+    - name: restrict-capabilities
+      kind: ValidatingPolicy
+    - name: disallow-host-path
+      kind: ValidatingPolicy
+  allowedValues:
+    - 'privileged:proxmox-csi-plugin-node'
+    - 'SYS_ADMIN'
+    - '/var/lib/kubelet'
+    - '/var/lib/kubelet/plugins/csi.proxmox.sinextra.dev/'
+    - '/var/lib/kubelet/plugins_registry/'
+    - '/dev'
+    - '/sys'
+  matchConditions:
+    - name: proxmox-csi-node
+      expression: >-
+        object.metadata.namespace == 'proxmox-csi' &&
+        (object.kind == 'Pod' ? object.metadata.?labels.orValue({}) :
+           object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.metadata.?labels.orValue({}) :
+           object.spec.template.metadata.?labels.orValue({}))[?'app.kubernetes.io/component'].orValue('') == 'node'

@@ -726,3 +726,111 @@ spec:
     - name: client
       hostPath:
         path: /var/lib/kubelet/pods/8e57767c-adcb-4692-a0fc-96d8247ac88c/volumes/kubernetes.io~nfs/pvc-b47ee604-f7cc-4adf-9ff0-c5a9cad1cef2
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: proxmox-csi-node
+  namespace: proxmox-csi
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: node
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: proxmox-csi-plugin
+        app.kubernetes.io/component: node
+    spec:
+      containers:
+        - name: proxmox-csi-plugin-node
+          image: busybox:1.38
+          securityContext:
+            privileged: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - SYS_ADMIN
+                - CHOWN
+                - DAC_OVERRIDE
+        - name: csi-node-driver-registrar
+          image: busybox:1.38
+      volumes:
+        - name: socket
+          hostPath:
+            path: /var/lib/kubelet/plugins/csi.proxmox.sinextra.dev/
+        - name: registration
+          hostPath:
+            path: /var/lib/kubelet/plugins_registry/
+        - name: kubelet
+          hostPath:
+            path: /var/lib/kubelet
+        - name: dev
+          hostPath:
+            path: /dev
+        - name: sys
+          hostPath:
+            path: /sys
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: proxmox-csi-node-registrar-privileged
+  namespace: proxmox-csi
+  labels:
+    app.kubernetes.io/name: proxmox-csi-plugin
+    app.kubernetes.io/component: node
+spec:
+  containers:
+    - name: csi-node-driver-registrar
+      image: busybox:1.38
+      securityContext:
+        privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: proxmox-csi-controller-privileged
+  namespace: proxmox-csi
+  labels:
+    app.kubernetes.io/name: proxmox-csi-plugin
+    app.kubernetes.io/component: controller
+spec:
+  containers:
+    - name: proxmox-csi-plugin-node
+      image: busybox:1.38
+      securityContext:
+        privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: proxmox-csi-node-elsewhere
+  namespace: policy-test
+  labels:
+    app.kubernetes.io/name: proxmox-csi-plugin
+    app.kubernetes.io/component: node
+spec:
+  containers:
+    - name: proxmox-csi-plugin-node
+      image: busybox:1.38
+      securityContext:
+        privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: proxmox-csi-node-etc
+  namespace: proxmox-csi
+  labels:
+    app.kubernetes.io/name: proxmox-csi-plugin
+    app.kubernetes.io/component: node
+spec:
+  containers:
+    - name: proxmox-csi-plugin-node
+      image: busybox:1.38
+  volumes:
+    - name: etc
+      hostPath:
+        path: /etc
