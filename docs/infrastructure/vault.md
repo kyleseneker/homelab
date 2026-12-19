@@ -15,7 +15,7 @@ HashiCorp Vault stores the cluster's secrets. Application and infrastructure sec
 ## Key Configuration
 
 - **Mode**: Integrated Raft with one voter, so not highly available ([ADR-024](../decisions/024-vault-integrated-storage.md))
-- **Storage**: Local-path PVC `vault-raft-data` (1Gi, protected from Argo pruning)
+- **Storage**: `proxmox-lvm` PVC `vault-raft-data` (1Gi, protected from Argo pruning)
 - **Seal**: AWS KMS auto-unseal (key: `alias/vault-unseal-homelab`)
 - **UI**: Enabled at `vault.home.seneker.io`
 - **Injector**: Disabled, since the External Secrets Operator delivers secrets
@@ -86,9 +86,9 @@ bucket's 90-day rule. `VaultSnapshotStale` alerts after 30 hours without a succe
 job. The daily interval is not an agreed RPO or RTO. Recovery is in
 [Backup & Restore](../runbooks/backup-and-restore.md#vault-snapshots).
 
-With one Raft voter, losing the node or its local volume means restoring from a
-snapshot. Do not raise the replica count, since every replica would mount the one
-`vault-raft-data` claim.
+With one Raft voter, losing its volume means restoring from a snapshot. Do not
+raise the replica count, since every replica would mount the one `vault-raft-data`
+claim.
 
 `scripts/vault-file-backup.py` and `scripts/vault-offsite-copy.py` handle only the
 stale pre-Raft file-backend data. The first copies a file-backend Vault and refuses
