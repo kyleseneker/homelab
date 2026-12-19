@@ -18,7 +18,7 @@ Sonarr automates TV series. It watches for new episodes, searches indexers and s
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `config` | PVC `sonarr-config` (`local-path`) | 5Gi | `/config` |
+| `config` | PVC `sonarr-config` (`proxmox-lvm`) | 5Gi | `/config` |
 | `data` | PVC (existing `media-data`) | -- | `/data` |
 
 Velero skips `data`.
