@@ -50,14 +50,14 @@ flowchart LR
 
 Velero's file-system backup, powered by Kopia, copies PVC data at the file level. It works with mounted volumes, NFS included, without volume snapshot support from the storage provider.
 
-!!! danger "Velero skips proxmox-lvm volumes"
-    The [volume policy](../infrastructure/velero.md#volume-backup) skips every `proxmox-lvm` volume, because a file copy of a live SQLite database or TSDB is not consistent. Every media app config PVC, the Prometheus TSDB, Uptime Kuma's database, Home Assistant's config, Vault's Raft storage and Garage's metadata are captured as objects holding **no data**, and the backup still reports `Completed`.
+Applications with databases are backed up through their own exports rather than their volumes, because copying a database's files while it writes can produce a corrupt copy. The [volume policy](../infrastructure/velero.md#volume-backup) skips every `proxmox-lvm` volume, and the exports land on volumes Velero does copy:
 
-    The application databases are covered instead by the `config-backup` and `uptime-kuma-backup` CronJobs, which dump SQLite through its online backup API onto `nfs-client` volumes that Velero does read. Authentik has a native PostgreSQL dump, and Home Assistant writes its own encrypted backups to NFS. SQLite dumps omit non-database application files. Prometheus TSDB history has no dump and is not protected. See [Storage](storage.md#proxmox-csi-plugin).
+- The `config-backup` and `uptime-kuma-backup` CronJobs dump SQLite through its online backup API onto `nfs-client` volumes. The dumps leave out non-database application files.
+- Authentik writes a native PostgreSQL dump, and Home Assistant its own encrypted backups, to NFS.
+- Vault uploads Raft snapshots straight to S3, and Garage snapshots its metadata to NFS every 6 hours.
+- Prometheus's history has no export and is not backed up.
 
-    Kopia also reads only volumes attached to a **running** pod. Each backup volume is kept mounted by a holder Deployment; without it the backup captures nothing.
-
-The policy matches the class, so a new `proxmox-lvm` claim is outside Velero's backups from the start. Give it an export onto `nfs-client` before it holds data that matters.
+Kopia reads only volumes attached to a running pod, so a holder Deployment keeps each export volume mounted. A new `proxmox-lvm` claim needs its own export before it holds data that matters.
 
 ## Backup Schedules
 

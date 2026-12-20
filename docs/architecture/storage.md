@@ -88,11 +88,9 @@ The [Proxmox CSI plugin](../infrastructure/proxmox-csi.md) provisions each claim
 
 Applications using this StorageClass define their PVCs as standalone kustomize resources and reference them with `existingClaim` in their Helm values.
 
-!!! note "Disks follow their pods"
-    When a worker drains, a pod with a `proxmox-lvm` claim restarts on the other worker, and its disk moves with it in about 20 seconds. The disks belong to the host rather than to a node VM, so a worker can be rebuilt without moving data. Jellyfin and Tdarr run only on the worker with the iGPU.
+When a worker drains, a pod with a `proxmox-lvm` claim restarts on the other worker, and its disk moves with it in about 20 seconds. The disks belong to the host rather than to a node VM, so a worker can be rebuilt without moving data. Jellyfin and Tdarr run only on the worker with the iGPU.
 
-!!! danger "proxmox-lvm volumes are not in any Velero backup"
-    Velero's volume policy skips the class, because a file copy of a live SQLite database or TSDB is not consistent, so a restore recreates the volumes empty. Application dumps on NFS cover the databases instead; see [Backups](backups.md#volume-data).
+Velero skips these volumes. The applications' nightly exports are their backup ([Backups](backups.md#volume-data)).
 
 ## Shared Media Volume (media-data)
 
