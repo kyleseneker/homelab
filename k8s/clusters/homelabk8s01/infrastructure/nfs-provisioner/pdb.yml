@@ -4,7 +4,7 @@ metadata:
   name: nfs-subdir-external-provisioner
   namespace: nfs-provisioner
   annotations:
-    argocd.argoproj.io/sync-wave: "-2"
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   maxUnavailable: 1
   selector:

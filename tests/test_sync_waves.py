@@ -12,9 +12,9 @@ def wave(document):
 
 
 # Kinds Argo CD reports healthy as soon as they apply. Anything else in an
-# early wave can hold its application's sync until a later wave runs.
-READY_ON_APPLY = {'Namespace', 'PodDisruptionBudget', 'CiliumNetworkPolicy', 'CiliumClusterwideNetworkPolicy',
-                  'CiliumCIDRGroup'}
+# early wave can hold its application's sync until a later wave runs: a
+# PodDisruptionBudget, for one, stays Progressing until its pods exist.
+READY_ON_APPLY = {'Namespace', 'CiliumNetworkPolicy', 'CiliumClusterwideNetworkPolicy', 'CiliumCIDRGroup'}
 
 
 class SyncOrderTest(unittest.TestCase):
