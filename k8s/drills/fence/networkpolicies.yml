@@ -1,6 +1,7 @@
 # Egress production's policies have no reason to allow: the drill fence's
 # proxy for the clients pointed at it, and the stand-in offsite bucket
-# (ADR-037).
+# (ADR-037). They only add egress, so a pod is not cut off from DNS and its
+# own namespace before production's policies sync.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -11,6 +12,8 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: argocd-repo-server
+  enableDefaultDeny:
+    egress: false
   egress:
     - toCIDR:
         - 172.26.0.1/32
@@ -27,6 +30,8 @@ metadata:
 spec:
   description: "KMS through the drill fence's proxy"
   endpointSelector: {}
+  enableDefaultDeny:
+    egress: false
   egress:
     - toCIDR:
         - 172.26.0.1/32
@@ -43,6 +48,8 @@ metadata:
 spec:
   description: "The stand-in offsite bucket"
   endpointSelector: {}
+  enableDefaultDeny:
+    egress: false
   egress:
     - toCIDR:
         - 172.26.0.30/32

@@ -74,6 +74,13 @@ class DrillOverlayTest(unittest.TestCase):
                     with self.subTest(str(path.relative_to(ROOT))):
                         self.assertNotEqual(document.get('provisioner'), 'rancher.io/local-path')
 
+    def test_fence_policies_only_add_egress(self):
+        policies = list(yaml.safe_load_all((DRILL / 'fence/networkpolicies.yml').read_text()))
+        self.assertTrue(policies)
+        for policy in policies:
+            with self.subTest(policy['metadata']['name']):
+                self.assertIs(policy['spec']['enableDefaultDeny']['egress'], False)
+
     def test_self_managing_applications_follow_the_overlay(self):
         for name, path in (('argocd', 'k8s/drills/argocd'), ('cluster-apps', 'k8s/drills/bootstrap')):
             with self.subTest(name):
