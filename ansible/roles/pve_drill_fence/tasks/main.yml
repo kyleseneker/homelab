@@ -161,7 +161,7 @@
       address: "{{ pve_drill_fence_address }}"
       check_address: "{{ pve_drill_fence_check_address }}"
       proxy_port: "{{ pve_drill_fence_proxy_port }}"
-      allowed: "{{ pve_drill_fence_proxy_hosts.kms }}"
+      allowed: "{{ pve_drill_fence_proxy_hosts.kms + pve_drill_fence_proxy_hosts.images }}"
       denied: "{{ pve_drill_fence_denied_probes }}"
       blocked: "{{ pve_drill_fence_blocked_probes }}"
       registries: "{{ pve_drill_fence_registries }}"

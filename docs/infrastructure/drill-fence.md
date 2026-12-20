@@ -10,7 +10,7 @@ The drill fence is the network boundary around recovery drill clusters on the Pr
 | Installed by | `pve_drill_fence` Ansible role (`make drill-fence`, after `make pve-firewall`) |
 | Bridge | `vmbr1`, no physical ports, `172.26.0.0/24`; the host is `172.26.0.1` |
 | Forward proxy | `172.26.0.1:3129`; Proxmox's SPICE proxy holds 3128 |
-| Registry caches | `172.26.0.1:5001` to `5008`, one per upstream registry |
+| Registry caches | `172.26.0.1:5001` to `5007`, one per upstream registry |
 | Time | NTP on `172.26.0.1` |
 | Check | `make drill-fence-check` |
 
@@ -25,6 +25,7 @@ Squid accepts requests from the bridge only, allows HTTPS tunnels and plain HTTP
 | Group | Hosts | Used by |
 |-------|-------|---------|
 | KMS | `kms.us-east-1.amazonaws.com` | Vault's seal and the KMS plugin |
+| Images | `public.ecr.aws` and the CloudFront host it serves blobs from | containerd on drill nodes, for ECR Public |
 | Git and releases | `github.com`, `raw.githubusercontent.com`, `release-assets.githubusercontent.com` | Argo CD, its install manifest and the Cilium CLI |
 | Packages | The Ubuntu archive and security mirrors, and the Docker and Kubernetes package repositories | The node roles |
 | Charts | Every chart repository in the cluster's `config.yml` files, Cilium's, and `ghcr.io` for OCI charts | Argo CD and the Cilium install |
@@ -46,9 +47,10 @@ Each upstream registry gets its own Distribution instance in proxy mode, which s
 | `lscr.io` | 5005 |
 | `reg.kyverno.io` | 5006 |
 | `us-docker.pkg.dev` | 5007 |
-| `public.ecr.aws` | 5008 |
 
-The caches pull anonymously and store content under `/var/lib/drill-registry`. Docker Hub and ECR Public rate-limit anonymous pulls. A refused pull shows up as a 500 from the cache with `toomanyrequests` in its journal, and passes on retry. A registry that is not listed has no way in, so an image from one fails to pull in a drill and has to be added here.
+The caches pull anonymously and store content under `/var/lib/drill-registry`. Docker Hub rate-limits anonymous pulls. A refused pull shows up as a 500 from the cache with `toomanyrequests` in its journal, and passes on retry. A registry that is not listed has no way in, so an image from one fails to pull in a drill and has to be added here.
+
+ECR Public cannot be cached this way. Distribution checks each blob with a HEAD request before fetching it, and ECR Public answers that with 401 whatever token it gets. Drill nodes give containerd the proxy instead, and it pulls `public.ecr.aws` images straight from the source. Production takes only Argo CD's Redis from there.
 
 ### Time
 
@@ -60,8 +62,8 @@ chrony on the host serves the bridge. Drill machines cannot reach public time se
 
 - the host does not route
 - the internet, the router, the Proxmox API and the NAS cannot be reached directly
-- the proxy allows KMS and refuses S3, Route 53, Let's Encrypt and Slack
-- each cache serves an image production runs and refuses a push
+- the proxy allows KMS and ECR Public, and refuses S3, Route 53, Let's Encrypt and Slack
+- each cache serves an image production runs, down to its config blob, and refuses a push
 - the host answers NTP
 
 It needs no drill machines. Run `make drill-fence-check` before each drill.

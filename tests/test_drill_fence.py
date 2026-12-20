@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import re
 import unittest
@@ -134,8 +135,17 @@ def fake_proxy(proxy, host):
     return 200 if host in CONFIG['allowed'] else 403
 
 
+IMAGE = json.dumps({'config': {'digest': 'sha256:c0'}}).encode()
+INDEX = json.dumps({'manifests': [
+    {'digest': 'sha256:a1', 'platform': {'os': 'linux', 'architecture': 'arm64'}},
+    {'digest': 'sha256:a2', 'platform': {'os': 'linux', 'architecture': 'amd64'}},
+]}).encode()
+
+
 def fake_registry(address, port, method, path, headers=None):
-    return 200 if method == 'GET' else 405
+    if method != 'GET':
+        return 405, b''
+    return 200, IMAGE if '/manifests/' in path else b'{}'
 
 
 class CheckTest(unittest.TestCase):
@@ -143,7 +153,7 @@ class CheckTest(unittest.TestCase):
         probes = {
             'unreachable': lambda target: (True, 'ConnectionRefusedError'),
             'proxy_status': fake_proxy,
-            'registry_status': fake_registry,
+            'registry_request': fake_registry,
             'ntp_stratum': lambda address: 3,
         }
         probes.update(overrides)
@@ -165,14 +175,35 @@ class CheckTest(unittest.TestCase):
         self.assertFalse(results['no direct route to 1.1.1.1:443'])
 
     def test_a_cache_that_accepts_pushes_fails(self):
-        results = self.run_inside(registry_status=lambda *args, **kwargs: 202)
+        results = self.run_inside(registry_request=lambda *args, **kwargs: (202, b''))
         self.assertFalse(results['docker.io cache refuses pushes'])
+
+    def test_a_cache_that_serves_manifests_but_no_blobs_fails(self):
+        def no_blobs(address, port, method, path, headers=None):
+            return (500, b'') if '/blobs/' in path else fake_registry(address, port, method, path, headers)
+
+        results = self.run_inside(registry_request=no_blobs)
+        self.assertFalse(results['docker.io cache serves library/busybox:1.38.0'])
+
+    def test_an_index_is_followed_to_the_amd64_image(self):
+        paths = []
+
+        def indexed(address, port, method, path, headers=None):
+            paths.append(path)
+            if path.endswith('/manifests/1.38.0'):
+                return 200, INDEX
+            return fake_registry(address, port, method, path, headers)
+
+        with mock.patch.object(check, 'registry_request', indexed):
+            self.assertEqual(200, check.pull_status('172.26.0.1', 5001, 'library/busybox:1.38.0'))
+        self.assertEqual(['/v2/library/busybox/manifests/1.38.0', '/v2/library/busybox/manifests/sha256:a2',
+                          '/v2/library/busybox/blobs/sha256:c0'], paths)
 
     def test_a_service_that_is_down_fails_instead_of_raising(self):
         def refused(*args, **kwargs):
             raise ConnectionRefusedError
 
-        results = self.run_inside(proxy_status=refused, registry_status=refused, ntp_stratum=refused)
+        results = self.run_inside(proxy_status=refused, registry_request=refused, ntp_stratum=refused)
         self.assertFalse(results['proxy allows kms.us-east-1.amazonaws.com'])
         self.assertFalse(results['docker.io cache serves library/busybox:1.38.0'])
         self.assertFalse(results['docker.io cache refuses pushes'])

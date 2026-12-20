@@ -88,6 +88,21 @@
     replace: "\\1config_path = '/etc/containerd/certs.d'"
   notify: Restart containerd
 
+- name: Create containerd's drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/containerd.service.d
+    state: directory
+    mode: "0755"
+
+- name: Send containerd's pulls from registries without a cache through the fence's proxy
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/containerd.service.d/drill-proxy.conf
+    content: |
+      [Service]
+      Environment="HTTPS_PROXY={{ drill_node_proxy }}"
+    mode: "0644"
+  notify: Restart containerd
+
 # The first-boot package upgrade has no way out until the apt proxy exists, and
 # holds apt until it gives up or succeeds through the proxy.
 - name: Wait for first boot to finish

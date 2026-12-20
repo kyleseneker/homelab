@@ -148,7 +148,7 @@ The nodes and the host share 192.168.10.0/24, so the zone firewall never sees tr
 | 22, 8006, 3128 | SSH, web UI and API, SPICE proxy | `management` set: 192.168.10.160/27, 192.168.3.0/24, 192.168.99.0/24 |
 | 3493, 9100 | NUT, node-exporter | Nodes 192.168.10.50 -- .52, which pod traffic is masqueraded behind |
 | 8006 | API, for the [Proxmox CSI](../infrastructure/proxmox-csi.md) controller | Control-plane node 192.168.10.50 |
-| 3129, 5001 -- 5008, NTP | [Drill fence](../infrastructure/drill-fence.md) proxy, registry caches and time on 172.26.0.1 | Drill machines on `vmbr1` (172.26.0.0/24) |
+| 3129, 5001 -- 5007, NTP | [Drill fence](../infrastructure/drill-fence.md) proxy, registry caches and time on 172.26.0.1 | Drill machines on `vmbr1` (172.26.0.0/24) |
 | ICMP | Ping | Anywhere |
 
 Everything else, rpcbind (111) included, is dropped. `local_network` is set to 192.168.99.0/24, because Proxmox adds it to the `management` set and would otherwise detect the whole Homelab VLAN.

@@ -48,19 +48,50 @@ def proxy_status(proxy, host):
         return connect_status(conn.recv(4096))
 
 
-def registry_status(address, port, method, path, headers=None):
+def registry_request(address, port, method, path, headers=None):
     conn = http.client.HTTPConnection(address, port, timeout=60)
     try:
         conn.request(method, path, headers=headers or {})
-        return conn.getresponse().status
+        response = conn.getresponse()
+        return response.status, response.read()
     finally:
         conn.close()
+
+
+def platform_manifest(index):
+    for entry in index.get("manifests", []):
+        platform = entry.get("platform", {})
+        if (platform.get("os"), platform.get("architecture")) == ("linux", "amd64"):
+            return entry["digest"]
+    return None
+
+
+def pull_status(address, port, image):
+    """Fetch the image's config blob, since a cache can serve manifests and still fail every blob."""
+    repository, reference = image.rsplit(":", 1)
+    for _ in range(2):
+        status, body = registry_request(address, port, "GET", f"/v2/{repository}/manifests/{reference}",
+                                        {"Accept": MANIFEST_TYPES})
+        if status != 200:
+            return f"manifest {status}"
+        manifest = json.loads(body)
+        if "config" in manifest:
+            path = f"/v2/{repository}/blobs/{manifest['config']['digest']}"
+            return registry_request(address, port, "GET", path)[0]
+        reference = platform_manifest(manifest)
+        if reference is None:
+            return "no linux/amd64 image"
+    return "nested index"
+
+
+def push_status(address, port, repository):
+    return registry_request(address, port, "POST", f"/v2/{repository}/blobs/uploads/")[0]
 
 
 def attempt(probe, *args):
     try:
         return probe(*args)
-    except (OSError, http.client.HTTPException) as error:
+    except (OSError, http.client.HTTPException, ValueError) as error:
         return type(error).__name__
 
 
@@ -88,11 +119,10 @@ def inside(cfg):
         status = attempt(proxy_status, proxy, host)
         record(status == 403, f"proxy refuses {host}", status)
     for registry in cfg["registries"]:
-        repository, tag = registry["probe"].rsplit(":", 1)
-        status = attempt(registry_status, address, registry["port"], "GET",
-                         f"/v2/{repository}/manifests/{tag}", {"Accept": MANIFEST_TYPES})
+        status = attempt(pull_status, address, registry["port"], registry["probe"])
         record(status == 200, f"{registry['name']} cache serves {registry['probe']}", status)
-        status = attempt(registry_status, address, registry["port"], "POST", f"/v2/{repository}/blobs/uploads/")
+        repository = registry["probe"].rsplit(":", 1)[0]
+        status = attempt(push_status, address, registry["port"], repository)
         record(isinstance(status, int) and status >= 400, f"{registry['name']} cache refuses pushes", status)
     stratum = attempt(ntp_stratum, address)
     record(isinstance(stratum, int) and 1 <= stratum <= 15, "host serves time", f"stratum {stratum}")

@@ -35,14 +35,15 @@ pve_drill_fence_registries:
     upstream: https://us-docker.pkg.dev
     port: 5007
     probe: fairwinds-ops/oss/goldilocks:v4.16.6
-  - name: public.ecr.aws
-    upstream: https://public.ecr.aws
-    port: 5008
-    probe: docker/library/redis:8.10.1-alpine
 
 pve_drill_fence_proxy_hosts:
   kms:
     - kms.us-east-1.amazonaws.com
+  # ECR Public answers a cache's HEAD on a blob with 401, so containerd pulls it through the proxy.
+  images:
+    - public.ecr.aws
+    # Where ECR Public redirects every blob download.
+    - d2glxqk2uabbnd.cloudfront.net
   git_and_releases:
     - github.com
     - raw.githubusercontent.com

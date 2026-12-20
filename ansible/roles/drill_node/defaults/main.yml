@@ -14,6 +14,5 @@ drill_node_registries:
   lscr.io: 5005
   reg.kyverno.io: 5006
   us-docker.pkg.dev: 5007
-  public.ecr.aws: 5008
 
 drill_node_kms_manifest: /etc/kubernetes/manifests/aws-encryption-provider.yaml
