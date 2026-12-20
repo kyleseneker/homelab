@@ -60,6 +60,8 @@ pve_drill_fence_proxy_hosts:
     - helm.cilium.io
     - bjw-s-labs.github.io
     - charts.external-secrets.io
+    # Where charts.external-secrets.io redirects its index.
+    - external-secrets.io
     - charts.fairwinds.com
     - charts.goauthentik.io
     - charts.jetstack.io
