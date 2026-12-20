@@ -37,12 +37,6 @@ Garage runs as shared object storage in its own namespace ([ADR-039](../decision
 
 - [ ] Add a usage job with an admin token scoped to bucket reads. Push each bucket's size and quota to the Pushgateway, and alert when a bucket passes 80% of its quota.
 
-## 2.5 Move node-local volumes to Proxmox disks
-
-All fifteen former `local-path` claims are Proxmox disks attached through the Proxmox CSI plugin ([ADR-040](../decisions/040-proxmox-csi-volumes.md)), and the local-path provisioner now runs only in drill clusters.
-
-- [ ] Confirm the nightly restore test passes on the first backup taken with `velero-volume-policy`.
-
 ## Definition of Done
 
 The cluster is on a supported, tested version combination; denied operations are proven; a worker can be drained and returned with a documented downtime expectation; capacity alerts correspond to actual storage and memory constraints.
