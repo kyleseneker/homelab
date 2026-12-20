@@ -74,6 +74,23 @@
 | **Why** | The Phase 1.1 mirror provides 8 TB usable capacity. Four 8 TB drives in RAID 10 target 16 TB usable before filesystem overhead, retaining drive redundancy. |
 | **Timing** | Flexible. Track available capacity with the existing `NFSStorageLow` PrometheusRule alert. |
 
+## 4.5 Give Drills Their Own Volume Storage
+
+Drills serve the `proxmox-lvm` class from local-path, because the [drill fence](../infrastructure/drill-fence.md) keeps the Proxmox API out of reach. Proxmox grants storage rights per storage entry, so any token that can create drill volumes in `local-lvm` can also reach production's ([ADR-040](../decisions/040-proxmox-csi-volumes.md)).
+
+- [ ] Install a second NVMe drive in the MS-01's free M.2 slot 2
+- [ ] Add it as its own LVM-thin storage entry, in a Proxmox pool with the drill VMs and nothing of production's
+- [ ] Create a drill CSI user and token whose ACL covers only that pool
+- [ ] Let the drill fence reach the Proxmox API from the drill controller only, and run the plugin in drills against the new storage in place of the local-path stand-in
+- [ ] Rehearse a drain and the failed-node procedure in a drill, and cover the plugin in the upgrade drill
+- [ ] Update ADR-040's drill decision, the drill runbook and the [hardware inventory](../reference/hardware.md)
+
+| | |
+|---|---|
+| **Why** | Drills prove restores but never attach a disk, so they miss disks moving between nodes, the [failed-node procedure](../runbooks/disaster-recovery.md#single-node-failure) and plugin regressions during upgrades. |
+| **Sizing** | Production's claims total 72 GiB, so a 500 GB drive holds a full rebuild drill with room to spare. |
+| **Isolation** | Production's token gets no rights on the new storage and the drill token none on `local-lvm`. A restored PV that names one of production's disks then fails to attach instead of reaching production's data. |
+
 ---
 
 ## Definition of Done
@@ -83,4 +100,5 @@
 - [ ] Stable API endpoint tested during control-plane failover
 - [ ] Vault running with three Raft replicas, leader failover and snapshot recovery verified
 - [ ] NAS expanded to the planned capacity with redundant storage
+- [ ] Drills run the Proxmox CSI plugin on their own storage, with no access to production's volumes
 - [ ] Physical-host failure limitations recorded for the deployed two-host topology
