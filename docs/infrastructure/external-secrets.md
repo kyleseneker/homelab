@@ -32,7 +32,7 @@ ESO uses three custom resources:
 | `ExternalSecret` | Namespace | Declares which Vault keys to sync into a K8s Secret |
 | `Secret` | Namespace | Standard K8s Secret, created and managed by ESO |
 
-A single `ClusterSecretStore` named `vault-backend` connects to Vault at `http://vault.vault.svc.cluster.local:8200`. It reads the `homelab` KV v2 mount and logs in through Kubernetes auth with the `external-secrets` role.
+A single `ClusterSecretStore` named `vault-backend` connects to Vault at `http://vault.vault.svc.cluster.local:8200`. It reads the `homelab` KV v2 mount and logs in through Kubernetes auth with the `external-secrets` role. It syncs in wave 1, after the chart, because nothing can report it ready before ESO's controller runs.
 
 ## How It Works
 
