@@ -248,7 +248,7 @@ kubectl logs -n cert-manager -l app.kubernetes.io/name=cert-manager
 
 ### Vault Pod Fails to Start (`CreateContainerConfigError`)
 
-The `vault-aws-kms` Secret is missing from the `vault` namespace. Vault needs it to decrypt its root key through AWS KMS before it can start, and it cannot come from Vault. Create it from the protected env file, as step 4 of the [complete cluster rebuild](disaster-recovery.md#complete-cluster-rebuild) shows.
+The `vault-aws-kms` Secret is missing from the `vault` namespace. Vault needs it to decrypt its root key through AWS KMS before it can start, and it cannot come from Vault. Create it from the protected env file, as step 3 of the [complete cluster rebuild](disaster-recovery.md#complete-cluster-rebuild) shows.
 
 ### Vault Starts but Remains Sealed
 

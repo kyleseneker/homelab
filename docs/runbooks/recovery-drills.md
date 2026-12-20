@@ -65,8 +65,8 @@ The site machine stands in for what production reaches outside the cluster, at p
 2. Follow the procedure, with these differences:
     - Step 1 is `make drill-cluster`, which runs production's cluster playbook on the drill inventory. Then start `make drill-tunnel` in its own terminal, run `make drill-kubeconfig` and `make drill-gpu`, and point `KUBECONFIG` at `.lab/kubeconfig` for every later command.
     - Step 2 uses the site's empty share as the replacement NFS storage.
-    - Before step 3, `make drill-copy` copies the Velero offsite backups onto the site's bucket with the read-only drill user. Where the procedure bootstraps Argo CD, use `make drill-bootstrap`. It applies production's ApplicationSet with the overlay in `k8s/drills`, which sends Argo CD and Vault through the fence's proxy and points the offsite location at the site's bucket, read-only. The overlay leaves out the [Proxmox CSI](../infrastructure/proxmox-csi.md) plugin, which the fence keeps from the Proxmox API, and serves its `proxmox-lvm` class from `local-path`.
-    - Step 4 also creates the site bucket's credential:
+    - Before step 4, `make drill-copy` copies the Velero offsite backups onto the site's bucket with the read-only drill user. Step 4 is `make drill-bootstrap`. It applies production's ApplicationSet with the overlay in `k8s/drills`, which sends Argo CD and Vault through the fence's proxy and points the offsite location at the site's bucket, read-only. The overlay leaves out the [Proxmox CSI](../infrastructure/proxmox-csi.md) plugin, which the fence keeps from the Proxmox API, and serves its `proxmox-lvm` class from `local-path`.
+    - Step 3 creates the site bucket's credential in place of `velero-offsite-credentials`, so production's writable key never reaches the drill:
 
         ```bash
         kubectl create secret generic drill-offsite-copy -n backups \
@@ -75,8 +75,8 @@ The site machine stands in for what production reaches outside the cluster, at p
 
     - Step 5 downloads the snapshot with `AWS_SHARED_CREDENTIALS_FILE=.lab/recovery-credentials/drill-reader.credentials`.
 3. Apply [ADR-034](../decisions/034-restore-testing.md)'s checks to the backups the drill recovered from with `kubectl -n backups create job --from=cronjob/restore-test-offsite drill-check`. The result goes to the drill's own Pushgateway.
-4. Restore one application in place by [Backup & Restore](backup-and-restore.md).
-5. The drill passes when Vault reports its original cluster ID unsealed, the check job passes, the in-place restore works, and every Application is Synced and Healthy apart from what needs a path the fence withholds: certificate renewal, Slack, the heartbeat, the VPN and the UniFi, UPS and NAS exporters. A drill that found a wrong step passes only once the runbook is fixed. Push the result with `scripts/drill-report.py rebuild` and a phase for each step.
+4. Restore Authentik and one media application in place, as step 7 of the procedure describes.
+5. The drill passes when Vault reports its original cluster ID unsealed, the check job passes, the in-place restore works, and every Application is Synced and Healthy apart from what needs a path the fence withholds: certificate renewal, Slack, the heartbeat, the VPN, Recyclarr's guide sync and the UniFi, UPS and NAS exporters. A drill that found a wrong step passes only once the runbook is fixed. Push the result with `scripts/drill-report.py rebuild` and a phase for each step.
 6. `make drill-down`, delete `.lab/recovery-credentials` and the Vault snapshot, expire the silence and check every firing alert.
 
 ## Last Passed
@@ -86,3 +86,4 @@ Replace a kind's row after each pass. If the Pushgateway loses its volume, push 
 | Drill | Passed | Recovery set | Total time |
 |-------|--------|--------------|------------|
 | control-plane | 2026-12-05 | `20261205-161328` | 14 min 41 s |
+| rebuild | 2026-12-20 | `velero-weekly-offsite-20261220050023` | 1 h 51 min 44 s |

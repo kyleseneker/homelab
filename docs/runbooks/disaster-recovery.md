@@ -45,7 +45,7 @@ an independently protected copy. The local `.lab` export alone is not that copy.
 
 ### Procedure
 
-1. Recreate compute and Kubernetes first, leaving Argo CD bootstrap until recovery dependencies are prepared. `make k8s-configure` needs the KMS plugin's credentials in the Ansible vault and initializes the cluster with Secret encryption on:
+1. Recreate compute and Kubernetes first, leaving Argo CD bootstrap until the credentials in step 3 are in place. `make k8s-configure` needs the KMS plugin's credentials in the Ansible vault and initializes the cluster with Secret encryption on:
 
     ```bash
     make k8s-infra
@@ -56,9 +56,9 @@ an independently protected copy. The local `.lab` export alone is not that copy.
 
 2. Restore NAS exports or provide replacement NFS storage. If the NAS survived, inventory retained PV paths and rebind the intended directories. Dynamic provisioning creates new directories; `Retain` alone does not reconnect a replacement PVC to its old data. No Velero schedule copies Garage, so if `garage-data` is lost the local backups are gone and recovery uses the offsite copies. If it survived, rebind it and restore the newest metadata snapshot from `garage-snapshots` into `garage-meta` before expecting the buckets to appear.
 
-3. Bootstrap only the storage and backup dependencies needed for recovery, using the pinned versions and values from Git. `make k8s-bootstrap` creates every Application with automated sync, prune and self-heal, so hold it until Vault and the data the applications need are restored. On a blank cluster Vault, ESO and the backup credentials depend on each other, so do not wait for all applications to become healthy.
+    Garage's `garage-data` and `garage-snapshots` claims name their volumes, so they stay Pending until PVs with those names exist. On replacement storage, create both PVs with production's names, server, paths, `nfs-client` class and mount options, on empty directories with mode `0777` as the NFS provisioner makes them. Garage then starts empty, and its `garage-setup` hook recreates the layout, buckets and keys from Vault once step 5 is done.
 
-4. Seed the required bootstrap credentials directly from protected files held outside the cluster. The Vault env file must contain `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, and `VAULT_AWSKMS_SEAL_KEY_ID`. The Velero file uses AWS shared-credentials format:
+3. Seed the required bootstrap credentials directly from protected files held outside the cluster. The Vault env file must contain `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, and `VAULT_AWSKMS_SEAL_KEY_ID`. The Velero file uses AWS shared-credentials format:
 
     ```bash
     kubectl create namespace vault --dry-run=client -o yaml | kubectl apply -f -
@@ -69,11 +69,20 @@ an independently protected copy. The local `.lab` export alone is not that copy.
       --from-file=cloud=/secure/velero-offsite.credentials --dry-run=client -o yaml | kubectl apply -f -
     ```
 
-    Velero's chart also references `velero-local-credentials` (Garage); provide that credential file or a temporary recovery values override that uses only offsite. Recoveries from S3 do not require a healthy local location. Do not commit bootstrap credential files or capture the generated Secret YAML in logs.
+    Velero's Garage credentials come from Vault through ESO after step 6. Recoveries from S3 do not need a healthy local location. Do not commit bootstrap credential files or capture the generated Secret YAML in logs.
+
+4. Bootstrap Argo CD with `make k8s-bootstrap`. Every Application starts at once with automated sync, prune and self-heal. Vault comes up uninitialized on a new claim, and stateful applications start with empty volumes until step 7. Applications that need another's CRDs, namespace or secrets fail and retry until it exists, so do not wait for them to become healthy. Go on to step 5 as soon as `vault-0` is running.
 
 5. Recover Vault from its newest S3 snapshot by [Restore a Native S3 Snapshot](backup-and-restore.md#restore-a-native-s3-snapshot), or rebind surviving Raft storage. The snapshot restore initializes only a new empty target before importing; never initialize surviving data. `make vault-init` initializes any Vault that reports uninitialized, so run it only on restored data or on the full data-loss path below. Verify `vault status` reports initialized and unsealed with the original cluster ID. If no usable Vault backup remains, take the [full Vault data-loss path](#full-vault-data-loss).
 
-6. Re-establish ESO's Kubernetes authentication for the new cluster before relying on Secret synchronization. With `VAULT_TOKEN` set to the restored administrative token, `make vault-init` skips initialization and rewrites the Kubernetes auth configuration and the ESO policy and role. Confirm ExternalSecrets are ready without printing their contents.
+6. Re-establish ESO's Kubernetes authentication for the new cluster before relying on Secret synchronization. With `VAULT_TOKEN` set to the restored administrative token, `make vault-init` skips initialization and rewrites the Kubernetes auth configuration and the ESO policy and role. ExternalSecrets that failed while Vault was empty wait out ESO's backoff, so ask each to sync now, then confirm they are ready without printing their contents:
+
+    ```bash
+    kubectl get externalsecrets -A --no-headers | while read -r ns name _; do
+      kubectl -n "$ns" annotate externalsecret "$name" force-sync="$(date +%s)" --overwrite
+    done
+    kubectl get externalsecrets -A
+    ```
 
 7. Start Velero and its node agents, confirm the `offsite` location is `Available`, and let it synchronize backup metadata. Velero opens the Kopia repositories with the password in `backups/velero-repo-credentials`. No backup schedule includes that Secret, and Velero creates it when it first starts. If production's password differs, volume restores fail until the Secret holds production's value, which a recovered etcd snapshot has ([Reading Offsite Backups Without Velero](backup-and-restore.md#reading-offsite-backups-without-velero)). Inspect available backup contents and choose a recovery point:
 
@@ -83,11 +92,13 @@ an independently protected copy. The local `.lab` export alone is not that copy.
     velero --namespace backups backup-location get
     ```
 
-    Select an offsite backup by its storage location in the output. Restore application namespaces selectively into empty targets; review cluster-scoped resources and avoid restoring old PV node affinity or admission/networking resources indiscriminately. Use the database procedure in [Backup & Restore](backup-and-restore.md#restoring-application-databases). A `Completed` Velero Restore does not copy database dumps into the applications' `proxmox-lvm` PVCs automatically.
+    Select an offsite backup by its storage location in the output. Restore application namespaces selectively into empty targets; review cluster-scoped resources and avoid restoring old PV node affinity or admission/networking resources indiscriminately. A `Completed` Velero Restore does not copy database dumps into the applications' `proxmox-lvm` PVCs automatically. [Running the restore test by hand](../infrastructure/restore-test.md#running-by-hand) against the offsite schedule with `KEEP_SANDBOX` leaves every dump volume in `restore-sandbox`.
+
+    Restore Authentik first, by [Authentik PostgreSQL Recovery](backup-and-restore.md#authentik-postgresql-recovery). Authentik creates its embedded outpost Service from its database, and until that Service exists every forward-auth route is unresolved and holds its application's sync. Then restore the applications by [Restoring Application Databases](backup-and-restore.md#restoring-application-databases).
 
 8. Validate data and authentication before resuming Argo CD. Check Vault reads through ESO, application logins, library contents, downloads through VPN, and one representative playback. If application databases were reinitialized, run `make media-keys-adopt` and validate Seerr profile IDs. Resume GitOps in stages and inspect drift before allowing prune.
 
-This sequence is untested end to end. The rebuild drill in [ADR-037](../decisions/037-disposable-recovery-drills.md) exists to prove it.
+The [rebuild drill](recovery-drills.md#rebuild-drill) rehearses this sequence end to end.
 
 ## etcd Restore (Control Plane Corruption)
 
@@ -292,7 +303,7 @@ NFS-backed workloads may hang on I/O or volume mounts. Garage keeps its object d
 
 ## Vault KMS Credential Loss
 
-If the KMS key exists, replace the IAM access key with `terraform apply -replace=aws_iam_access_key.vault_unseal` in `terraform/aws`, export the new credentials with the HCP helper, and recreate `vault-aws-kms` as in step 4 of the rebuild. Then restart Vault and verify auto-unseal. Preserve the key ID. A copy of encrypted Vault data is unusable without its original KMS key; recovery keys do not replace that key. Cancel a pending KMS deletion before its deadline. See [Vault auto-unseal recovery](https://developer.hashicorp.com/vault/docs/concepts/seal).
+If the KMS key exists, replace the IAM access key with `terraform apply -replace=aws_iam_access_key.vault_unseal` in `terraform/aws`, export the new credentials with the HCP helper, and recreate `vault-aws-kms` as in step 3 of the rebuild. Then restart Vault and verify auto-unseal. Preserve the key ID. A copy of encrypted Vault data is unusable without its original KMS key; recovery keys do not replace that key. Cancel a pending KMS deletion before its deadline. See [Vault auto-unseal recovery](https://developer.hashicorp.com/vault/docs/concepts/seal).
 
 ## etcd Encryption Key or Credential Loss
 

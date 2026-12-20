@@ -197,6 +197,14 @@ Then restore it:
 
 2. Check the dump with `PRAGMA integrity_check`. Open it as `file:<path>?mode=ro&immutable=1`, as the restore test does, so the check writes nothing beside it. The dump's modification time is the recovery point.
 3. In a temporary pod that mounts the application's config claim, move the current database and its `-wal` and `-shm` files into a rollback directory. A restored database must never sit next to old WAL or SHM files. Copy the application's dump directory over the volume and give the files the application's owner: 977:988 for the media applications, 1000:1000 for Uptime Kuma.
+
+    A pod cannot mount a claim from another namespace. When the dump is in `restore-sandbox`, run a second temporary pod there that mounts the dump volume read-only, and stream the files across. Run both pods as the application's owner, so the files land with it:
+
+    ```bash
+    kubectl -n restore-sandbox exec <reader> -- tar -C /backup/<app> -cf - . \
+      | kubectl -n <namespace> exec -i <writer> -- tar -C /config -xf -
+    ```
+
 4. Delete the temporary pod and remove the annotation, so Argo CD scales the application back up. Check login, representative records and API credentials. Keep the rollback copy until the application is validated.
 
 The dumps leave out the rest of each config directory:
