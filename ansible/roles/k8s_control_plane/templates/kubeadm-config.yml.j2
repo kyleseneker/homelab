@@ -45,6 +45,9 @@ apiServer:
 ---
 apiVersion: kubeadm.k8s.io/v1beta4
 kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: {{ k8s_node_address | default(ansible_host) }}
+  bindPort: 6443
 skipPhases:
   - addon/kube-proxy
 {% if k8s_control_plane_secrets_encryption | bool %}
