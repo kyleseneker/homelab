@@ -4,7 +4,7 @@ metadata:
   name: intel-device-plugins-operator
   namespace: intel-gpu-operator
   annotations:
-    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   maxUnavailable: 1
   selector:
