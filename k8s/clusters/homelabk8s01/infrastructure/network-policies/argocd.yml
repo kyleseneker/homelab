@@ -1,8 +1,11 @@
+# Ahead of the baseline, which would otherwise cut Argo CD off mid-sync on a new cluster.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: argocd-egress
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   endpointSelector: {}
   egress:
@@ -17,6 +20,8 @@ kind: CiliumNetworkPolicy
 metadata:
   name: argocd-server
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   description: "Authentik OIDC; Envoy checks the egress against the backend pod even via auth.home.seneker.io"
   endpointSelector:
@@ -38,6 +43,8 @@ kind: CiliumNetworkPolicy
 metadata:
   name: argocd-repo-server
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   description: "Git and Helm chart sources"
   endpointSelector:
@@ -56,6 +63,8 @@ kind: CiliumNetworkPolicy
 metadata:
   name: argocd-notifications-controller
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   description: "Slack"
   endpointSelector:

@@ -12,7 +12,7 @@ Every pod outside `kube-system` starts in default deny in both directions, with 
 | `infrastructure/network-policies/cidr-groups.yml` | Named external addresses |
 | `<app>/networkpolicy.yml` | Everything else, in the app's own Argo CD application: gateway ingress for apps with a direct route, the ports other apps call, addresses outside the cluster. A namespace that holds one app keeps its whole policy here |
 
-Argo CD is installed from `k8s/bootstrap/argocd`, outside the ApplicationSet, so its component rules also live in `argocd.yml`, where Argo CD keeps them in sync.
+Argo CD is installed from `k8s/bootstrap/argocd`, outside the ApplicationSet, so its component rules also live in `argocd.yml`, where Argo CD keeps them in sync. They carry sync wave `-2`, ahead of the baseline's `-1`. On a new cluster the baseline would otherwise cut Argo CD off from the API server before it applied them, and nothing could sync after that.
 
 ## Allowed Paths
 
