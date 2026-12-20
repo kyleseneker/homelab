@@ -24,6 +24,9 @@ module "vm" {
   tags              = concat(var.tags, [each.value.role], each.value.tags)
   pci_mappings      = each.value.pci_mappings
 
+  # A node's hard NFS mounts hang a graceful shutdown once the site is gone.
+  stop_on_destroy = true
+
   # ADR-016 hypervisor enforcement: an access-port NIC and anti-spoofing filters.
   vlan_id = var.nic_vlan_id
   firewall_ipfilter_cidrs = length(var.l2_pool_cidrs) > 0 ? concat(

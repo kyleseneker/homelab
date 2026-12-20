@@ -42,6 +42,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
   on_boot   = var.onboot
   started   = var.started
 
+  stop_on_destroy = var.stop_on_destroy
+
   clone {
     vm_id = var.clone_template_id
   }

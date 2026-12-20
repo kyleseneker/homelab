@@ -91,6 +91,11 @@ variable "started" {
   default = true
 }
 
+variable "stop_on_destroy" {
+  type    = bool
+  default = null
+}
+
 variable "agent_enabled" {
   type    = bool
   default = true
