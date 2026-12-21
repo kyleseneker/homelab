@@ -1,9 +1,12 @@
 """Exercise embedded app scripts without a cluster or application credentials."""
+import http.server
+import json
 import os
 from pathlib import Path
 import sqlite3
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 import zipfile
@@ -87,6 +90,56 @@ class BackupRuntimeTests(unittest.TestCase):
         archive.write_text("not a ZIP archive")
         self.assertNotEqual(run().returncode, 0)
         self.assertEqual(destination.read_bytes(), original)
+
+    def serve_tdarr(self, write_archive):
+        test = self
+
+        class Tdarr(http.server.BaseHTTPRequestHandler):
+            zipped = False
+
+            def do_POST(self):
+                endpoint = self.path.rsplit("/", 1)[-1]
+                if endpoint == "create-backup":
+                    if write_archive:
+                        with zipfile.ZipFile(test.source / "requested.zip", "w") as package:
+                            package.writestr("DB2/SQL/database.db", "data")
+                    Tdarr.zipped = True
+                body = {"reset-backup-status": "OK", "create-backup": "true",
+                        "get-backup-status": json.dumps([{"name": "Zip", "status": "Zipped"}] if Tdarr.zipped else [])}[endpoint]
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(body.encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Tdarr)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_port}/api/v2"
+
+    def test_the_archive_it_requests_is_the_one_it_copies(self):
+        older = self.source / "midnight.zip"
+        with zipfile.ZipFile(older, "w") as package:
+            package.writestr("DB2/SQL/database.db", "old")
+        hour_ago = time.time() - 3600
+        os.utime(older, (hour_ago, hour_ago))
+        result = self.run_script(self.scripts["copy-latest.py"], APP_NAME="tdarr", SOURCE_DIR=str(self.source),
+                                 BACKUP_API=self.serve_tdarr(write_archive=True))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with zipfile.ZipFile(self.target / "tdarr/latest.zip") as copied:
+            self.assertEqual(copied.read("DB2/SQL/database.db"), b"data")
+
+    def test_an_older_archive_does_not_stand_in_for_the_requested_one(self):
+        with zipfile.ZipFile(self.source / "midnight.zip", "w") as package:
+            package.writestr("DB2/SQL/database.db", "old")
+        hour_ago = time.time() - 3600
+        os.utime(self.source / "midnight.zip", (hour_ago, hour_ago))
+        result = self.run_script(self.scripts["copy-latest.py"], APP_NAME="tdarr", SOURCE_DIR=str(self.source),
+                                 BACKUP_API=self.serve_tdarr(write_archive=False))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.target / "tdarr/latest.zip").exists())
 
 
 if __name__ == "__main__":

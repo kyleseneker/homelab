@@ -54,7 +54,7 @@ Tier 3 has no objective. Its loss is accepted, and Git, the applications and re-
 **Holding to them.**
 
 - Every tier 1 and tier 2 copy is made daily, on site and offsite. An alert fires when one daily copy is missed.
-- Archives an application schedules itself run shortly before the dump window, so the copy Velero takes is hours old, not a day.
+- Archives an application writes itself are made shortly before Velero copies them, on the application's schedule or at the dump job's request, so the copy Velero takes is hours old, not a day.
 - Restore test durations show the application-loss RTO. Each rebuild drill records when tier 1 and tier 2 were serving again, and a drill that misses the site-loss RTO fails.
 - A new application is assigned a tier when it is added.
 
@@ -76,7 +76,7 @@ Tier 3 has no objective. Its loss is accepted, and Git, the applications and re-
 ## Consequences
 
 - The offsite Velero schedule runs daily, so S3 holds a month of daily restore points, and its freshness alert fires after one missed day.
-- Home Assistant's automatic backups and Tdarr's archive move ahead of the dump window.
+- Home Assistant's automatic backups run in the evening, before Velero's daily copies. Tdarr archives only at midnight, so the dump job asks it for a fresh archive through its API.
 - Bazarr takes its API key from Vault, as Sonarr, Radarr and Prowlarr do, so Git and Vault rebuild its `config.yaml` without a backup.
 - A host or site loss loses metrics history, logs and silences. A lost media library comes back only by re-downloading it.
 - Rebuild drill evidence records tier 1 and tier 2 recovery times as well as the total.

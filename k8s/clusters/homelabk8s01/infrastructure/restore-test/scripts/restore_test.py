@@ -77,7 +77,7 @@ TARGETS = [
            app=app("seerr", 5055, "/app/config", "/api/v1/settings/public",
                    {"path": "/api/v1/settings/public", "field": "initialized", "equals": True},
                    kind="statefulsets")),
-    target("tdarr", "media", "config-backups", "zip", "tdarr/latest.zip", max_dump_age=50 * HOUR,
+    target("tdarr", "media", "config-backups", "zip", "tdarr/latest.zip",
            inner="DB2/SQL/database.db",
            report=["librarysettingsjsondb", "flowsjsondb", "variablesjsondb", "filejsondb"],
            app=app("tdarr", 8265, "/app/server", "/api/v2/status",

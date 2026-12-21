@@ -535,6 +535,8 @@ spec:
                   value: tdarr
                 - name: SOURCE_DIR
                   value: /data/Tdarr/Backups
+                - name: BACKUP_API
+                  value: http://tdarr.media.svc.cluster.local:8265/api/v2
                 - name: HOME
                   value: /tmp
               securityContext:

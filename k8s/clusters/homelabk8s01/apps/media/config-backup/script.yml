@@ -7,17 +7,40 @@ metadata:
     app.kubernetes.io/name: config-backup
 data:
   copy-latest.py: |
+    import json
     import os
     import pathlib
     import shutil
     import sys
     import time
+    import urllib.request
     import zipfile
 
     app = os.environ["APP_NAME"]
     source = pathlib.Path(os.environ["SOURCE_DIR"])
     target = pathlib.Path("/backup") / app
     target.mkdir(parents=True, exist_ok=True)
+    api = os.environ.get("BACKUP_API")
+
+
+    def call(endpoint):
+        request = urllib.request.Request(
+            f"{api}/{endpoint}", data=b'{"data": {}}',
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+
+
+    if api:
+        requested = time.time()
+        call("reset-backup-status")
+        call("create-backup")
+        while {"name": "Zip", "status": "Zipped"} not in json.loads(call("get-backup-status")):
+            if time.time() - requested > 15 * 60:
+                print(f"{app}: the requested archive did not finish in 15 minutes", file=sys.stderr)
+                sys.exit(1)
+            time.sleep(5)
 
     archives = sorted(
         (p for p in source.glob("*.zip") if p.is_file()),
@@ -29,6 +52,9 @@ data:
         sys.exit(1)
 
     newest = archives[-1]
+    if api and newest.stat().st_mtime < requested:
+        print(f"{app}: the requested archive is not in {source}", file=sys.stderr)
+        sys.exit(1)
     if time.time() - newest.stat().st_mtime > 48 * 60 * 60:
         print(f"{app}: newest native archive is over 48 hours old", file=sys.stderr)
         sys.exit(1)
