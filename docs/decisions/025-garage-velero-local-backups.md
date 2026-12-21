@@ -6,7 +6,7 @@ Accepted. Garage's namespace and its role as shared object storage for other ten
 
 ## Context
 
-[ADR-013](013-backup-strategy.md) chose standalone MinIO on an NFS-backed PVC as Velero's local S3-compatible target, for the daily stateful backups (7-day retention) and the weekly full-cluster backups (30-day retention). The weekly offsite backup uses a separate S3 location.
+[ADR-013](013-backup-strategy.md) chose standalone MinIO on an NFS-backed PVC as Velero's local S3-compatible target, for the daily stateful backups (7-day retention) and the weekly full-cluster backups (30-day retention). The offsite backup uses a separate S3 location.
 
 MinIO's community repository states that it is no longer maintained and that the community edition is distributed as source code only, without pre-compiled releases ([README](https://github.com/minio/minio#readme)). The `quay.io/minio/minio` and `quay.io/minio/mc` tags can no longer be pulled from quay.io or Docker Hub, so a MinIO Pod rescheduled onto a node without the image cached cannot start.
 

@@ -75,7 +75,7 @@ flowchart TD
         weeklyRetention["Retention: 30 days"]
     end
 
-    subgraph offsite["Weekly Offsite (Sunday 5:00 AM)"]
+    subgraph offsite["Daily Offsite (5:00 AM)"]
         offsiteTarget["media, monitoring, auth, home-automation,\nargocd, vault, external-secrets"]
         offsiteRetention["Retention: 30 days"]
     end
@@ -88,7 +88,7 @@ flowchart TD
 The daily backup targets the namespaces whose state changes most. The weekly full backup captures everything else on-site. It leaves out `backups` and `garage`, because backing the local object store up into itself is circular, and the restore test's scratch `restore-sandbox`. The offsite backup narrows to what is needed to rebuild from nothing; etcd and Vault snapshots reach S3 through their own jobs.
 
 !!! note "Schedule label naming"
-    Velero prefixes generated backups with the release name, so alert selectors must match `schedule="velero-weekly-offsite"`, not `schedule="weekly-offsite"`.
+    Velero prefixes generated backups with the release name, so alert selectors must match `schedule="velero-daily-offsite"`, not `schedule="daily-offsite"`.
 
 ## etcd Snapshots
 
@@ -130,7 +130,7 @@ The inventory below separates a captured volume from a demonstrated application 
 | `media/seerr-config` | Daily `seerr/db/db.sqlite3` dump and `settings.json` | The restore test starts it nightly, initialized from its restored settings. Media-server login and Recyclarr profiles are separate; Seerr connections resolve profile IDs by name |
 | `media/sonarr-config` | Daily `sonarr/sonarr.db` dump | The restore test starts it nightly, and its API lists every series in the database. Media and integration recovery unverified |
 | `media/tdarr-config` | Daily copy of the latest native archive, with age and CRC checks | The restore test unpacks it nightly into a scratch server, which lists every library. Worker execution and media recovery unverified |
-| `media/config-backups` | NFS staging volume mounted by `config-backup-holder`; daily to Garage and weekly to S3 | The restore test restores it from every daily backup and every weekly offsite copy. It holds only the listed databases and settings files |
+| `media/config-backups` | NFS staging volume mounted by `config-backup-holder`; daily to Garage and to S3 | The restore test restores it from every daily backup, and from the newest offsite copy each week. It holds only the listed databases and settings files |
 | `media/media-data` | Shared media and downloads on NFS; deliberately excluded from Velero volume backups | No independent media copy; NAS redundancy does not replace a backup |
 | `media/recyclarr` | NFS state mounted by the running server, captured by Velero; guide cache refetched at startup; profiles in shared Git configuration | Profile recreation unverified |
 | `media/downloads-gluetun-config` | Live NFS file backup; VPN settings and credentials also come from Git and Vault | Fresh VPN bootstrap unverified |
@@ -141,13 +141,13 @@ The inventory below separates a captured volume from a demonstrated application 
 | `garage/garage-data` | Local Velero object store data and Loki's chunks | Excluded from Velero to avoid recursive copying; recover applications from the independent S3 copies. Logs are not backed up |
 | `garage/garage-meta` | Garage SQLite metadata on `proxmox-lvm`, snapshotted every 6 hours to `garage/garage-snapshots` | Skipped by Velero like other `proxmox-lvm` volumes; losing the volume requires restoring the latest snapshot with the data volume |
 | `home-automation/home-assistant-config` | `proxmox-lvm` `/config` with the recorder database; skipped by Velero like other `proxmox-lvm` volumes | Recovered only from Home Assistant's native encrypted backups; restoring one into Home Assistant unverified |
-| `home-automation/home-assistant-backups` | Home Assistant's native encrypted backups on NFS, mounted by `home-assistant-backup-holder` and captured daily and weekly offsite by Velero | The restore test decrypts the newest backup nightly with the key from Vault and finds Home Assistant's configuration inside. Restoring it into Home Assistant unverified |
+| `home-automation/home-assistant-backups` | Home Assistant's native encrypted backups on NFS, mounted by `home-assistant-backup-holder` and captured daily on site and offsite by Velero | The restore test decrypts the newest backup nightly with the key from Vault and finds Home Assistant's configuration inside. Restoring it into Home Assistant unverified |
 | `monitoring/alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0` and `-1` | `proxmox-lvm` silences and notification log, skipped by Velero | Not backed up. Each replica holds a copy, and losing both loses only silences |
 | `monitoring/kube-prometheus-stack-grafana` | Live NFS volume backup; provisioned dashboards and datasources in Git | SQLite consistency and recovery of non-provisioned settings unverified |
 | `monitoring/prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | `proxmox-lvm` TSDB, skipped by Velero | Historical metrics have no independent backup |
 | `monitoring/storage-loki-0` | `proxmox-lvm` write-ahead log, skipped by Velero; chunks and index in Garage's `loki` bucket | Not backed up. Logs are kept 7 days, and losing the volume loses only logs not yet flushed to Garage |
 | `monitoring/uptime-kuma-data` | Daily SQLite online dump to `uptime-kuma-backups` | The restore test starts it nightly. Production holds no monitors or status pages, so there is nothing further to compare |
-| `monitoring/uptime-kuma-backups` | NFS dump staging volume mounted by its holder | The restore test restores it from every daily backup and every weekly offsite copy |
+| `monitoring/uptime-kuma-backups` | NFS dump staging volume mounted by its holder | The restore test restores it from every daily backup, and from the newest offsite copy each week |
 | `nfs-provisioner/pvc-nfs-provisioner-nfs-subdir-external-provisioner` | Root export mount used by the provisioner | Not a separate copy of child PVC data; reconstruct provisioning from Git |
 | `vault/vault-raft-data` | Daily native online snapshot to S3, independent of Velero and NFS | The restore test restores the newest S3 snapshot into a scratch Vault monthly, unseals it with the production KMS key and reads a canary secret ([details](../infrastructure/restore-test.md#vault)). HCP-independent credential escrow remains open |
 | `vault/data-vault-0` | Retained, unmounted pre-Raft file backend | Old recovery material only; receives no new writes and is not a current rollback |
@@ -156,4 +156,4 @@ Pods without persistent data rely on Git and their external secret sources. Reta
 
 ### Schedule Limits
 
-The SQLite, native and Authentik dumps run daily before the 03:00 UTC local backup. Most application data reaches S3 weekly, at 05:00 UTC on Sunday, so an offsite recovery point can be about seven days old plus the dump-to-upload interval. Vault snapshots upload daily at 01:30 UTC and current objects expire after 30 days. etcd snapshots upload daily and keep seven completed sets. [ADR-041](../decisions/041-recovery-objectives.md) sets the recovery objectives these schedules must meet.
+The SQLite, native and Authentik dumps run daily before the 03:00 UTC local backup. Velero copies them to S3 at 05:00 UTC, so an offsite recovery point is at most a day old plus the dump-to-upload interval. Vault snapshots upload daily at 01:30 UTC and current objects expire after 30 days. etcd snapshots upload daily and keep seven completed sets. [ADR-041](../decisions/041-recovery-objectives.md) sets the recovery objectives these schedules must meet.

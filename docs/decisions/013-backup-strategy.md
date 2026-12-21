@@ -14,7 +14,7 @@ These layers require two separate backup mechanisms. Velero operates at the Kube
 
 Two backup pipelines, both storing data locally on the NAS for fast recovery and offsite in AWS S3 for disaster recovery:
 
-**Velero** handles application-layer backups. It uses the AWS plugin for S3-compatible storage, Kopia for file-system PVC backup, and two storage targets: standalone MinIO on an NFS-backed PVC for local backups, and an S3 bucket (`velero-offsite-homelab`) in us-east-1 for offsite copies. Schedules run daily for stateful namespaces (7-day retention), weekly for broader cluster resources (30-day retention), and weekly offsite (30-day retention). The offsite BSL uses a `velero/` prefix separate from `etcd-snapshots/`.
+**Velero** handles application-layer backups. It uses the AWS plugin for S3-compatible storage, Kopia for file-system PVC backup, and two storage targets: standalone MinIO on an NFS-backed PVC for local backups, and an S3 bucket (`velero-offsite-homelab`) in us-east-1 for offsite copies. Schedules run daily for stateful namespaces (7-day retention), weekly for broader cluster resources (30-day retention), and daily offsite (30-day retention). The offsite BSL uses a `velero/` prefix separate from `etcd-snapshots/`.
 
 **A CronJob** handles etcd snapshots. It runs `etcdctl snapshot save` daily at 02:00 UTC on the control plane node, stores snapshots on an NFS-backed PVC with 7-snapshot retention, and uploads each snapshot to the same S3 bucket under an `etcd-snapshots/` prefix.
 
@@ -36,7 +36,7 @@ Application backup Jobs export configuration from Proxmox disks through SQLite b
 - **Every layer local + offsite**: Both Velero and etcd snapshots land on the NAS (fast restore) and S3 (disaster recovery). Consistent storage strategy across both pipelines.
 - **In-cluster S3 via MinIO**: Provides S3-compatible storage without cloud dependency. Velero's AWS plugin works unmodified against MinIO. An NFS-backed PVC with Retain policy preserves data on an intact NAS, but a rebuild must deliberately reconnect the original backup directory.
 - **Resource + volume data**: Velero backs up Kubernetes manifests and `nfs-client` PVC data via Kopia file-system backup. A volume policy skips the Proxmox disks, whose live databases a file copy cannot capture consistently, so their data is outside this pipeline ([ADR-040](040-proxmox-csi-volumes.md)).
-- **Three Velero schedules**: Daily backups for stateful namespaces catch frequent changes. Weekly full-cluster and offsite backups provide broader coverage with longer retention.
+- **Three Velero schedules**: Daily backups for stateful namespaces catch frequent changes. The weekly full-cluster backup provides broader on-site coverage, and the daily offsite backup keeps a month of copies that survive losing the NAS.
 - **AWS S3 Standard-IA lifecycle**: Objects transition from S3 Standard to Standard-IA after 30 days. Noncurrent versions expire after 90 days, limiting retained object versions and storage costs.
 - **Selective restore**: Velero supports namespace-scoped and resource-scoped restores, allowing targeted recovery without affecting the rest of the cluster.
 - **Reuse existing AWS account**: The account, IAM patterns, and Terraform module already exist for Vault KMS auto-unseal. Adding an S3 bucket and IAM user follows the same pattern.

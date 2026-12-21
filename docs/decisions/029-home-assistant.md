@@ -70,7 +70,7 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
 
 - Use Home Assistant's scheduled native backups, which are consistent and include the database ([backups](https://www.home-assistant.io/common-tasks/general/backups/)). Write them to an `nfs-client` volume mounted at `/config/backups`.
 - Verify encryption is on for every backup location, since it can be turned off per location. Store the key in Vault.
-- Add the namespace to Velero's daily stateful schedule and to the separate weekly offsite schedule, which has its own namespace list ([ADR-013](013-backup-strategy.md), [ADR-025](025-garage-velero-local-backups.md)).
+- Add the namespace to Velero's daily stateful schedule and to the separate offsite schedule, which has its own namespace list ([ADR-013](013-backup-strategy.md), [ADR-025](025-garage-velero-local-backups.md)).
 - Alert on the backup integration's last-successful-backup sensor through the Prometheus export.
 
 ### Network policy and observability

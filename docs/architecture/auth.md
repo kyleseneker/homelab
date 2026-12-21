@@ -89,4 +89,4 @@ An Authentik server, outpost or PostgreSQL outage can make every proxy-protected
 
 An Authentik server or LDAP outpost outage blocks new Jellyfin sign-ins. Jellyfin issues its own session tokens, so devices already signed in keep playing. The local Jellyfin administrator still signs in.
 
-The `auth` namespace is in Velero's daily, weekly full and weekly offsite backups, and Authentik's database also has a daily native dump ([Backups](backups.md#recovery-coverage)).
+The `auth` namespace is in Velero's daily, weekly full and daily offsite backups, and Authentik's database also has a daily native dump ([Backups](backups.md#recovery-coverage)).

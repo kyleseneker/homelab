@@ -9,7 +9,7 @@ Every night a CronJob restores the backup volumes into a throwaway `restore-sand
 | Type | CronJob (`sourceType: git`) |
 | Namespace | `backups`; each run works in `restore-sandbox` |
 | Schedule | `restore-test` at `30 3 * * *` (03:30 UTC daily); `restore-test-offsite` at `30 5 * * 0` (05:30 UTC Sundays); `restore-test-etcd` at `30 2 * * *`; `restore-test-etcd-offsite` at `45 2 * * 0`; `restore-test-vault` at `15 2 1 * *` (02:15 UTC on the 1st) |
-| Source | Latest completed `velero-daily-stateful` backup on Garage nightly; latest completed `velero-weekly-offsite` backup on S3 weekly, which may be 8 days old |
+| Source | Latest completed `velero-daily-stateful` backup on Garage nightly; latest completed `velero-daily-offsite` backup on S3 weekly |
 | Deadline | 2 hours per Velero restore Job, 30 minutes per etcd or Vault Job; one Job at a time per CronJob |
 | Image | `python:3.15-alpine` for the harness and most checkers; the image that wrote a dump for its check (Authentik's `pg_dump`); the application's own image for app checks; `amazon/aws-cli:2.44.5` for offsite downloads |
 | Results | Pushgateway, job `restore_test`, grouped by `target` and `source` |
@@ -133,7 +133,7 @@ The duration is a restore-test duration, not an RTO: it leaves out detection, im
 
 ## Offsite
 
-`restore-test-offsite` runs the same harness against the AWS copy each Sunday, half an hour after `velero-weekly-offsite` starts. Velero reads the offsite location with its own credentials, so the harness needs none, and the holder volumes amount to well under 1 GB a month of AWS egress. It reports as `source="offsite"`. Velero can mark a backup `Completed` even when it skipped volumes it could not read, and the `restored` tier is what catches a backup that holds none of the dumps.
+`restore-test-offsite` runs the same harness against the AWS copy each Sunday, half an hour after that day's `velero-daily-offsite` backup starts. Velero reads the offsite location with its own credentials, so the harness needs none, and the holder volumes amount to well under 1 GB a month of AWS egress. It reports as `source="offsite"`. Velero can mark a backup `Completed` even when it skipped volumes it could not read, and the `restored` tier is what catches a backup that holds none of the dumps.
 
 ## Running by Hand
 

@@ -38,7 +38,7 @@ The offsite bucket also holds the [etcd backup](etcd-backup.md) and the [Vault s
 |----------|------|-------|-----|
 | `daily-stateful` | 03:00 UTC daily | `media`, `monitoring`, `auth`, `home-automation` namespaces to `local` | 7 days |
 | `weekly-full-cluster` | 04:00 UTC Sunday | All except `kube-system`, `kube-public`, `nfs-provisioner`, `backups`, `garage` and `restore-sandbox`, to `local` | 30 days |
-| `weekly-offsite` | 05:00 UTC Sunday | `media`, `monitoring`, `auth`, `home-automation`, `argocd`, `vault`, `external-secrets` to `offsite` | 30 days |
+| `daily-offsite` | 05:00 UTC daily | `media`, `monitoring`, `auth`, `home-automation`, `argocd`, `vault`, `external-secrets` to `offsite` | 30 days |
 
 ### Resources
 

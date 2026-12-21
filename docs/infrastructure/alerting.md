@@ -118,7 +118,7 @@ Metrics come from the [NUT Exporter](nut-exporter.md).
 | `VeleroBackupPartialFailure` | warning | -- | A Velero backup partially failed in the last 24h |
 | `VeleroBackupMissing` | warning | 1h | `velero-daily-stateful` has no successful backup in 25h |
 | `VeleroWeeklyBackupMissing` | warning | 1h | `velero-weekly-full-cluster` has no successful backup in 8 days |
-| `VeleroOffsiteBackupMissing` | critical | 1h | `velero-weekly-offsite` has no successful backup in 8 days |
+| `VeleroOffsiteBackupMissing` | warning | 1h | `velero-daily-offsite` has no successful backup in 25h |
 | `VeleroOffsiteBSLUnavailable` | critical | 15m | The `offsite` backup location is unavailable |
 | `VeleroLocalBSLUnavailable` | warning | 15m | The `local` Garage backup location is unavailable |
 | `VeleroMetricsAbsent` | critical | 15m | Prometheus scrapes no Velero target |

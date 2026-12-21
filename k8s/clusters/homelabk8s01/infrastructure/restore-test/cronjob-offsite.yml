@@ -42,9 +42,9 @@ spec:
                 - name: SOURCE
                   value: offsite
                 - name: SCHEDULE
-                  value: velero-weekly-offsite
+                  value: velero-daily-offsite
                 - name: MAX_BACKUP_AGE_SECONDS
-                  value: "691200"
+                  value: "100800"
                 - name: PUSHGATEWAY_URL
                   value: http://pushgateway-prometheus-pushgateway.monitoring.svc:9091
                 - name: CHECK_IMAGE

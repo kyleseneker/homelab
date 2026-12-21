@@ -83,9 +83,9 @@ schedules:
         name: velero-volume-policy
       ttl: 720h0m0s
       storageLocation: local
-  weekly-offsite:
+  daily-offsite:
     disabled: false
-    schedule: 0 5 * * 0
+    schedule: 0 5 * * *
     template:
       includedNamespaces:
         - media

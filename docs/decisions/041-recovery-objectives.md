@@ -75,7 +75,7 @@ Tier 3 has no objective. Its loss is accepted, and Git, the applications and re-
 
 ## Consequences
 
-- The weekly offsite Velero schedule becomes daily, S3 holds more restore points, and the offsite freshness alert moves from eight days to one missed day.
+- The offsite Velero schedule runs daily, so S3 holds a month of daily restore points, and its freshness alert fires after one missed day.
 - Home Assistant's automatic backups and Tdarr's archive move ahead of the dump window.
 - Bazarr's `config.yaml` joins its dump, since its settings are tier 2.
 - A host or site loss loses metrics history, logs and silences. A lost media library comes back only by re-downloading it.

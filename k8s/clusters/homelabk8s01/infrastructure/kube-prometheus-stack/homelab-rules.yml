@@ -213,17 +213,17 @@ spec:
 
         - alert: VeleroOffsiteBackupMissing
           expr: |
-            (time() - velero_backup_last_successful_timestamp{schedule="velero-weekly-offsite"} > 8 * 24 * 3600)
+            (time() - velero_backup_last_successful_timestamp{schedule="velero-daily-offsite"} > 25 * 3600)
             or (
-              absent(velero_backup_last_successful_timestamp{schedule="velero-weekly-offsite"})
-              and on() (time() - max(process_start_time_seconds{job="velero"}) > 8 * 24 * 3600)
+              absent(velero_backup_last_successful_timestamp{schedule="velero-daily-offsite"})
+              and on() (time() - max(process_start_time_seconds{job="velero"}) > 25 * 3600)
             )
           for: 1h
           labels:
-            severity: critical
+            severity: warning
           annotations:
-            summary: "No successful offsite backup in over 8 days"
-            description: "The velero-weekly-offsite schedule has not completed a successful backup in over 8 days, or has never reported one. Offsite data protection is degraded."
+            summary: "No successful offsite backup"
+            description: "The velero-daily-offsite schedule has not completed a successful backup in over 25 hours, or has never reported one. A site loss would now lose more than a day of data."
 
         - alert: VeleroWeeklyBackupMissing
           expr: |

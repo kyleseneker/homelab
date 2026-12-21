@@ -390,7 +390,7 @@ class Schedules(unittest.TestCase):
         nightly, offsite = self.cronjob('cronjob.yml'), self.cronjob('cronjob-offsite.yml')
         self.assertEqual(offsite['spec']['schedule'], '30 5 * * 0')
         self.assertEqual({k: v for k, v in self.env(offsite).items() if self.env(nightly)[k] != v},
-                         {'SOURCE': 'offsite', 'SCHEDULE': 'velero-weekly-offsite', 'MAX_BACKUP_AGE_SECONDS': '691200'})
+                         {'SOURCE': 'offsite', 'SCHEDULE': 'velero-daily-offsite'})
         for cronjob in (nightly, offsite):
             cronjob['metadata']['name'] = cronjob['spec']['schedule'] = None
             cronjob['spec']['jobTemplate']['spec']['template']['spec']['containers'][0]['env'] = None
