@@ -9,6 +9,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = ('control-plane', 'rebuild', 'upgrade')
+TIERS = ('1', '2')
 PHASE = re.compile(r'[a-z][a-z0-9-]*')
 FORWARDING = re.compile(r'Forwarding from 127\.0\.0\.1:(\d+) ')
 
@@ -26,12 +27,23 @@ def parse_phase(text):
     return name, value
 
 
-def metrics(started, finished, passed, phases):
+def parse_tier(text):
+    tier, sep, when = text.partition('=')
+    if not sep or tier not in TIERS:
+        raise argparse.ArgumentTypeError(f'expected 1=time or 2=time, got {text!r}')
+    try:
+        return tier, datetime.fromisoformat(when).timestamp()
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'expected an ISO 8601 time in {text!r}') from None
+
+
+def metrics(started, finished, passed, phases, tiers=()):
     lines = [
         f'recovery_drill_last_attempt_timestamp_seconds {finished:.0f}',
         f'recovery_drill_duration_seconds {finished - started:.0f}',
     ]
     lines += [f'recovery_drill_phase_duration_seconds{{phase="{name}"}} {seconds:.0f}' for name, seconds in phases]
+    lines += [f'recovery_drill_tier_recovery_seconds{{tier="{tier}"}} {when - started:.0f}' for tier, when in tiers]
     if passed:
         lines.append(f'recovery_drill_last_success_timestamp_seconds {finished:.0f}')
     return '\n'.join(lines) + '\n'
@@ -68,6 +80,8 @@ def main(argv=None):
     parser.add_argument('--started', type=datetime.fromisoformat, required=True, help='ISO 8601 time')
     parser.add_argument('--finished', type=datetime.fromisoformat, required=True, help='ISO 8601 time')
     parser.add_argument('--phase', type=parse_phase, action='append', default=[], metavar='NAME=SECONDS')
+    parser.add_argument('--tier', type=parse_tier, action='append', default=[], metavar='TIER=TIME',
+                        help='ISO 8601 time the tier served again (ADR-041)')
     parser.add_argument('--pushgateway', help='Pushgateway URL; default: a port-forward with the homelab kubeconfig')
     args = parser.parse_args(argv)
     started, finished = args.started.timestamp(), args.finished.timestamp()
@@ -76,7 +90,12 @@ def main(argv=None):
     names = [name for name, _ in args.phase]
     if len(names) != len(set(names)):
         parser.error('each phase may be given once')
-    body = metrics(started, finished, args.passed, args.phase)
+    tiers = [tier for tier, _ in args.tier]
+    if len(tiers) != len(set(tiers)):
+        parser.error('each tier may be given once')
+    if any(not started <= when <= finished for _, when in args.tier):
+        parser.error('each tier must recover between --started and --finished')
+    body = metrics(started, finished, args.passed, args.phase, args.tier)
     if args.pushgateway:
         push(args.pushgateway, args.drill, body)
     else:

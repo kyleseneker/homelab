@@ -26,6 +26,17 @@ class MetricsTest(unittest.TestCase):
     def test_a_failure_leaves_the_last_success_alone(self):
         self.assertNotIn('last_success', MODULE.metrics(1000, 1600, False, []))
 
+    def test_tiers_are_reported_from_the_drill_start(self):
+        body = MODULE.metrics(1000, 9000, True, [], [('1', 4600.0), ('2', 8000.0)])
+        self.assertIn('recovery_drill_tier_recovery_seconds{tier="1"} 3600\n', body)
+        self.assertIn('recovery_drill_tier_recovery_seconds{tier="2"} 7000\n', body)
+
+    def test_tiers_must_be_known_and_timed(self):
+        self.assertEqual('1', MODULE.parse_tier('1=2026-12-20T15:30:00+00:00')[0])
+        for text in ('3=2026-12-20T15:30:00+00:00', '1=soon', '1', 'tier1=2026-12-20T15:30:00+00:00'):
+            with self.subTest(text=text), self.assertRaises(argparse.ArgumentTypeError):
+                MODULE.parse_tier(text)
+
     def test_phases_must_be_named_durations(self):
         self.assertEqual(('recovery-set', 13.0), MODULE.parse_phase('recovery-set=13'))
         for text in ('machine', 'Machine=1', 'machine=soon', 'machine=-1', '=5', 'a"b=1'):
@@ -58,6 +69,8 @@ class MainTest(unittest.TestCase):
                      ARGS + ['--passed', '--failed'],
                      ['rebuild', '--passed', '--started', '2026-12-05T20:00:00', '--finished', '2026-12-05T19:00:00'],
                      ARGS + ['--passed', '--phase', 'etcd=1'],
+                     ARGS + ['--passed', '--tier', '1=2026-12-05T19:40:00-06:00', '--tier', '1=2026-12-05T19:41:00-06:00'],
+                     ARGS + ['--passed', '--tier', '2=2026-12-05T20:00:00-06:00'],
                      ['soak', '--passed', '--started', '2026-12-05T19:00:00', '--finished', '2026-12-05T20:00:00']):
             with self.subTest(argv=argv), self.assertRaises(SystemExit), \
                     contextlib.redirect_stderr(io.StringIO()):

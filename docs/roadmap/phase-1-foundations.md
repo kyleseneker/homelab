@@ -29,7 +29,7 @@ UPS/NUT, Garage + offsite S3, etcd snapshots, local SQLite-to-NFS backup bridges
 
 Run checks that need a separate cluster in a [recovery drill](../runbooks/recovery-drills.md).
 
-- [ ] Meet [ADR-041](../decisions/041-recovery-objectives.md)'s recovery objectives: Home Assistant's automatic backups ahead of Velero's daily copies, and tier 1 and tier 2 recovery times in rebuild drill evidence
+- [ ] Meet [ADR-041](../decisions/041-recovery-objectives.md)'s recovery objectives: Home Assistant's automatic backups ahead of Velero's daily copies
 - [ ] Recover production tracker definitions/credentials, download-client/notification connections and Vault/ESO bootstrap; validate Bazarr's numeric profile ID and verify production authentication
 - [ ] Rebuild Gluetun/VPN access and verify download-payload recovery before resuming qBittorrent transfers
 - [ ] Exercise the restored Tdarr flows on a copied media fixture, including library-specific replacement/deletion behavior

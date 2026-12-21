@@ -76,7 +76,14 @@ The site machine stands in for what production reaches outside the cluster, at p
     - Step 5 downloads the snapshot with `AWS_SHARED_CREDENTIALS_FILE=.lab/recovery-credentials/drill-reader.credentials`.
 3. Apply [ADR-034](../decisions/034-restore-testing.md)'s checks to the backups the drill recovered from with `kubectl -n backups create job --from=cronjob/restore-test-offsite drill-check`. The result goes to the drill's own Pushgateway.
 4. Restore Authentik and one media application in place, as step 7 of the procedure describes.
-5. The drill passes when Vault reports its original cluster ID unsealed, the check job passes, the in-place restore works, and every Application is Synced and Healthy apart from what needs a path the fence withholds: certificate renewal, Slack, the heartbeat, the VPN, Recyclarr's guide sync and the UniFi, UPS and NAS exporters. A drill that found a wrong step passes only once the runbook is fixed. Push the result with `scripts/drill-report.py rebuild` and a phase for each step.
+5. The drill passes when Vault reports its original cluster ID unsealed, the check job passes, the in-place restore works, and every Application is Synced and Healthy apart from what needs a path the fence withholds: certificate renewal, Slack, the heartbeat, the VPN, Recyclarr's guide sync and the UniFi, UPS and NAS exporters. Tier 1 must serve again within 4 hours of the start and tier 2 within a day, the site-loss objectives of [ADR-041](../decisions/041-recovery-objectives.md). Tier 1 is back when Vault is unsealed and Authentik runs on its restored database, and tier 2 when the check job and the in-place application restore have both passed. A drill that found a wrong step passes only once the runbook is fixed. Push the result with a phase for each step and the time each tier came back:
+
+    ```bash
+    python3 scripts/drill-report.py rebuild --passed \
+      --started <first command> --finished <last check> \
+      --phase machine=<s> ... --tier 1=<time> --tier 2=<time>
+    ```
+
 6. `make drill-down`, delete `.lab/recovery-credentials` and the Vault snapshot, expire the silence and check every firing alert.
 
 ## Last Passed
