@@ -119,7 +119,7 @@ A `Completed` backup is not a restore test. Velero completes a backup even when 
 
 ## Recovery Coverage
 
-The inventory below separates a captured volume from a demonstrated application recovery. Git recreates deployments and declared configuration, and Vault and ESO supply referenced credentials. Neither replaces runtime data missing from the backup. The local object store (Garage) and the NFS provisioner's root export are deliberately outside the offsite schedule.
+The inventory below separates a captured volume from a demonstrated application recovery. Git recreates deployments and declared configuration, and Vault and ESO supply referenced credentials. Neither replaces runtime data missing from the backup. [ADR-041](../decisions/041-recovery-objectives.md) assigns each kind of data a tier and recovery objectives. The local object store (Garage) and the NFS provisioner's root export are deliberately outside the offsite schedule.
 
 | Namespace / PVC | Data and recovery mechanism | Remaining limitation |
 |-----------------|-----------------------------|----------------------|
@@ -156,4 +156,4 @@ Pods without persistent data rely on Git and their external secret sources. Reta
 
 ### Schedule Limits
 
-The SQLite, native and Authentik dumps run daily before the 03:00 UTC local backup. Most application data reaches S3 weekly, at 05:00 UTC on Sunday, so an offsite recovery point can be about seven days old plus the dump-to-upload interval. Vault snapshots upload daily at 01:30 UTC and current objects expire after 30 days. etcd snapshots upload daily and keep seven completed sets. These are implementation limits, not agreed data-loss or recovery-time targets.
+The SQLite, native and Authentik dumps run daily before the 03:00 UTC local backup. Most application data reaches S3 weekly, at 05:00 UTC on Sunday, so an offsite recovery point can be about seven days old plus the dump-to-upload interval. Vault snapshots upload daily at 01:30 UTC and current objects expire after 30 days. etcd snapshots upload daily and keep seven completed sets. [ADR-041](../decisions/041-recovery-objectives.md) sets the recovery objectives these schedules must meet.

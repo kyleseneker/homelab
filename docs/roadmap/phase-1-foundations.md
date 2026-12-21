@@ -29,8 +29,7 @@ UPS/NUT, Garage + offsite S3, etcd snapshots, local SQLite-to-NFS backup bridges
 
 Run checks that need a separate cluster in a [recovery drill](../runbooks/recovery-drills.md).
 
-- [ ] Set acceptable data-loss and recovery-time targets for the [inventoried data](../architecture/backups.md#recovery-coverage); close the documented non-database and unprotected-volume gaps
-- [ ] Compare daily local dumps and weekly offsite schedules with those targets; adjust the schedule where needed
+- [ ] Meet [ADR-041](../decisions/041-recovery-objectives.md)'s recovery objectives: daily offsite copies, Home Assistant's and Tdarr's archives ahead of the dump window, Bazarr's `config.yaml` in its dump, and tier 1 and tier 2 recovery times in rebuild drill evidence
 - [ ] Recover production tracker definitions/credentials, download-client/notification connections and Vault/ESO bootstrap; validate Bazarr's numeric profile ID and verify production authentication
 - [ ] Rebuild Gluetun/VPN access and verify download-payload recovery before resuming qBittorrent transfers
 - [ ] Exercise the restored Tdarr flows on a copied media fixture, including library-specific replacement/deletion behavior
