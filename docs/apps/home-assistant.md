@@ -33,7 +33,7 @@ Velero's schedules include the namespace and copy only the backups volume. `home
 
 Native backups are UI state under **Settings** > **System** > **Backups**:
 
-- **Automatic backups**: daily, keeping 7, including history.
+- **Automatic backups**: daily at 8:00 PM, keeping 7, including history. That is before Velero's daily copies, so the copy Velero takes is about an hour old ([ADR-041](../decisions/041-recovery-objectives.md)).
 - **Locations**: this system only, which writes to `/config/backups`. Encryption is set per location. Keep it on.
 - **Encryption key**: store it in Vault before relying on a backup, since a restore needs it. With `VAULT_TOKEN` exported, the helper prompts for it:
 

@@ -48,7 +48,7 @@ The app check runs in one pod, with the application and a checker container that
 | `tdarr` | `media/config-backups` | `tdarr/latest.zip` | ZIP CRCs; `DB2/SQL/database.db` present and sound | 26 h | `/api/v2/cruddb` lists as many libraries as `librarysettingsjsondb` holds |
 | `uptime-kuma` | `monitoring/uptime-kuma-backups` | `kuma.db` | SQLite | 26 h | Starts and serves `/api/entry-page`; no data probe |
 | `authentik` | `auth/authentik-backups` | `authentik.dump` | `pg_restore --list`, then a full read, with the image that wrote it | 26 h, from `completed-at` | Restore into a scratch Postgres running production's image; users, groups, applications and flows have rows |
-| `home-assistant` | `home-automation/home-assistant-backups` | newest `*.tar` | Every member reads; `backup.json` says the backup is encrypted; every payload decrypts with the backup key from Vault, and Home Assistant's holds `.storage/core.config_entries` | 40 h, from `backup.json` | -- |
+| `home-assistant` | `home-automation/home-assistant-backups` | newest `*.tar` | Every member reads; `backup.json` says the backup is encrypted; every payload decrypts with the backup key from Vault, and Home Assistant's holds `.storage/core.config_entries` | 26 h, from `backup.json` | -- |
 
 A SQLite check passes when `integrity_check` is `ok`, the database holds rows and every required table has rows. Foreign-key violations are reported for every database but fail only Sonarr, whose schema is known to have none. A dump's age comes from its modification time, which Velero's restore keeps, unless the target names a timestamp. Checkers run as the user of the holder that mounts the volume.
 

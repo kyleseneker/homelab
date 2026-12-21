@@ -91,7 +91,7 @@ TARGETS = [
            database={"server_from": {"namespace": "auth", "statefulset": "authentik-postgresql"},
                      "tables": ["authentik_core_user", "authentik_core_group", "authentik_core_application",
                                 "authentik_flows_flow"]}),
-    target("home-assistant", "home-automation", "home-assistant-backups", "hatar", "", max_dump_age=40 * HOUR,
+    target("home-assistant", "home-automation", "home-assistant-backups", "hatar", "",
            image_from={"namespace": "home-automation", "deployment": "home-assistant", "container": "main"},
            key={"secret": "restore-test-home-assistant", "key": "backup-encryption-key"}),
 ]
