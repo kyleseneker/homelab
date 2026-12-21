@@ -11,6 +11,8 @@ controllers:
         envFrom:
           - configMapRef:
               name: media-env
+          - secretRef:
+              name: bazarr-env
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:

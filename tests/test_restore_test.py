@@ -142,7 +142,7 @@ class Pods(unittest.TestCase):
         self.assertEqual(app['resources']['limits'], {'cpu': '500m', 'memory': '1Gi'})
         self.assertEqual(json.loads(copy['command'][-1]),
                          {'source': '/backup/tdarr/latest.zip', 'extract_to': '/app/server/Tdarr',
-                          'mount': '/app/server', 'files': {}})
+                          'mount': '/app/server'})
 
     def test_an_archive_is_unpacked_into_the_app_and_unsafe_members_are_refused(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -176,14 +176,12 @@ class Pods(unittest.TestCase):
             (source / 'settings.json').write_text('{}')
             mount.mkdir()
             mount.chmod(0o770)
-            spec = {'source': str(source), 'mount': str(mount),
-                    'files': {str(mount / 'config/config.yaml'): 'auth:\n  apikey: key\n'}}
+            spec = {'source': str(source), 'mount': str(mount)}
             subprocess.run([sys.executable, '-c', harness.COPY, json.dumps(spec)], check=True)
             self.assertEqual((mount / 'db/app.db').read_bytes(), b'data')
             self.assertEqual((mount / 'settings.json').read_text(), '{}')
             self.assertEqual(mount.stat().st_mode & 0o777, 0o770)
             self.assertEqual((mount / 'db/app.db').stat().st_mode & 0o777, 0o666)
-            self.assertEqual((mount / 'config/config.yaml').read_text(), 'auth:\n  apikey: key\n')
             self.assertEqual((mount / 'db').stat().st_mode & 0o777, 0o777)
 
     def test_pvr_apps_take_their_key_from_the_environment(self):
@@ -211,10 +209,10 @@ class Pods(unittest.TestCase):
         self.assertIn({'name': 'STARTUP_TIMEOUT', 'value': '900'}, check['env'])
         self.assertEqual(TARGETS['sonarr']['app']['startup_timeout'], 600)
 
-    def test_bazarr_gets_its_throwaway_key_through_a_seeded_config(self):
+    def test_bazarr_takes_its_throwaway_key_from_the_environment_as_in_production(self):
         pod = harness.app_pod(TARGETS['bazarr'], DEPLOYMENT, 'image', (977, 988), 'k3y', 'A')
-        spec = json.loads(pod['spec']['initContainers'][0]['command'][-1])
-        self.assertEqual(spec['files'], {'/config/config/config.yaml': 'auth:\n  apikey: k3y\n'})
+        app = next(c for c in pod['spec']['containers'] if c['name'] == 'app')
+        self.assertIn({'name': 'DYNACONF_AUTH__APIKEY', 'value': 'k3y'}, app['env'])
         check = next(c for c in pod['spec']['containers'] if c['name'] == 'check')
         self.assertIn({'name': 'API_KEY', 'value': 'k3y'}, check['env'])
 

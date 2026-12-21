@@ -77,7 +77,7 @@ Tier 3 has no objective. Its loss is accepted, and Git, the applications and re-
 
 - The offsite Velero schedule runs daily, so S3 holds a month of daily restore points, and its freshness alert fires after one missed day.
 - Home Assistant's automatic backups and Tdarr's archive move ahead of the dump window.
-- Bazarr's `config.yaml` joins its dump, since its settings are tier 2.
+- Bazarr takes its API key from Vault, as Sonarr, Radarr and Prowlarr do, so Git and Vault rebuild its `config.yaml` without a backup.
 - A host or site loss loses metrics history, logs and silences. A lost media library comes back only by re-downloading it.
 - Rebuild drill evidence records tier 1 and tier 2 recovery times as well as the total.
 - Until recovery credentials are held outside the homelab and HCP, the host-loss and site-loss objectives hold only while HCP Terraform is available.

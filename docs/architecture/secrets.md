@@ -56,7 +56,7 @@ All secrets live under the `homelab` KV v2 mount, organized by layer. The Extern
 | `infrastructure/velero-offsite` | `velero-offsite-credentials`; `vault-snapshot-offsite` | `backups`; `vault` |
 | `apps/home-assistant` | `home-assistant-prometheus`; `restore-test-home-assistant` | `home-automation`; `restore-sandbox` |
 | `apps/jellyfin` | `jellyfin-credentials`, `homepage-secrets` | `media` |
-| `apps/media` | `media-api-keys`, `sonarr-env`, `radarr-env`, `prowlarr-env`, `exportarr-secrets`, `recyclarr-secrets`, `unpackerr-secrets`, `homepage-secrets` | `media` |
+| `apps/media` | `media-api-keys`, `sonarr-env`, `radarr-env`, `prowlarr-env`, `bazarr-env`, `exportarr-secrets`, `recyclarr-secrets`, `unpackerr-secrets`, `homepage-secrets` | `media` |
 | `apps/opensubtitles` | `opensubtitles-credentials` | `media` |
 | `apps/qbittorrent` | `qbittorrent-credentials` | `media` |
 | `apps/seerr` | `seerr-api-key`, `homepage-secrets` | `media` |

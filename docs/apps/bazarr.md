@@ -31,6 +31,7 @@ Bazarr downloads subtitles for the media Sonarr and Radarr manage. It watches th
 ## Key Configuration
 
 - Environment variables from ConfigMap `media-env` (TZ, PUID, PGID).
+- `DYNACONF_AUTH__APIKEY` comes from the `bazarr-env` Secret (Vault `apps/media`, `bazarr-api-key`) and overrides the key in `config.yaml`.
 - `SONARR_HTTP_TIMEOUT` and `RADARR_HTTP_TIMEOUT` are 300 seconds.
 - Liveness, readiness and startup probes are enabled. The startup probe allows 30 failures at 5-second intervals.
 - The shared `media-data` volume is mounted at `/data`, so Bazarr can read media files and write subtitles next to them. Velero skips it.

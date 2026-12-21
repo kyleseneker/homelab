@@ -34,10 +34,10 @@ CANARY = {
 }
 
 
-def app(workload, port, mount, status, probe=None, kind="deployments", api_key_env=None, files=None,
+def app(workload, port, mount, status, probe=None, kind="deployments", api_key_env=None,
         scratch=(), startup_timeout=600, env=None, extract_to=None):
     return {"workload": workload, "kind": kind, "port": port, "mount": mount, "status": status,
-            "probe": probe, "api_key_env": api_key_env, "files": files or {},
+            "probe": probe, "api_key_env": api_key_env,
             "scratch": list(scratch), "startup_timeout": startup_timeout, "env": env or {},
             "extract_to": extract_to}
 
@@ -69,7 +69,7 @@ TARGETS = [
            report=["table_shows", "table_movies"],
            app=app("bazarr", 6767, "/config", "/api/system/status",
                    {"path": "/api/series", "count_table": "table_shows"},
-                   files={"/config/config/config.yaml": "auth:\n  apikey: {key}\n"}, startup_timeout=900)),
+                   api_key_env="DYNACONF_AUTH__APIKEY", startup_timeout=900)),
     target("jellyfin", "media", "config-backups", "sqlite", "jellyfin/data/data/jellyfin.db",
            app=app("jellyfin", 8096, "/config", "/System/Info/Public",
                    {"path": "/System/Info/Public", "field": "StartupWizardCompleted", "equals": True})),
@@ -209,10 +209,6 @@ else:
         os.makedirs(folder, exist_ok=True)
         for name in files:
             shutil.copyfile(os.path.join(root, name), os.path.join(folder, name))
-for path, content in spec["files"].items():
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as handle:
-        handle.write(content)
 for root, directories, files in os.walk(spec["mount"]):
     for name in files:
         os.chmod(os.path.join(root, name), 0o666)
@@ -276,7 +272,7 @@ def app_pod(target, workload, image, user, key, script, values=None):
         spec = {"source": "/backup/" + target["path"], "extract_to": app["extract_to"]}
     else:
         spec = {"source": dump_root(target)}
-    spec.update(mount=app["mount"], files={path: content.format(key=key) for path, content in app["files"].items()})
+    spec["mount"] = app["mount"]
     limits = live.get("resources", {}).get("limits", SMALL["limits"])
     config_mount = {"name": "config", "mountPath": app["mount"]}
     copy = helper("copy", user, image, ["python3", "-c", COPY, json.dumps(spec)], [BACKUP_MOUNT, config_mount])
@@ -293,7 +289,7 @@ def app_pod(target, workload, image, user, key, script, values=None):
     probe = {name: resolve(value, values or {}) for name, value in app["probe"].items()} if app["probe"] else None
     check_spec = {"port": app["port"], "status": app["status"], "probe": probe}
     env = [{"name": "STARTUP_TIMEOUT", "value": str(app["startup_timeout"])}]
-    if app["api_key_env"] or app["files"]:
+    if app["api_key_env"]:
         env.append({"name": "API_KEY", "value": key})
     check = helper("check", user, image, ["python3", "-c", script, json.dumps(check_spec)], [], env)
     pod = backup_pod(f"app-{target['name']}", target, [application, check], init=[copy],

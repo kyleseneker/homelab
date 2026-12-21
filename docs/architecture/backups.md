@@ -123,7 +123,7 @@ The inventory below separates a captured volume from a demonstrated application 
 
 | Namespace / PVC | Data and recovery mechanism | Remaining limitation |
 |-----------------|-----------------------------|----------------------|
-| `media/bazarr-config` | Daily SQLite dump at `bazarr/db/bazarr.db` in the holder volume | The [restore test](../infrastructure/restore-test.md) starts it nightly on production's image, and its API lists every show in the database. `config.yaml` is not captured |
+| `media/bazarr-config` | Daily SQLite dump at `bazarr/db/bazarr.db` in the holder volume | The [restore test](../infrastructure/restore-test.md) starts it nightly on production's image, and its API lists every show in the database. `config.yaml` is not captured; its [Arrchitect resource](../apps/arrchitect.md) declares the settings and its API key comes from Vault |
 | `media/jellyfin-config` | Daily SQLite dump at `jellyfin/data/data/jellyfin.db`, plus settings, library definitions, plugins and scheduled tasks | The restore test starts it nightly with its setup already complete. Artwork and metadata are not captured; a library scan fetches them again |
 | `media/prowlarr-config` | Daily `prowlarr/prowlarr.db` dump; declared settings in Git | The restore test starts it nightly, and its API lists every configured application. Indexer definitions download at startup; real tracker credentials unverified |
 | `media/radarr-config` | Daily `radarr/radarr.db` dump | The restore test starts it nightly, and its API lists every movie in the database. Profile recreation by Recyclarr unverified |
