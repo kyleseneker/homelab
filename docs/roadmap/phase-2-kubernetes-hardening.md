@@ -21,7 +21,6 @@ The next step is 1.35 → 1.36, which Cilium 1.20 already supports. Production's
 - [ ] Replace blanket namespace exceptions incrementally where workloads actually conform; do not enable enforcement by breaking essential controllers.
 - [ ] Inventory provisioning API-token permissions, endpoint TLS trust and floating tool/runtime versions; reduce broad credentials and replace trust bypasses with configured CA trust.
 - [ ] Verify Secret rotation updates dependent workloads, including reloads or restarts where required.
-- [ ] Prove Secret encryption in a rebuild ([ADR-036](../decisions/036-etcd-secret-encryption.md)). The first rebuild drill passes `kubeadm init` with encryption enabled.
 - [ ] Evaluate an image registry allowlist after enumerating the current image sources. A permitted registry is not proof of trustworthy provenance.
 
 ## 2.3 Budget resources and maintenance

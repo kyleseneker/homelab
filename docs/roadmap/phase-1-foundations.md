@@ -4,7 +4,7 @@
 
 **Goal:** Protect against the failures that would cause unrecoverable data loss or hardware damage.
 
-UPS/NUT, Garage + offsite S3, etcd snapshots, local SQLite-to-NFS backup bridges and scheduled restore tests are implemented. NAS drive redundancy, the UPS network card, the rebuild drill and the remaining recovery checks are open.
+UPS/NUT, Garage + offsite S3, etcd snapshots, local SQLite-to-NFS backup bridges and scheduled restore tests are implemented. NAS drive redundancy, the UPS network card and the remaining recovery checks are open.
 
 **Addresses:** P1, P2, P7, K5, K16, K33, and K41 in the [assessment](assessment.md).
 
@@ -43,7 +43,6 @@ Run checks that need a separate cluster in a [recovery drill](../runbooks/recove
 
 [Recovery drills](../runbooks/recovery-drills.md) build disposable machines behind the [drill fence](../infrastructure/drill-fence.md) ([ADR-037](../decisions/037-disposable-recovery-drills.md)).
 
-- [ ] Run the rebuild drill (Vault and Velero from the offsite copies, the [ADR-034](../decisions/034-restore-testing.md) checks, one in-place application restore by the runbook)
 - [ ] Repeat the drills quarterly and after Kubernetes minor upgrades, major etcd, Cilium, Velero or Argo CD upgrades, and backup-format or storage changes
 - [ ] Test UPS monitoring stability and orderly shutdown; record the result
 
@@ -68,5 +67,4 @@ Run checks that need a separate cluster in a [recovery drill](../runbooks/recove
 
 - [ ] NAS running a mirrored drive pool
 - [ ] Independent etcd recovery and an application restore using externally held credentials demonstrated
-- [ ] Offsite recovery demonstrated with the original NAS unavailable
 - [ ] UPS shutdown verified

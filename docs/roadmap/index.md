@@ -8,9 +8,7 @@ See the [hardware inventory](../reference/hardware.md), [network infrastructure]
 
 **Upgrade Kubernetes to a supported release.** Production runs 1.35.10, which reaches end of life on 2027-02-28. The next step, 1.35 to 1.36, waits for Kyverno 1.20.1. Rehearse each minor on an upgrade drill built at production's version before production takes it. Verify the destination image and a fresh node join before completing the migration. Follow [Phase 2.1](phase-2-kubernetes-hardening.md#21-upgrade-the-unsupported-platform).
 
-**Run the rebuild drill.** It rebuilds the cluster from production's definition and restores from the offsite copies alone. Follow [Phase 1.3](phase-1-foundations.md#13-run-recovery-drills-and-test-ups-shutdown).
-
-Continue the remaining [recovery checks](phase-1-foundations.md#12-verify-recovery) alongside both.
+Continue the remaining [recovery checks](phase-1-foundations.md#12-verify-recovery) alongside it.
 
 **Hardware is a separate workstream.** The [NAS mirror](phase-1-foundations.md#11-add-nas-drive-redundancy), [UPS network card](phase-1-foundations.md#14-add-a-ups-network-card), [10G links](phase-3-network.md#31-enable-10g-networking), [second MS-01](phase-4-compute-and-storage.md#41-add-a-second-compute-host) and [drill storage disk](phase-4-compute-and-storage.md#45-give-drills-their-own-volume-storage) remain planned purchases. None blocks the software work above. Keep their design and migration tasks in their respective phases and pick them up when the hardware is available.
 
@@ -20,7 +18,7 @@ The roadmap contains remaining work. Remove completed tasks; keep enduring opera
 
 | Phase | Focus | Status |
 |---|---|---|
-| [1 — Foundations](phase-1-foundations.md) | UPS, NAS drive redundancy, recovery checks and recovery drills | In progress; backups and restore tests implemented; mirror, rebuild drill and recovery checks remain |
+| [1 — Foundations](phase-1-foundations.md) | UPS, NAS drive redundancy, recovery checks and recovery drills | In progress; backups and restore tests implemented; mirror and recovery checks remain |
 | [2 — Kubernetes Hardening](phase-2-kubernetes-hardening.md) | Supported upgrades, policy coverage, quotas, alert checks and object storage usage | In progress; enforcement and alerting implemented |
 | [3 — Network](phase-3-network.md) | 10G switch and DAC links, IoT device move, remote-access checks, cluster address ranges and external access | In progress; remote access, the IoT VLAN and internal DNS implemented, device move and 10G upgrade planned |
 | [4 — Compute & Storage](phase-4-compute-and-storage.md) | Second MS-01, three control planes, Vault Raft, NAS expansion and drill storage | Planned |
