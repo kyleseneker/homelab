@@ -3,7 +3,7 @@ namespace: media
 sourceType: helm
 chartRepo: ghcr.io/recyclarr/charts
 chartName: recyclarr
-chartVersion: "9.1.0"
+chartVersion: "9.2.0"
 createNamespace: false
 hasResources: true
 syncOptions:
