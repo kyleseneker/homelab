@@ -2,11 +2,25 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none
 
-for ups in $(upsc -l 2>/dev/null); do
-  case "$(upsc "$ups" ups.status 2>/dev/null)" in
-    *OB*) echo "UPS $ups is on battery; skipping this window."; exit 1 ;;
-  esac
-done
+require_utility_power() {
+  local attempt upses ups status
+  for attempt in {1..12}; do
+    [ "$attempt" -eq 1 ] || sleep 10
+    upses=$(timeout 10 upsc -l 2>/dev/null) || continue
+    [ -n "$upses" ] || continue
+    for ups in $upses; do
+      status=$(timeout 10 upsc "$ups" ups.status 2>/dev/null) || continue 2
+      case " $status " in
+        *" OB "* | *" LB "* | *" FSD "*) echo "UPS $ups reports '$status'; $1"; exit 1 ;;
+        *" OL "*) ;;
+        *) continue 2 ;;
+      esac
+    done
+    return 0
+  done
+  echo "Could not confirm utility power from NUT; $1"
+  exit 1
+}
 
 packages() { dpkg-query -W -f '${Package} ${Version}\n' | sha256sum; }
 record_success() {
@@ -17,8 +31,11 @@ record_success() {
 }
 apt_opts=(-q -o DPkg::Lock::Timeout=600)
 
-before=$(packages)
+require_utility_power "skipping this window."
 apt-get "${apt_opts[@]}" update
+# /run is cleared at boot, so a later run still owes the reboot if this one stops before it.
+baseline=/run/pve-patch-window.packages
+[ -s "$baseline" ] || packages > "$baseline"
 apt-get "${apt_opts[@]}" -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
 {% if pve_patch_window_kernel_series %}
 
@@ -27,11 +44,13 @@ kernel=$(find /boot -maxdepth 1 -name 'vmlinuz-{{ pve_patch_window_kernel_series
 proxmox-boot-tool kernel pin "$kernel"
 {% endif %}
 
-if [ "$(packages)" = "$before" ]; then
+if [ "$(packages)" = "$(cat "$baseline")" ]; then
   echo "No package changes; not rebooting."
+  rm "$baseline"
   record_success
   exit 0
 fi
+require_utility_power "packages changed but not rebooting."
 echo "Packages changed; rebooting."
 record_success
 systemctl reboot

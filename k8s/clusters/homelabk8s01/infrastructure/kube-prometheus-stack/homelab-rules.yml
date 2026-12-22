@@ -609,7 +609,7 @@ spec:
             severity: warning
           annotations:
             summary: "The Proxmox patch window has not succeeded in 35 days"
-            description: "pve-patch-window.service applies the monthly full upgrade, including Proxmox and kernel updates. Check journalctl -u pve-patch-window; it skips a window while the UPS is on battery and stops without rebooting if the upgrade fails."
+            description: "pve-patch-window.service applies the monthly full upgrade, including Proxmox and kernel updates. Check journalctl -u pve-patch-window; it stops when NUT cannot confirm utility power, before the upgrade or before the reboot, and when the upgrade fails. Start the service again once the cause is fixed."
 
         - alert: NodeRebootPending
           expr: max by (node) (kured_reboot_required) > 0

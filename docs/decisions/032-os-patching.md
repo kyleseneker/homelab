@@ -28,7 +28,8 @@ Common references set the bar this ADR adopts:
 2. **Monthly patch window.** The `pve_patch_window` role installs a systemd timer for the first Sunday of each month at 03:30 America/Chicago:
     - It runs `apt-get full-upgrade` with existing configuration files kept.
     - It reboots only if a package changed. The VMs shut down and start through `pve-guests`, so the cluster is down for about 5 minutes.
-    - It skips the window while a UPS reports battery power, and stops without rebooting if the upgrade fails.
+    - It requires NUT to report every UPS on utility power before it upgrades, and again before it reboots. On battery, it stops at once. When NUT is down or the status is unreadable, it retries for about two minutes and then stops, because NUT restarts when the window upgrades it.
+    - It stops without rebooting if the upgrade fails. A reboot it did not reach stays owed: the next run reboots even if it installs nothing.
     - With `pve_patch_window_kernel_series` set, it pins the newest installed kernel of that series before rebooting.
     - It records a success timestamp for monitoring.
 
