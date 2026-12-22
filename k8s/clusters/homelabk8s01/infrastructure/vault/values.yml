@@ -6,7 +6,7 @@ server:
   updateStrategyType: RollingUpdate
   image:
     repository: hashicorp/vault
-    tag: 2.2.2
+    tag: 2.2.3
   statefulSet:
     securityContext:
       pod:

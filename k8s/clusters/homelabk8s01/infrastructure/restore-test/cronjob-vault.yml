@@ -117,7 +117,7 @@ spec:
           volumes:
             - name: vault
               image:
-                reference: hashicorp/vault:2.2.2
+                reference: hashicorp/vault:2.2.3
                 pullPolicy: IfNotPresent
             - name: work
               emptyDir:
