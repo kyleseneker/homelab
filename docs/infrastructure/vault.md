@@ -9,7 +9,7 @@ HashiCorp Vault stores the cluster's secrets. Application and infrastructure sec
 | Chart | `vault` |
 | Repository | <https://helm.releases.hashicorp.com> |
 | Version | 0.35.0 |
-| Image | `hashicorp/vault:2.2.2` |
+| Image | `hashicorp/vault:2.2.3` |
 | Namespace | `vault` |
 
 ## Key Configuration

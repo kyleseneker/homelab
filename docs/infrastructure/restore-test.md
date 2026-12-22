@@ -11,7 +11,7 @@ Every night a CronJob restores the backup volumes into a throwaway `restore-sand
 | Schedule | `restore-test` at `30 3 * * *` (03:30 UTC daily); `restore-test-offsite` at `30 5 * * 0` (05:30 UTC Sundays); `restore-test-etcd` at `30 2 * * *`; `restore-test-etcd-offsite` at `45 2 * * 0`; `restore-test-vault` at `15 2 1 * *` (02:15 UTC on the 1st) |
 | Source | Latest completed `velero-daily-stateful` backup on Garage nightly; latest completed `velero-daily-offsite` backup on S3 weekly |
 | Deadline | 2 hours per Velero restore Job, 30 minutes per etcd or Vault Job; one Job at a time per CronJob |
-| Image | `python:3.15-alpine` for the harness and most checkers; the image that wrote a dump for its check (Authentik's `pg_dump`); the application's own image for app checks; `amazon/aws-cli:2.44.5` for offsite downloads |
+| Image | `python:3.15-alpine` for the harness and most checkers; the image that wrote a dump for its check (Authentik's `pg_dump`); the application's own image for app checks; `amazon/aws-cli:2.44.6` for offsite downloads |
 | Results | Pushgateway, job `restore_test`, grouped by `target` and `source` |
 
 ## How a Run Works

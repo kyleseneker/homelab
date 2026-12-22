@@ -24,7 +24,7 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | Network Policies | (multiple) | git | (plain manifests) | -- |
 | Intel GPU Operator | intel-gpu-operator | helm | intel-device-plugins-operator | 0.37.3 |
 | Intel GPU Plugin | intel-gpu-operator | helm | intel-device-plugins-gpu | 0.37.3 |
-| kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 96.9.0 |
+| kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 96.9.3 |
 | Loki | monitoring | helm | loki | 22.6.0 |
 | Alloy | monitoring | helm | alloy | 1.17.0 |
 | Blackbox Exporter | monitoring | helm | prometheus-blackbox-exporter | 12.1.1 |

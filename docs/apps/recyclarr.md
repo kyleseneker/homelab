@@ -6,7 +6,7 @@ Recyclarr syncs quality profiles, custom formats and naming from the TRaSH Guide
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `recyclarr` 9.1.0 (official, `oci://ghcr.io/recyclarr/charts/recyclarr`) |
+| Helm chart | `recyclarr` 9.2.0 (official, `oci://ghcr.io/recyclarr/charts/recyclarr`) |
 | Image | `ghcr.io/recyclarr/recyclarr` (chart default) |
 | Controller type | Deployment (1 replica, `Recreate`) |
 | Schedule | `0 */6 * * *` (`server.schedule.cron`) |
