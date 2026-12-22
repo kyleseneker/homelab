@@ -42,7 +42,7 @@ Only the control-plane node writes the file, so each event reaches Loki once. Th
 
 Alloy needs Loki to accept writes. If Alloy starts first, it retries until Loki is ready. Logs it collects are queryable in Grafana Explore through the Loki data source.
 
-The custom RBAC grants pod and namespace discovery and `get` on `pods/log`. It leaves out the chart's default Secret access and node proxy and metrics access. A ServiceMonitor scrapes Alloy's own metrics. Log positions use the chart's ephemeral storage, so a collector restart can replay logs, and the pipeline is not a durable audit archive.
+The custom RBAC grants pod and namespace discovery and `get` on `pods/log`. It leaves out the chart's default Secret access and node proxy and metrics access. A ServiceMonitor scrapes Alloy's own metrics. Alloy keeps its log positions in `/var/lib/alloy` on each node, so a restarted collector resumes where it stopped. A rebuilt node starts with no positions and replays the logs of the pods on it. The pipeline is not a durable audit archive.
 
 ## Upstream Documentation
 

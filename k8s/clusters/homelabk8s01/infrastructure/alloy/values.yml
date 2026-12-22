@@ -73,6 +73,7 @@ alloy:
         }
         forward_to = [loki.write.default.receiver]
       }
+  storagePath: /var/lib/alloy
   resources:
     requests:
       cpu: 50m
@@ -85,6 +86,8 @@ alloy:
       - name: audit-logs
         mountPath: /var/log/kubernetes/audit
         readOnly: true
+      - name: state
+        mountPath: /var/lib/alloy
 configReloader:
   resources:
     requests:
@@ -103,6 +106,10 @@ controller:
       - name: audit-logs
         hostPath:
           path: /var/log/kubernetes/audit
+          type: DirectoryOrCreate
+      - name: state
+        hostPath:
+          path: /var/lib/alloy
           type: DirectoryOrCreate
 rbac:
   # The configured pipeline only discovers pods/namespaces and reads API logs.
