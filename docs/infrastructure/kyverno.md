@@ -88,7 +88,7 @@ Kyverno 1.20.0 also applies autogen's `object.spec` rewrite to exception conditi
 | Velero pod volume backup/restore hosting pods | `backups` | `hostPath` below `/var/lib/kubelet/pods/` for the volume each pod copies, plus node-agent's `/var/lib/kubelet/pods` and `/var/lib/kubelet/plugins`, which every hosting pod inherits |
 | etcd-backup | `backups` | `hostPath` for etcd's PKI and the control-plane configuration |
 | Intel GPU plugin | `intel-gpu-operator` | `hostPath` for the device nodes and kubelet plugin sockets; SELinux type `container_device_plugin_t` |
-| Alloy | `monitoring` | `hostPath` `/var/log/kubernetes/audit` |
+| Alloy | `monitoring` | `hostPath` `/var/log/kubernetes/audit`, `/var/lib/alloy` |
 | node-exporter | `monitoring` | `hostNetwork`, `hostPID`, host port 9100, `hostPath` `/`, `/proc`, `/sys` |
 | Proxmox CSI node plugin (`app.kubernetes.io/component: node`) | `proxmox-csi` | Privileged `proxmox-csi-plugin-node` container, `SYS_ADMIN`, `hostPath` `/var/lib/kubelet`, the plugin's socket and registration directories under it, `/dev` and `/sys` |
 

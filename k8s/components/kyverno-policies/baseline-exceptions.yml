@@ -165,7 +165,7 @@ spec:
            object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.metadata.?labels.orValue({}) :
            object.spec.template.metadata.?labels.orValue({}))[?'app'].orValue('') == 'intel-gpu-plugin'
 ---
-# Ships the API server audit log from the control-plane node.
+# Ships the API server audit log and keeps its log positions on the node.
 apiVersion: policies.kyverno.io/v1
 kind: PolicyException
 metadata:
@@ -177,6 +177,7 @@ spec:
       kind: ValidatingPolicy
   allowedValues:
     - '/var/log/kubernetes/audit'
+    - '/var/lib/alloy'
   matchConditions:
     - name: alloy
       expression: >-
