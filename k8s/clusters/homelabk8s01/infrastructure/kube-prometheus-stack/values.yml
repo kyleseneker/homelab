@@ -1,5 +1,9 @@
 crds:
   enabled: true
+customRules:
+  # A restarted replica's old address counts as a failed peer for about 10 minutes.
+  AlertmanagerClusterFailedPeers:
+    for: 30m
 prometheus:
   prometheusSpec:
     retention: 30d
