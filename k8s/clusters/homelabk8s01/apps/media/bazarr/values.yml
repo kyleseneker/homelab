@@ -81,4 +81,5 @@ persistence:
     type: persistentVolumeClaim
     existingClaim: media-data
     globalMounts:
-      - path: /data
+      - path: /data/media
+        subPath: media

@@ -96,7 +96,7 @@ Velero skips these volumes. The applications' nightly exports are their backup (
 
 The media applications share one 10Ti PersistentVolume, `media-data`, backed by the share's `library` directory (`k8s/clusters/homelabk8s01/apps/media/prereqs/shared-data-pv.yml`). It is `ReadWriteMany`, and its PVC lives in `media`.
 
-Most applications mount the volume at `/data`, so paths match across the stack and Sonarr and Radarr can hardlink or atomically move completed downloads into the library instead of copying them. Jellyfin mounts only the `media` subdirectory, at `/data/media`.
+Paths match across the stack. Sonarr and Radarr mount the whole volume at `/data`, so they can hardlink or atomically move completed downloads into the library instead of copying them. Tdarr also mounts it whole, so a finished file is renamed from its cache into the library instead of copied. Every other application mounts only the subdirectory it uses, at the same path, and Jellyfin mounts the library read-only.
 
 ## NAS Folder Structure
 
@@ -115,15 +115,15 @@ Downloads and the library sit under one `/data` root:
 
 ### Path Mapping by Application
 
-| Application | Mount Path | Uses |
-|------------|-----------|------|
-| qBittorrent | `/data` | Downloads into `/data/torrents/incomplete`, then `/data/torrents/<category>` |
-| Unpackerr | `/data` | Extracts archives in `/data/torrents` |
-| Sonarr | `/data` | Manages `/data/media/tv`, imports from `/data/torrents/tv` |
-| Radarr | `/data` | Manages `/data/media/movies`, imports from `/data/torrents/movies` |
-| Bazarr | `/data` | Reads media directories for subtitle matching |
-| Jellyfin | `/data/media` | Serves the library |
-| Tdarr | `/data` | Transcodes library files in place |
+| Application | Mount Path | Access | Uses |
+|------------|-----------|--------|------|
+| qBittorrent | `/data/torrents` | Read-write | Downloads into `/data/torrents/incomplete`, then `/data/torrents/<category>` |
+| Unpackerr | `/data/torrents` | Read-write | Extracts archives in `/data/torrents` |
+| Sonarr | `/data` | Read-write | Manages `/data/media/tv`, imports from `/data/torrents/tv` |
+| Radarr | `/data` | Read-write | Manages `/data/media/movies`, imports from `/data/torrents/movies` |
+| Bazarr | `/data/media` | Read-write | Reads media files and writes subtitles next to them |
+| Jellyfin | `/data/media` | Read-only | Serves the library |
+| Tdarr | `/data` | Read-write | Transcodes library files in place |
 
 ## Per-Application Config Volumes
 

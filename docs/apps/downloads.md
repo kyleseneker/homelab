@@ -26,10 +26,10 @@ This pod runs qBittorrent behind a Gluetun VPN sidecar. Gluetun is a native side
 
 | Volume | Type | Size | Mount Path | Scope |
 |--------|------|------|------------|-------|
-| `gluetun-config` | PVC (`nfs-client`) | 256Mi | `/gluetun` | All containers |
+| `gluetun-config` | PVC (`nfs-client`) | 256Mi | `/gluetun` | `gluetun-servers` and `gluetun` |
 | `gluetun-tmp` | emptyDir | -- | `/tmp/gluetun` | `gluetun`, and `port-sync` read-only |
 | `qbit-config` | PVC (`nfs-client`) | 1Gi | `/config` | `seed-webui-password` and `qbittorrent` |
-| `data` | PVC (existing `media-data`) | -- | `/data` | All containers |
+| `data` | PVC (existing `media-data`) | -- | `/data/torrents` | `qbittorrent` (`subPath: torrents`) |
 
 ### Resources
 

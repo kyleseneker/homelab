@@ -209,8 +209,12 @@ persistence:
     storageClass: nfs-client
     accessMode: ReadWriteOnce
     size: 256Mi
-    globalMounts:
-      - path: /gluetun
+    advancedMounts:
+      main:
+        gluetun-servers:
+          - path: /gluetun
+        gluetun:
+          - path: /gluetun
   gluetun-tmp:
     type: emptyDir
     advancedMounts:
@@ -234,8 +238,11 @@ persistence:
   data:
     type: persistentVolumeClaim
     existingClaim: media-data
-    globalMounts:
-      - path: /data
+    advancedMounts:
+      main:
+        qbittorrent:
+          - path: /data/torrents
+            subPath: torrents
 defaultPodOptions:
   annotations:
     reloader.stakater.com/auto: 'true'

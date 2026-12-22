@@ -135,10 +135,12 @@ persistence:
     type: persistentVolumeClaim
     existingClaim: media-data
     globalMounts:
-      - path: /data
+      - path: /data/media
+        subPath: media
+        readOnly: true
 ```
 
-Replace the `<placeholder>` values with your application's specifics. The user and group match `PUID` and `PGID` in the `media-env` ConfigMap, which own the shared media volume.
+Replace the `<placeholder>` values with your application's specifics. Mount only the part of `media-data` the app uses, read-only unless it writes there. An app that hardlinks or moves files between downloads and the library needs the whole volume at `/data` ([Storage](../architecture/storage.md#path-mapping-by-application)). The user and group match `PUID` and `PGID` in the `media-env` ConfigMap, which own the shared media volume.
 
 The hostname needs no DNS record. The UniFi wildcard record `*.home.seneker.io` already resolves it to the Gateway ([DNS](../architecture/network-infrastructure.md#dns)). To put the app behind Authentik, follow [Adding an App to SSO](adding-app-to-sso.md).
 

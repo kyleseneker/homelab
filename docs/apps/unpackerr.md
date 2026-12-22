@@ -18,7 +18,7 @@ Unpackerr watches for completed downloads that contain archives (rar, zip and so
 
 | Volume | Type | Size | Mount Path |
 |--------|------|------|------------|
-| `data` | PVC (existing `media-data`) | -- | `/data` |
+| `data` | PVC (existing `media-data`, `subPath: torrents`) | -- | `/data/torrents` |
 | `tmp` | emptyDir | -- | `/tmp` |
 
 Velero skips `data`.

@@ -84,7 +84,7 @@ persistence:
     globalMounts:
       - path: /data/media
         subPath: media
-        readOnly: false
+        readOnly: true
   dri:
     type: hostPath
     hostPath: /dev/dri

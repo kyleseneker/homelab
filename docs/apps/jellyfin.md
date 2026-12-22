@@ -20,7 +20,7 @@ Jellyfin is the media server for movies and TV. It serves client apps and a web 
 | Volume | Type | Size | Mount Path | Notes |
 |--------|------|------|------------|-------|
 | `config` | PVC `jellyfin-config` (`proxmox-lvm`) | 5Gi | `/config` | Jellyfin configuration and metadata |
-| `media` | PVC (existing `media-data`) | -- | `/data/media` | Shared media library (`subPath: media`) |
+| `media` | PVC (existing `media-data`) | -- | `/data/media` | Shared media library, read-only (`subPath: media`). Delete titles in Sonarr or Radarr; Jellyfin cannot |
 | `dri` | hostPath | -- | `/dev/dri` | Intel GPU device for hardware transcoding |
 
 Velero skips `media` and `dri`.
