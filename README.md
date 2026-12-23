@@ -6,7 +6,7 @@
 
 Infrastructure-as-code for my homelab. Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisions VMs, Ansible bootstraps Kubernetes clusters, and Argo CD manages workloads via GitOps.
 
-**[Read the full documentation](https://kyleseneker.github.io/homelab/)**, or run `make docs-serve` to browse locally.
+**[Read the full documentation](https://kyle.seneker.io/homelab/)**, or run `make docs-serve` to browse locally.
 
 ## At a Glance
 

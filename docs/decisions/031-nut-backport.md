@@ -33,7 +33,7 @@ ships a release with that fix only in forky and sid, and trixie-backports has no
 
 Rebuild Debian's forky NUT source package for trixie and install it on the Proxmox host
 from a signed APT repository, [kyleseneker/apt](https://github.com/kyleseneker/apt),
-served by GitHub Pages at `https://kyleseneker.github.io/apt`.
+served by GitHub Pages at `https://kyle.seneker.io/apt`.
 
 - The repository's build script downloads the source package with `dget`, which
   verifies the `.dsc` signature against the Debian keyring and the checksums of the
