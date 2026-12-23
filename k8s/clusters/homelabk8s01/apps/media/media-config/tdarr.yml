@@ -10716,23 +10716,40 @@ spec:
       healthCheckMode: thorough
       scheduledScanFindNew: true
       variables:
-        test_mode: 'false'
-        output_dir_done: /data/tdarr/done
-        output_dir_review: /data/tdarr/review
-        v_cq: '20'
-        bitrate_480p: '1250'
-        bitrate_576p: '1400'
-        bitrate_720p: '2000'
-        bitrate_1080p: '2500'
-        bitrate_1440p: '3800'
-        bitrate_4k: '10000'
-        bitrate_4k_hdr: '12500'
-        do_audio_clean: 'true'
-        do_audio_encode: 'false'
-        bitrate_audio: '160'
-        bitrate_audio_cutoff: '192'
-        audio_language: und,un,eng,en
-        disable_video: 'true'
+        - name: test_mode
+          value: 'false'
+        - name: output_dir_done
+          value: /data/tdarr/done
+        - name: output_dir_review
+          value: /data/tdarr/review
+        - name: v_cq
+          value: '20'
+        - name: bitrate_480p
+          value: '1250'
+        - name: bitrate_576p
+          value: '1400'
+        - name: bitrate_720p
+          value: '2000'
+        - name: bitrate_1080p
+          value: '2500'
+        - name: bitrate_1440p
+          value: '3800'
+        - name: bitrate_4k
+          value: '10000'
+        - name: bitrate_4k_hdr
+          value: '12500'
+        - name: do_audio_clean
+          value: 'true'
+        - name: do_audio_encode
+          value: 'false'
+        - name: bitrate_audio
+          value: '160'
+        - name: bitrate_audio_cutoff
+          value: '192'
+        - name: audio_language
+          value: und,un,eng,en
+        - name: disable_video
+          value: 'true'
     - id: tv
       name: TV Shows
       folder: /data/media/tv
@@ -10751,20 +10768,37 @@ spec:
       healthCheckMode: thorough
       scheduledScanFindNew: true
       variables:
-        test_mode: 'false'
-        output_dir_done: /data/tdarr/done
-        output_dir_review: /data/tdarr/review
-        v_cq: '20'
-        bitrate_480p: '1250'
-        bitrate_576p: '1400'
-        bitrate_720p: '2000'
-        bitrate_1080p: '2500'
-        bitrate_1440p: '3800'
-        bitrate_4k: '10000'
-        bitrate_4k_hdr: '12500'
-        do_audio_clean: 'true'
-        do_audio_encode: 'false'
-        bitrate_audio: '160'
-        bitrate_audio_cutoff: '192'
-        audio_language: und,un,eng,en
-        disable_video: 'true'
+        - name: test_mode
+          value: 'false'
+        - name: output_dir_done
+          value: /data/tdarr/done
+        - name: output_dir_review
+          value: /data/tdarr/review
+        - name: v_cq
+          value: '20'
+        - name: bitrate_480p
+          value: '1250'
+        - name: bitrate_576p
+          value: '1400'
+        - name: bitrate_720p
+          value: '2000'
+        - name: bitrate_1080p
+          value: '2500'
+        - name: bitrate_1440p
+          value: '3800'
+        - name: bitrate_4k
+          value: '10000'
+        - name: bitrate_4k_hdr
+          value: '12500'
+        - name: do_audio_clean
+          value: 'true'
+        - name: do_audio_encode
+          value: 'false'
+        - name: bitrate_audio
+          value: '160'
+        - name: bitrate_audio_cutoff
+          value: '192'
+        - name: audio_language
+          value: und,un,eng,en
+        - name: disable_video
+          value: 'true'

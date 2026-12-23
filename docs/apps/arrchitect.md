@@ -6,7 +6,7 @@ Arrchitect reconciles the configuration of eight media apps from Git through the
 
 | Property | Value |
 |----------|-------|
-| Helm chart | `arrchitect` 0.11.2 (`oci://ghcr.io/kyleseneker/charts`) |
+| Helm chart | `arrchitect` 0.12.0 (`oci://ghcr.io/kyleseneker/charts`) |
 | Namespace | `arrchitect`, Pod Security `restricted` |
 | Argo CD apps | `arrchitect` (operator), `media-config` (custom resources) |
 | Watched namespace | `media` |

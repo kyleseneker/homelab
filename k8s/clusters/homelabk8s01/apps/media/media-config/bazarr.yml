@@ -20,8 +20,8 @@ spec:
     minimumScoreMovie: 70
     adaptiveSearching: true
     multithreading: true
-    seriesDefaultProfile: English
-    movieDefaultProfile: English
+    seriesDefaultProfileName: English
+    movieDefaultProfileName: English
     ignorePgsSubs: true
     ignoreVobsubSubs: true
   languages:
@@ -54,12 +54,12 @@ spec:
             secretKeyRef:
               name: opensubtitles-credentials
               key: password
-  sonarrConnection:
+  sonarr:
     appRef:
       kind: Sonarr
       name: sonarr
     onlyMonitored: false
-  radarrConnection:
+  radarr:
     appRef:
       kind: Radarr
       name: radarr
@@ -68,7 +68,7 @@ spec:
     appRef:
       kind: Jellyfin
       name: jellyfin
-    movieLibraries:
+    movieLibraryNames:
       - Movies
-    seriesLibraries:
+    seriesLibraryNames:
       - TV Shows

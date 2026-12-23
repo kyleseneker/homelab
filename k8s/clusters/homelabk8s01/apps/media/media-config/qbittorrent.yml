@@ -21,7 +21,7 @@ spec:
     tempPath: /data/torrents/incomplete
     upnp: false
     maxRatioEnabled: true
-    maxRatio: '1.0'
+    maxRatio: 1.0
     maxRatioAction: stop
     maxSeedingTimeEnabled: true
     maxSeedingTime: 1440
