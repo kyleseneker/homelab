@@ -3,7 +3,7 @@ name: docs
 on:
   push:
     branches: [main]
-    paths: [docs/**, mkdocs.yml, docs-requirements.txt]
+    paths: [docs/**, overrides/**, mkdocs.yml, docs-requirements.txt]
 
 permissions:
   pages: write

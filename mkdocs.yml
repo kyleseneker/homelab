@@ -4,16 +4,20 @@ site_url: ""
 
 theme:
   name: material
+  custom_dir: overrides
+  font: false
+  logo: https://kyle.seneker.io/favicon.svg
+  favicon: https://kyle.seneker.io/favicon.svg
   palette:
     - scheme: slate
-      primary: blue grey
-      accent: cyan
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
     - scheme: default
-      primary: blue grey
-      accent: cyan
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
@@ -25,6 +29,17 @@ theme:
     - content.code.copy
     - search.suggest
     - search.highlight
+
+# Colors, fonts and header styles shared with kyle.seneker.io
+extra_css:
+  - https://kyle.seneker.io/shared/site.css
+  - https://kyle.seneker.io/shared/mkdocs.css
+
+extra:
+  homepage: https://kyle.seneker.io/
+  github: https://github.com/kyleseneker/homelab
+
+copyright: <a href="https://kyle.seneker.io/">Kyle Seneker</a> · <a href="https://kyle.seneker.io/projects/#homelab">Why I built it</a>
 
 markdown_extensions:
   - admonition

@@ -12,6 +12,7 @@ site/
 *.md
 Makefile
 mkdocs.yml
+overrides/
 kubeconfig
 .gitignore
 .DS_Store

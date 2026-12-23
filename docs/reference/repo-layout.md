@@ -9,6 +9,7 @@ homelab/
 ├── docs-requirements.txt            # MkDocs dependencies
 ├── renovate.json                    # Renovate dependency update config
 ├── docs/                            # Documentation source
+├── overrides/                       # Documentation header, styled from kyle.seneker.io
 ├── .lab/                            # Ignored drill key, known hosts and recovery files
 ├── scripts/
 │   ├── vault-init.sh                # One-time Vault init + ESO K8s auth setup
