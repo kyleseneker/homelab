@@ -76,12 +76,12 @@ class SetupTests(unittest.TestCase):
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def respond(self, method):
+                raw = self.rfile.read(int(self.headers.get('Content-Length') or 0))
                 if self.headers.get('Authorization') != 'Bearer ' + TOKEN:
                     code, payload = 401, {'message': 'unauthorized'}
                 else:
                     url = urlparse(self.path)
-                    length = int(self.headers.get('Content-Length') or 0)
-                    body = json.loads(self.rfile.read(length)) if length else None
+                    body = json.loads(raw) if raw else None
                     code, payload = garage.handle(method, url.path, parse_qs(url.query), body)
                 data = json.dumps(payload).encode()
                 self.send_response(code)
