@@ -9,6 +9,7 @@ k8s/
 packer/
 scripts/
 site/
+.docs-venv/
 *.md
 Makefile
 mkdocs.yml

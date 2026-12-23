@@ -33,6 +33,7 @@ kubeconfig
 
 # MkDocs
 site/
+.docs-venv/
 
 # OS
 .DS_Store

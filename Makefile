@@ -27,11 +27,19 @@ help: ## Show this help
 # Documentation
 # ---------------------------------------------------------------------------
 
-docs: ## Build documentation site
-	pip install -q -r docs-requirements.txt && mkdocs build
+MKDOCS := .docs-venv/bin/mkdocs
 
-docs-serve: ## Serve documentation site locally
-	pip install -q -r docs-requirements.txt && mkdocs serve
+# MkDocs gets its own environment, since Homebrew's Python refuses pip install. Needs Python 3.11.
+$(MKDOCS): docs-requirements.txt
+	python3 -m venv --clear .docs-venv
+	.docs-venv/bin/pip install -q --disable-pip-version-check -r docs-requirements.txt
+	@touch $@
+
+docs: $(MKDOCS) ## Build documentation site
+	$(MKDOCS) build
+
+docs-serve: $(MKDOCS) ## Serve documentation site locally
+	$(MKDOCS) serve
 
 # ---------------------------------------------------------------------------
 # Setup
