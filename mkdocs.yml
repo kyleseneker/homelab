@@ -1,6 +1,6 @@
 site_name: Homelab
 site_description: Infrastructure-as-code for a self-hosted Kubernetes homelab
-site_url: ""
+site_url: https://kyle.seneker.io/homelab/
 
 theme:
   name: material
