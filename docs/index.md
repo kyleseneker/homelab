@@ -70,5 +70,5 @@ flowchart LR
 | [Infrastructure](infrastructure/index.md) | Every infrastructure component: charts, config, and integration |
 | [Runbooks](runbooks/disaster-recovery.md) | Operational procedures: DR, upgrades, troubleshooting |
 | [Decisions](decisions/001-kubeadm-cluster-bootstrap.md) | Architecture decision records |
+| [Roadmap](roadmap/index.md) | Assessment of known gaps and the phased plan to close them |
 | [Reference](reference/commands.md) | Makefile commands, service URLs, repo layout, hardware inventory |
-| [Roadmap](roadmap/index.md) | Assessment, phased improvement plan, long-term vision |

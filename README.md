@@ -9,9 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kyleseneker/homelab/actions/workflows/validate.yml"><img src="https://github.com/kyleseneker/homelab/actions/workflows/validate.yml/badge.svg" alt="validate"></a>
-  <a href="https://github.com/kyleseneker/homelab/actions/workflows/docs.yml"><img src="https://github.com/kyleseneker/homelab/actions/workflows/docs.yml/badge.svg" alt="docs"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/kyleseneker/homelab" alt="license"></a>
+  <a href="https://github.com/kyleseneker/homelab/actions/workflows/validate.yml"><img src="https://github.com/kyleseneker/homelab/actions/workflows/validate.yml/badge.svg" alt="Validate"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kyleseneker/homelab" alt="License"></a>
 </p>
 
 <p align="center">
@@ -34,6 +33,18 @@ Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisio
 | Cluster | Nodes | Purpose |
 |---------|-------|---------|
 | homelabk8s01 | 1 control plane + 2 workers | Media stack, Home Assistant |
+
+## Quick Start
+
+```bash
+make deps              # install Ansible Galaxy collections
+make pve-configure     # configure Proxmox host
+make packer-init       # install Packer plugins
+make packer-build      # build K8s node VM template
+make k8s-deploy        # provision VMs, bootstrap K8s, fetch kubeconfig, install Argo CD
+```
+
+See the [full quick start guide](docs/getting-started/quick-start.md) for configuration steps and Vault setup.
 
 ## Architecture
 
@@ -92,18 +103,6 @@ flowchart LR
 | Automation | Reloader, Descheduler, kured, Renovate, Arrchitect |
 | Network Security | CiliumNetworkPolicies (namespace isolation) |
 | Hardware | Intel iGPU passthrough |
-
-## Quick Start
-
-```bash
-make deps              # install Ansible Galaxy collections
-make pve-configure     # configure Proxmox host
-make packer-init       # install Packer plugins
-make packer-build      # build K8s node VM template
-make k8s-deploy        # provision VMs, bootstrap K8s, fetch kubeconfig, install Argo CD
-```
-
-See the [full quick start guide](docs/getting-started/quick-start.md) for configuration steps and Vault setup.
 
 ## Documentation
 
