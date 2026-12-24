@@ -63,7 +63,7 @@ Proxmox VE hypervisor. Runs all Kubernetes VMs.
 
 **Available:** 2x 10G SFP+, PCIe x16 slot, 2x M.2 NVMe slots.
 
-**Kernel:** pinned to the 6.17 series by `pve_patch_window_kernel_series: "6.17"`, which makes each patch window pin the newest installed 6.17 kernel with `proxmox-boot-tool kernel pin`. Kernel 7.0, the Proxmox VE 9.2 default, is installed but not booted until it is tested here; a 7.0 build was reported to panic with PCI serial ports, which the AMT console uses. To move to 7.0, clear the variable and run `proxmox-boot-tool kernel unpin`.
+**Kernel:** pinned to the 7.0 series by `pve_patch_window_kernel_series: "7.0"`, which makes each patch window pin the newest installed 7.0 kernel with `proxmox-boot-tool kernel pin`. A newer series that Proxmox makes the default is installed but not booted until it is tested here, including the PCI serial port the AMT console uses. To move to it, change the variable, apply the `pve_patch_window` role and pin the new kernel. If a 7.0 kernel fails to boot, choose the installed 6.17 kernel in GRUB through the [AMT console](../runbooks/intel-amt-console.md#recover-a-host-that-will-not-boot).
 
 **CPU power:** the `pve_cpufreq` role replaces the Proxmox default `performance` governor, which holds every busy core at its top turbo frequency and voltage, with `powersave` and the `balance_performance` energy preference, so the processor picks its own frequency. `pve_cpufreq_max_khz: 5200000` removes the favored cores' 5.4 GHz bin; the other cores already top out at or below 5.2 GHz. Both keep the cores off the 100°C throttle limit the built-in cooler otherwise lets them reach at light load.
 
