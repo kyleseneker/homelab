@@ -4,7 +4,7 @@
 
 **Goal:** Run a supported and maintainable cluster with explicit access and capacity boundaries. Addresses K2, K3, K9, K11, K15, K34 and K43–K49 in the [assessment](assessment.md).
 
-## 2.1 Upgrade the unsupported platform
+## 2.1 Upgrade the Unsupported Platform
 
 Production and shared image defaults use Kubernetes 1.35.10, which reaches end of life on 2027-02-28. A version-string change does not upgrade existing nodes. Follow the [staged upgrade runbook](../runbooks/upgrading-kubernetes.md) and the [upstream release status](https://kubernetes.io/releases/).
 
@@ -15,7 +15,7 @@ The next step is 1.35 → 1.36, which Cilium 1.20 already supports. Production's
 - [ ] Upgrade one minor at a time; retain and test compatible etcd backup/restore tooling.
 - [ ] Update Packer, Ansible, CLI pins, schema target and runbooks together. Demonstrate both an upgrade and a fresh node join.
 
-## 2.2 Make least privilege real
+## 2.2 Make Least Privilege Real
 
 - [ ] Exercise each Kyverno rule with violating regular and init containers, plus legitimate privileged infrastructure exceptions.
 - [ ] Replace blanket namespace exceptions incrementally where workloads actually conform; do not enable enforcement by breaking essential controllers.
@@ -23,14 +23,14 @@ The next step is 1.35 → 1.36, which Cilium 1.20 already supports. Production's
 - [ ] Verify Secret rotation updates dependent workloads, including reloads or restarts where required.
 - [ ] Evaluate an image registry allowlist after enumerating the current image sources. A permitted registry is not proof of trustworthy provenance.
 
-## 2.3 Budget resources and maintenance
+## 2.3 Budget Resources and Maintenance
 
 - [ ] Use at least a representative workload cycle of VPA/Prometheus and OOM history to set namespace budgets.
 - [ ] Add measured ResourceQuotas and selected LimitRanges with room for upgrade surge, Jobs and recovery. Avoid arbitrary limits on all system namespaces.
 - [ ] Apply topology spread to multi-replica stateless services when placement can improve availability. Respect node affinity and local storage.
 - [ ] Verify certificate readiness, expiry and missing metrics alerts independently.
 
-## 2.4 Watch object storage use
+## 2.4 Watch Object Storage Use
 
 Garage runs as shared object storage in its own namespace ([ADR-039](../decisions/039-shared-object-storage.md)), but nothing yet shows how full each bucket is.
 

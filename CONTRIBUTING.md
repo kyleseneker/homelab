@@ -25,7 +25,7 @@ This is a personal homelab repo, but suggestions, bug reports and contributions 
    make k8s-render
    python3 -m unittest discover -s tests -v
    ```
-5. Build documentation with `mkdocs build --strict` when editing docs.
+5. Run `make docs` when editing docs. It fails on a broken link.
 6. Open a pull request against `main`. Record what was verified locally and which deployment or recovery checks remain.
 
 ## Conventions
@@ -36,7 +36,7 @@ This is a personal homelab repo, but suggestions, bug reports and contributions 
 
 ## Documentation
 
-Docs are built with MkDocs. To preview locally:
+Docs are built with MkDocs and published at <https://kyle.seneker.io/homelab/> on every push to `main`. Titles and headings use title case. To preview locally, with Python 3.11 or later:
 
 ```bash
 make docs-serve

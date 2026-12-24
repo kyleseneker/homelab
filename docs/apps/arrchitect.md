@@ -29,7 +29,7 @@ The operator's network policy admits Prometheus and allows egress to the API ser
 
 `kubectl -n media get arrchitect` lists every resource with its `Ready` condition and reason.
 
-## Ownership and reconciliation
+## Ownership and Reconciliation
 
 Each app's resource declares its Service URL, credential Secret references, `intervalSeconds` and `deletionPolicy: orphan`. The `SonarrDownloadClient` and `RadarrDownloadClient` resources name their app and also set `deletionPolicy: orphan`. Deleting a resource leaves the app's settings in place. Every resource uses the default drift policy.
 
@@ -37,7 +37,7 @@ Prowlarr owns indexer sync to Sonarr and Radarr. Recyclarr owns quality profiles
 
 Reconciliation needs reachable app APIs and valid credentials. When it fails, check the resource's status and the operator logs for errors such as HTTP 401. `make media-keys-adopt` copies the Sonarr, Radarr, Prowlarr and Bazarr API keys from the running apps into Vault at `homelab/apps/media`, and ESO syncs them into `media-api-keys`. Jellyfin, qBittorrent, Seerr, Tdarr and the OpenSubtitles provider have their own Secrets. qBittorrent requires a login from pods too.
 
-## Cold start
+## Cold Start
 
 Generated API keys, initial account setup and restored databases must agree with Vault. Run `make media-keys-adopt` after an app initializes or is restored, then check that every resource becomes ready.
 

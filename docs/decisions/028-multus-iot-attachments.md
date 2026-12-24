@@ -52,7 +52,7 @@ Add [Multus](https://github.com/k8snetworkplumbingwg/multus-cni) as a CNI meta-p
 - Make Cilium's configuration file Multus's readiness indicator, so Multus never serves a pod before Cilium is ready on the node.
 - Enable `namespaceIsolation`, and set `globalNamespaces` to a namespace that does not exist, which removes the `default` exemption. Verify both with a denied cross-namespace reference.
 
-### Attachment definitions
+### Attachment Definitions
 
 - Use one macvlan definition per attached workload, in that workload's namespace, in bridge mode on the worker's VLAN 20 NIC.
 - Fix each definition's address (from 192.168.20.10 -- .49) and its locally administered MAC in static IPAM in Git. Pods cannot choose an address, because the `ips` and `mac` capabilities are off. Record each allocation in the network docs and in the Proxmox IP filter.

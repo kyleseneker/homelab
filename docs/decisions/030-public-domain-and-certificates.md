@@ -31,7 +31,7 @@ Serve homelab services under `home.seneker.io`, a subdomain of the household dom
 - **Credentials**: A dedicated IAM user whose policy allows changes only to TXT records named `_acme-challenge.home.seneker.io` in that zone. The policy uses Route 53's record-name and record-type condition keys ([Route 53 IAM conditions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/specifying-rrset-conditions.html)), plus reads of record sets and change status. A compromised cluster cannot alter any other record in the zone, including the public sites'. The access key is stored in Vault and synced into the `cert-manager` namespace by External Secrets ([ADR-007](007-vault-eso-secrets.md)).
 - **The Proxmox host**: Proxmox's own ACME client orders the web UI and API certificate for `proxmox.home.seneker.io` through the same DNS-01 challenge and renews it from its daily update job. Proxmox's client accepts no wildcard, so this one name appears in Certificate Transparency logs. A second IAM user may change only the TXT record `_acme-challenge.proxmox.home.seneker.io`, and may list the account's hosted zones, which its DNS plugin needs to find the zone. Its access key is in the host's Ansible Vault, and the host exports the certificate's expiry for an alert, because the cluster's certificate alerts cover only cert-manager.
 
-### The internal CA
+### The Internal CA
 
 No service uses a `homelab.local` name, and the cluster runs no internal CA or trust-manager. In-cluster clients and the Blackbox exporter trust Let's Encrypt through their images' system root stores, which each consumer must be verified to ship.
 

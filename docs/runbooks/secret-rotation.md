@@ -27,7 +27,7 @@ Rotate a credential at its authority and update its consumers in a planned order
     Values an Authentik blueprint reads through `!Env` (the OIDC client secrets and the Jellyfin LDAP bind password) change only when that blueprint is applied. Authentik applies a blueprint only when its file changes, so after Reloader restarts Authentik, apply the blueprint from **Customization → Blueprints**.
 6. Test real logins and the requests that depend on the credential, then revoke the old credential if the authority supports it. A `SecretSynced` condition proves only that ESO synced the value.
 
-## Bootstrap credentials
+## Bootstrap Credentials
 
 The `vault-aws-kms` Secret and the credentials needed to recover the backup store must stay available outside Vault. Do not revoke the only working KMS or backup credential before its replacement works. `make vault-init` saves the root and recovery material to a private local file. Keep it in the password manager and delete the local file once the stored copy is verified.
 

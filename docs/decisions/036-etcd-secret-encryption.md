@@ -23,7 +23,7 @@ Velero is a separate path. It reads Secrets through the API, which decrypts them
 
 Encrypt Secrets with a KMS v2 provider backed by AWS KMS, using the Kubernetes project's [aws-encryption-provider](https://github.com/kubernetes-sigs/aws-encryption-provider).
 
-### Key and credentials
+### Key and Credentials
 
 - A dedicated customer-managed key in `terraform/aws`, separate from the Vault unseal key, with automatic rotation, a deletion window and `prevent_destroy`.
 - A dedicated IAM user allowed only `kms:Encrypt` and `kms:Decrypt` on that key, the two calls the plugin makes. Its access key lives in the Ansible vault, and the control-plane role writes it to a root-only file outside `/etc/kubernetes` that the plugin mounts read-only. Neither the etcd backup nor Velero can read it.
@@ -35,7 +35,7 @@ Encrypt Secrets with a KMS v2 provider backed by AWS KMS, using the Kubernetes p
 - Upstream publishes neither releases nor images. A separate repository, [aws-encryption-provider-image](https://github.com/kyleseneker/aws-encryption-provider-image), builds the image from a pinned upstream commit and publishes it to GHCR. The static pod pins it by digest, and Renovate proposes new upstream commits there and new digests here.
 - The static pod manifest holds no credentials and goes into the control-plane archive, so a restore recreates it.
 
-### API server
+### API Server
 
 - An `EncryptionConfiguration` encrypts `secrets` with the `kms` provider at `apiVersion: v2`. It references only the socket, so it lives under `/etc/kubernetes` and goes into the control-plane archive.
 - The configuration lists only the `kms` provider, so the API server neither writes nor reads plaintext Secrets, and every stored value carries the `k8s:enc:kms:v2:` prefix. Enabling encryption on a cluster that holds plaintext Secrets lists `identity` second until every Secret has been rewritten through the API.

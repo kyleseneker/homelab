@@ -35,10 +35,10 @@ $(MKDOCS): docs-requirements.txt
 	.docs-venv/bin/pip install -q --disable-pip-version-check -r docs-requirements.txt
 	@touch $@
 
-docs: $(MKDOCS) ## Build documentation site
-	$(MKDOCS) build
+docs: $(MKDOCS) ## Build the docs site, failing on a broken link
+	$(MKDOCS) build --strict
 
-docs-serve: $(MKDOCS) ## Serve documentation site locally
+docs-serve: $(MKDOCS) ## Serve the docs site locally
 	$(MKDOCS) serve
 
 # ---------------------------------------------------------------------------

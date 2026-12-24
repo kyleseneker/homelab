@@ -13,7 +13,7 @@ The Proxmox host enforces [ADR-016](../decisions/016-vlan-segmentation.md#hyperv
 
 The Ansible settings live in `ansible/inventory/homelabpve01/group_vars/all/vars.yml`. Drill machines get the same anti-spoofing filters from `terraform/hosts/drills`, and the [drill fence](../infrastructure/drill-fence.md) isolates their bridge, `vmbr1`.
 
-## Before you start
+## Before You Start
 
 - **A way back if the host loses its network.** A bridge change touches the host's only data path. Open the Intel AMT Serial-over-LAN console before you start ([console runbook](intel-amt-console.md)), since it does not depend on the host network. Arm the revert timer as well.
 - The cluster is healthy. Every node is Ready, Argo applications are Synced and Healthy, and no alerts are firing other than Watchdog.
@@ -27,7 +27,7 @@ The Ansible settings live in `ansible/inventory/homelabpve01/group_vars/all/vars
 
 - For spoofing tests, pick an unused Homelab address and confirm nothing answers for it, for example `192.168.10.199`. It is outside the DHCP block, the node addresses and the L2 pool.
 
-## Emergency rollback
+## Emergency Rollback
 
 These work from the Proxmox console when the network is unreachable.
 
@@ -39,7 +39,7 @@ These work from the Proxmox console when the network is unreachable.
 
 Afterwards, reset the matching setting in Git so the next run does not reapply the change.
 
-## Turn the controls on
+## Turn the Controls On
 
 On a new host, or after a control was turned off, turn them on in this order and check the cluster between steps:
 
@@ -49,7 +49,7 @@ On a new host, or after a control was turned off, turn them on in this order and
 4. `pve_network_vlan_aware`, applied as in [Change the host bridge](#change-the-host-bridge), before any NIC is tagged. A tagged NIC on a bridge that is not VLAN-aware makes Proxmox create a separate per-VLAN bridge.
 5. `nic_vlan_id = 1`, one node at a time.
 
-## Change the firewall
+## Change the Firewall
 
 Apply `pve_firewall_*` changes, including the host allow-list, with:
 
@@ -67,7 +67,7 @@ Verify:
 - The Proxmox UI and SSH answer on both `192.168.10.2` and `192.168.99.2`.
 - All nodes are Ready, and NUT and host node-exporter metrics are still current.
 
-## Change the host bridge
+## Change the Host Bridge
 
 Use this for any `pve_network` change, such as adding a trunk VLAN.
 
@@ -95,7 +95,7 @@ Use this for any `pve_network` change, such as adding a trunk VLAN.
 
     If any check fails, let the timer revert the host instead of repairing it in place. Once all pass, disarm it with `systemctl stop pve-net-revert.timer` and delete `/root/interfaces.pre-vlan`.
 
-## Change node NICs
+## Change Node NICs
 
 Changes to `l2_pool_cidrs`, `nic_vlan_id`, `iot_nic` or the node list change the NIC filters or tags. Proxmox re-plugs each affected tap, which briefly interrupts its traffic. Keep `nic_vlan_id = 1`, because a NIC without a tag on the VLAN-aware bridge receives VLANs 2 -- 4094.
 
@@ -116,9 +116,9 @@ Changes to `l2_pool_cidrs`, `nic_vlan_id`, `iot_nic` or the node list change the
 2. Run the [tests](#test-the-controls) that cover the change.
 3. Run a full `terraform plan` and confirm it shows no changes.
 
-## Test the controls
+## Test the Controls
 
-### Anti-spoofing
+### Anti-Spoofing
 
 On a worker, with the address chosen earlier:
 
@@ -128,7 +128,7 @@ ping -c2 -W2 -I 192.168.10.199 192.168.10.1    # expect: 100% packet loss
 sudo ip addr del 192.168.10.199/32 dev eth0
 ```
 
-### VXLAN filter
+### VXLAN Filter
 
 Each node's `vxlan-peers` set and its two rules accept UDP 8472 from the node addresses and drop it from anywhere else. Send a junk packet to a node's VXLAN port from the workstation while capturing on the node:
 
@@ -139,7 +139,7 @@ echo vxlan-filter-test | nc -u -w1 192.168.10.52 8472
 
 The packet must not arrive, while VXLAN from the other nodes still does. `cilium-health status --probe` on every agent must report all nodes and endpoints reachable.
 
-### Access ports
+### Access Ports
 
 A passive capture for VLAN 99 on a node's `eth0` shows nothing:
 
@@ -147,7 +147,7 @@ A passive capture for VLAN 99 on a node's `eth0` shows nothing:
 ssh media@192.168.10.52 'sudo timeout 60 tcpdump -i eth0 -nn -e -c 5 vlan 99'   # expect: 0 packets
 ```
 
-#### Tagged-frame test
+#### Tagged-Frame Test
 
 Cilium's eBPF program on a node's `eth0` drops tagged frames from an ordinary VLAN interface before they leave the guest, so an `ip link add ... type vlan` test proves nothing. Send raw frames that bypass the qdisc layer, as root on a compromised node could, and capture along the path on the host. The interface names carry the node's VM ID (`202` here):
 

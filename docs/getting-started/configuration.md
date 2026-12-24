@@ -141,7 +141,7 @@ The following manifest files contain environment-specific values that must be ed
 !!! warning "The NAS export path contains a volume UUID"
     `shared-data-pv.yml` hardcodes a UniFi volume UUID that will be different on any replacement NAS. The same path is set independently in `ansible/inventory/<cluster>/group_vars/all.yml` as `nfs_nas_export_path`; both must agree.
 
-### Proxmox bootstrap secrets and template ownership
+### Proxmox Bootstrap Secrets and Template Ownership
 
 Store `vault_tfc_agent_token` and `vault_pve_ups_upsmon_password` in `ansible/inventory/homelabpve01/group_vars/all/vault.yml` using Ansible Vault. Use at least 16 letters, digits, underscores or hyphens for the UPS credential. The UPS server listens on the host LAN address for monitoring, so a public or default password is unsafe.
 

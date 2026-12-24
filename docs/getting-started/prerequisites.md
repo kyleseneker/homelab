@@ -53,6 +53,6 @@ Install the following tools on the machine you will run deployments from:
 !!! tip
     Run `make deps` to install the required Ansible Galaxy collections. All other tools listed above must be installed manually.
 
-## Bootstrap dependencies
+## Bootstrap Dependencies
 
 Before `make pve-configure`, set the host inventory and store an HCP Terraform agent token, a private UPS monitor password, an ACME contact address and the Proxmox certificate's Route 53 key in Ansible Vault. The playbook changes host networking and can reboot for IOMMU, so run it in a maintenance window with console access. HCP Terraform needs its two workspaces and an agent pool that reaches the private Proxmox endpoint. The [Quick Start](quick-start.md) walks through each step.

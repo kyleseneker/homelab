@@ -23,7 +23,7 @@ Exportarr exports Prometheus metrics from Sonarr, Radarr, Prowlarr and Bazarr, s
 
 Each exporter is its own Deployment (one app-template controller per target app) with its own Service and ServiceMonitor.
 
-### Resources (per exporter)
+### Resources (per Exporter)
 
 | | CPU | Memory |
 |---|-----|--------|

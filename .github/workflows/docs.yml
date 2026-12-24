@@ -1,13 +1,13 @@
-name: docs
+name: Docs
 
 on:
   push:
     branches: [main]
-    paths: [docs/**, overrides/**, mkdocs.yml, docs-requirements.txt]
+    paths: [docs/**, overrides/**, mkdocs.yml, docs-requirements.txt, Makefile, .github/workflows/docs.yml]
+  workflow_dispatch:
 
 permissions:
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: pages
@@ -17,12 +17,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
-      - run: pip install -r docs-requirements.txt
-      - run: mkdocs build --strict
+      - run: make docs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
@@ -30,6 +29,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

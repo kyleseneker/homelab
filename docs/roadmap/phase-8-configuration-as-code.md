@@ -4,7 +4,7 @@
 
 **Goal:** Rebuild the useful media platform, including internal application settings and valuable household state.
 
-## 8.1 Prove empty-database bootstrap
+## 8.1 Prove Empty-Database Bootstrap
 
 - [ ] Produce a credential dependency map, including keys needed to start apps versus keys the apps create themselves.
 - [ ] Verify first boot for Bazarr, Seerr and qBittorrent, not only a reconcile against existing databases.
@@ -14,13 +14,13 @@
 - [ ] Verify operator reconcile errors and repeated drift reach an external notification destination.
 - [ ] Test application API payloads against the pinned applications. Schema-valid YAML and HTTP 2xx alone do not establish that a setting took effect.
 
-## 8.2 Remove conflicting and obsolete ownership
+## 8.2 Remove Conflicting and Obsolete Ownership
 
 - [ ] Confirm notification wiring has exactly one owner.
 - [ ] Keep desired settings in Git and secrets in Vault; document intentional UI-only exceptions.
 - [ ] Keep the supported CRD schemas and chart versions aligned in validation and Renovate.
 
-## 8.3 Household media outcomes
+## 8.3 Household Media Outcomes
 
 - [ ] Verify Gluetun blocks download traffic before tunnel readiness and after tunnel loss; confirm forwarded-port updates reach qBittorrent.
 - [ ] Run a request-to-playback acceptance test: Seerr request, acquisition, import, Jellyfin refresh, subtitles, hardware-assisted playback and resume.

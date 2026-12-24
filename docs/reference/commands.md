@@ -6,8 +6,8 @@ All operational commands are defined as Makefile targets. Proxmox targets (`pve-
 
 | Command | Description |
 |---------|-------------|
-| `make docs` | Build documentation site |
-| `make docs-serve` | Serve documentation site locally |
+| `make docs` | Build the docs site, failing on a broken link |
+| `make docs-serve` | Serve the docs site locally |
 
 ## Setup
 
@@ -122,7 +122,7 @@ make PVE_HOST=homelabpve02 pve-configure
 make CLUSTER=homelabk8s02 k8s-deploy
 ```
 
-## Credentials and context
+## Credentials and Context
 
 Make defaults `KUBECONFIG` to the repository's kubeconfig. Set it explicitly when using another cluster; `CLUSTER` selects Terraform and inventory paths but does not verify the API server identity. `make k8s-deploy` fetches its kubeconfig before applying bootstrap resources.
 

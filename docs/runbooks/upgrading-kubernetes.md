@@ -4,11 +4,11 @@ Changing the version variables does not upgrade a running cluster. The bootstrap
 
 kubeadm does not skip minors. Pick each target patch from the [release history](https://kubernetes.io/releases/patch-releases/) and follow the [upstream upgrade procedure](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/) for that minor.
 
-## Current platform
+## Current Platform
 
 Production runs Kubernetes 1.35.10, set by `k8s_control_plane_version` in `ansible/group_vars/all/vars.yml`. Kubernetes 1.35 enters maintenance mode on 2026-12-28 and reaches end of life on 2027-02-28. [Phase 2.1](../roadmap/phase-2-kubernetes-hardening.md#21-upgrade-the-unsupported-platform) tracks the next step and what it waits on, such as Cilium and Kyverno support for the target minor.
 
-## Before each minor upgrade
+## Before Each Minor Upgrade
 
 - Confirm the live versions with `kubectl get nodes -o wide` and `kubectl version`. Do not infer them from Git.
 - Rehearse the step on a drill cluster built at production's version, as the upgrade rehearsal in [ADR-037](../decisions/037-disposable-recovery-drills.md) describes. Drills build single machines today, and a full drill cluster is open work in [Phase 1.3](../roadmap/phase-1-foundations.md#13-run-recovery-drills-and-test-ups-shutdown).
@@ -24,7 +24,7 @@ Production runs Kubernetes 1.35.10, set by `k8s_control_plane_version` in `ansib
 - Confirm `kms-providers` reports `ok` in `kubectl get --raw='/readyz?verbose'`. `kubeadm upgrade apply` regenerates the API server manifest from the stored cluster configuration, which carries the audit and Secret encryption settings. The KMS plugin is a separate static pod that the upgrade does not touch.
 - Verify node readiness, Argo CD health, storage mounts and backup jobs.
 
-## Run the upgrade playbook
+## Run the Upgrade Playbook
 
 After choosing an exact patch and verifying a recovery checkpoint, run the upgrade playbook:
 
@@ -50,7 +50,7 @@ Argo CD can briefly report Applications as Unknown while the API server restarts
 
 An unjoined clone can take the inventory's version before it joins. An initialized node must use the upgrade playbook. The commands below are the same procedure, for diagnosis and manual recovery.
 
-## Configure the package repository on each node
+## Configure the Package Repository on Each Node
 
 Select an exact patch and Debian package version for the **next** minor. Run this on the control plane first and later on each worker. Replace the values below before using them:
 
@@ -71,7 +71,7 @@ apt-cache madison kubeadm
 
 Verify `TARGET_PACKAGE` exists in the output, and update it if the published package suffix differs. The previous minor's repository can stay during the transition. Remove its entry after that minor upgrade completes.
 
-## Upgrade the control plane
+## Upgrade the Control Plane
 
 On the control plane:
 
@@ -107,7 +107,7 @@ kubectl wait --for=condition=Ready node/homelabk8s01-node-1 --timeout=300s
 kubectl get --raw='/readyz?verbose'
 ```
 
-## Upgrade each worker
+## Upgrade Each Worker
 
 Complete all steps and verify workloads on one worker before starting the next. From the administrator machine:
 
@@ -136,7 +136,7 @@ kubectl uncordon <node-name>
 kubectl wait --for=condition=Ready node/<node-name> --timeout=300s
 ```
 
-## Verify and record the completed step
+## Verify and Record the Completed Step
 
 Check node versions, system pods, Cilium status, DNS, Gateway routes, a GPU transcode, NFS access, Argo CD application health and a new backup. Confirm the etcd image kubeadm selected with `sudo kubeadm config images list --kubernetes-version v<version>`.
 
@@ -149,7 +149,7 @@ Then update the pins together:
 
 Rebuild the template with `make packer-build` and boot-test a clone before using it for replacement nodes. The build refuses to run while VM `9000` exists, so back up and remove the old template first. Repeat the whole process for the next minor until you reach the destination.
 
-## If an upgrade fails
+## If an Upgrade Fails
 
 Keep the affected node cordoned. Inspect `journalctl -u kubelet`, `kubectl get pods -n kube-system`, the Cilium logs and `/readyz?verbose`. Do not rerun the bootstrap playbook as an upgrade repair, and do not downgrade packages or etcd data blindly. Use the target release's kubeadm recovery guidance and the verified backups. Treat storage and PDB failures as maintenance problems, and do not force-delete stateful pods.
 

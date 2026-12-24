@@ -36,7 +36,7 @@ applications that are not deployed, along with their CRDs, RBAC and controllers.
 Indexers are declared only against Prowlarr. Prowlarr's own sync fans them into Sonarr and
 Radarr, which removes the largest ordering hazard between instances.
 
-### Reconcile semantics
+### Reconcile Semantics
 
 - **Adopt by name.** A resource that already exists is matched and updated rather than
   duplicated, so the operator can be introduced to a populated instance.
@@ -52,7 +52,7 @@ Radarr, which removes the largest ordering hazard between instances.
 - **`driftPolicy: observe`** records drift without writing, so a CR can be adopted against a
   live instance and measured before the operator is given write authority.
 
-### Guarding against silent success
+### Guarding Against Silent Success
 
 These APIs accept a payload containing keys they do not recognise, ignore them, and answer
 2xx. A field the operator maps to the wrong name is therefore inert while the CR reports

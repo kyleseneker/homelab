@@ -23,7 +23,7 @@ Current smart home devices are Wi-Fi devices that mostly depend on vendor clouds
 
 Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, deployed with app-template ([ADR-008](008-bjw-s-app-template.md)) through the ApplicationSet.
 
-### Image and pod security
+### Image and Pod Security
 
 - Use the rootless `ghcr.io/home-operations/home-assistant` image, pinned by version and digest as its maintainers require ([home-operations/containers](https://github.com/home-operations/containers)). It tracks Home Assistant releases, runs without s6-overlay as `nobody`, and supports a read-only root filesystem with `/config` and `/tmp` writable.
 - Set the pod's security context explicitly:
@@ -33,7 +33,7 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
     - `automountServiceAccountToken: false`, since Home Assistant needs no Kubernetes API access
 - Label the namespace `pod-security.kubernetes.io/enforce: restricted`. It needs no Kyverno exclusions.
 
-### Networking and access
+### Networking and Access
 
 - Cilium's `eth0` carries cluster, gateway and internet traffic, and holds the default route.
 - Home Assistant's own attachment definition ([ADR-028](028-multus-iot-attachments.md)) gives it 192.168.20.10 on VLAN 20, IPv4 only, for discovery and local device control. The Proxmox NIC filter admits only discovery traffic and the ports listed for Home Assistant in its app doc.
@@ -43,7 +43,7 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
 - Set the internal and external URLs to `https://ha.home.seneker.io`, so discovery never hands out the VLAN 20 address.
 - Do not place Home Assistant behind the Authentik outpost. Its companion apps cannot complete a proxied browser login, which is the same reason Jellyfin stays off it ([ADR-010](010-authentik-sso.md)).
 
-### Onboarding and authentication
+### Onboarding and Authentication
 
 - Deploy first without the route and without the attachment. Complete onboarding through a port-forward. Then set trusted proxies and URLs, and only then add the route and the attachment.
 - Recovery follows the same order. Never expose a Home Assistant whose `/config` is empty.
@@ -52,14 +52,14 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
 - Never enable the `trusted_networks` auth provider.
 - Alert through Loki on authentication failures and bans.
 
-### Credentials Home Assistant holds
+### Credentials Home Assistant Holds
 
 - **UniFi**: Use a dedicated local View Only account, which is enough for presence detection. Home Assistant gets no switch, PoE or firewall control, and never the controller's administrative API key ([UniFi integration](https://www.home-assistant.io/integrations/unifi/)).
 - **Vendor clouds**: Use dedicated accounts with multi-factor authentication where vendors support it. Prefer local integrations to cloud ones.
 - **Prometheus**: The scrape token comes from a dedicated non-admin user. It can still control entities, so it lives in Vault, syncs only into `home-automation` through External Secrets ([ADR-007](007-vault-eso-secrets.md)), and rotates with the other secrets.
 - **Inventory**: List every credential Home Assistant holds in its app doc, so each can be revoked.
 
-### State and configuration
+### State and Configuration
 
 - Schedule the pod only on workers labelled `home.seneker.io/iot-vlan=true`, the workers that can carry the attachment.
 - Keep `/config` on a Proxmox disk ([ADR-040](040-proxmox-csi-volumes.md)), because the recorder's SQLite database must not live on NFS ([ADR-006](006-nfs-local-path-storage.md)). Velero skips those disks, so the plaintext `.storage` never leaves the host except inside encrypted backups.
@@ -73,7 +73,7 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
 - Add the namespace to Velero's daily stateful schedule and to the separate offsite schedule, which has its own namespace list ([ADR-013](013-backup-strategy.md), [ADR-025](025-garage-velero-local-backups.md)).
 - Alert on the backup integration's last-successful-backup sensor through the Prometheus export.
 
-### Network policy and observability
+### Network Policy and Observability
 
 - Add CiliumNetworkPolicies for the namespace:
     - Deny ingress by default, then allow port 8123 from the gateway and the Prometheus pod.
@@ -82,12 +82,12 @@ Run Home Assistant Container on homelabk8s01 in a `home-automation` namespace, d
 - These policies do not cover the VLAN 20 attachment.
 - Scrape the `prometheus` integration with a ServiceMonitor, and probe the route with Blackbox ([ADR-022](022-synthetic-monitoring-and-delivery.md)).
 
-### Supply chain
+### Supply Chain
 
 - Install custom integrations only through Home Assistant's built-in marketplace, where each install needs an administrator to accept a risk notice. Review each integration before installing it and record it in the app doc, since it runs with Home Assistant's full access. The marketplace fetches its catalog from GitHub through the HTTPS egress rule above, and the image installs each integration's Python dependencies from PyPI on every start.
 - Renovate proposes image updates. Read each release's backward-incompatible changes before merging.
 
-### Radios and companion services
+### Radios and Companion Services
 
 - Use no USB passthrough. Zigbee and Thread coordinators are network-attached on VLAN 20, with an administrator password set. Bluetooth comes from ESPHome proxies with API encryption keys.
 - Deploy companion services (MQTT with Zigbee2MQTT, the matter.js Matter server) as separate apps when the first device needs them. Each gets the same pod security, its own attachment definition and address, and its own Proxmox filter entry. MQTT requires TLS and per-client credentials.
