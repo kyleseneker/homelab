@@ -51,6 +51,7 @@ Used for app-to-app communication within the cluster. These follow the standard 
 | qBittorrent | `http://downloads.media.svc.cluster.local:8080` |
 | Tdarr | `http://tdarr.media.svc.cluster.local:8265` |
 | Loki | `http://loki.monitoring.svc.cluster.local:3100` |
+| Thanos Querier | `http://thanos-query.monitoring.svc.cluster.local:9090` |
 | Garage (S3) | `http://garage.garage.svc.cluster.local:3900` |
 | Garage (admin, metrics) | `http://garage.garage.svc.cluster.local:3903` |
 | Exportarr (Sonarr) | `http://exportarr-sonarr.media.svc.cluster.local:9707` |

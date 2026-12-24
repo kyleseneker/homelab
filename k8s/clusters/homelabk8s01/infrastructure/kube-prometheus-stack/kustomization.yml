@@ -13,3 +13,4 @@ resources:
   - networkpolicy.yml
   - prometheus-pdb.yml
   - proxmox-host-scrape.yml
+  - thanos-query.yml

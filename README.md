@@ -68,7 +68,7 @@ flowchart LR
 | Storage | NFS dynamic provisioning, Proxmox CSI disks (SQLite workloads), Garage (S3-compatible object storage) |
 | Secrets | HashiCorp Vault (AWS KMS auto-unseal) + External Secrets Operator |
 | Auth | Authentik SSO (proxy outpost, OIDC for Grafana and Argo CD, LDAP for Jellyfin) |
-| Monitoring | Prometheus, Grafana, Loki, Alloy, Alertmanager, Exportarr, NUT Exporter, SNMP Exporter, unpoller, Blackbox Exporter, Pushgateway, Uptime Kuma |
+| Monitoring | Prometheus, Thanos Querier, Grafana, Loki, Alloy, Alertmanager, Exportarr, NUT Exporter, SNMP Exporter, unpoller, Blackbox Exporter, Pushgateway, Uptime Kuma |
 | Backups | Velero (Garage on-site + AWS S3 offsite), etcd snapshots, Vault snapshots, application database dumps, nightly restore tests |
 | Capacity | VPA + Goldilocks (recommend-only) |
 | Policy | Kyverno admission policies |

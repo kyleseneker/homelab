@@ -151,7 +151,7 @@ Each application has its own PVC for configuration and database storage. SQLite-
 
 | Component | PVC | StorageClass | Size | Purpose |
 |-----------|-----|--------------|------|---------|
-| Prometheus | `prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` | `proxmox-lvm` | 25Gi | Metrics time-series data |
+| Prometheus | `prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0` and `-1` | `proxmox-lvm` | 25Gi each | Metrics time-series data |
 | Alertmanager | `alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0` and `-1` | `proxmox-lvm` | 1Gi each | Silences and notification log |
 | Loki | `storage-loki-0` | `proxmox-lvm` | 10Gi | Write-ahead log and working files; chunks and index live in Garage |
 | Grafana | `kube-prometheus-stack-grafana` | `nfs-client` | 2Gi | Dashboards and data source configuration |
@@ -166,6 +166,6 @@ Each application has its own PVC for configuration and database storage. SQLite-
 
 Prometheus is on `proxmox-lvm` because heavy random TSDB I/O over NFS degrades queries and risks corruption. The trade-off is that its history is outside the backup path. Its size retention caps persisted blocks only. The WAL and head need more space, so the claim is larger than the cap, and the volume usage alerts warn before it fills.
 
-Alertmanager runs two replicas, one per worker, each with its own `proxmox-lvm` volume. While a node is drained its replica waits for it and the other keeps alerting, and alerting never waits on the NAS.
+Prometheus and Alertmanager each run two replicas, one per worker, each with its own `proxmox-lvm` volume. While a node is drained its replicas wait for it and the others keep alerting, and alerting never waits on the NAS.
 
 Loki's write-ahead log is on `proxmox-lvm` for a similar reason. It holds files open for long periods, and a NAS reboot can leave it with a stale NFS file handle. Its chunks and index reach the NAS through Garage's S3 API instead ([ADR-038](../decisions/038-loki-object-storage.md)).

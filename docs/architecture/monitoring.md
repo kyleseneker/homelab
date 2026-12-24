@@ -21,7 +21,8 @@ flowchart TD
     end
 
     subgraph monitoring["monitoring Namespace"]
-        prom["Prometheus"]
+        prom["Prometheus\n(two replicas)"]
+        thanos["Thanos Querier"]
         loki["Loki"]
         grafana["Grafana"]
         am["Alertmanager"]
@@ -49,7 +50,8 @@ flowchart TD
     auditLog -->|"audit events"| alloyDs
     alloyDs -->|"labeled logs"| loki
     loki --> garage
-    prom -->|"metrics queries"| grafana
+    prom --> thanos
+    thanos -->|"metrics queries"| grafana
     loki -->|"log queries"| grafana
     prom -->|"alerting rules"| am
     loki -->|"LogQL rules"| am
@@ -59,7 +61,7 @@ flowchart TD
 
 | Component | Role |
 |-----------|------|
-| [kube-prometheus-stack](../infrastructure/kube-prometheus-stack.md) | Prometheus, Grafana, Alertmanager, Node Exporter and kube-state-metrics |
+| [kube-prometheus-stack](../infrastructure/kube-prometheus-stack.md) | Prometheus, Thanos Querier, Grafana, Alertmanager, Node Exporter and kube-state-metrics |
 | [Loki](../infrastructure/loki.md) | Log storage and LogQL alerting |
 | [Alloy](../infrastructure/alloy.md) | DaemonSet collecting pod logs and the API server audit log |
 | [Proxmox host metrics](../infrastructure/proxmox-host-metrics.md) | node-exporter on the hypervisor, for hardware the VMs cannot see |
@@ -76,7 +78,9 @@ flowchart TD
 
 Prometheus is the central metrics store. Besides Node Exporter, kube-state-metrics and the kubelets, it scrapes the exporters above and any target declared by a ServiceMonitor or PodMonitor; scrape annotations alone are not a discovery mechanism. Velero, Garage, Alloy and Loki expose their own ServiceMonitors.
 
-Prometheus keeps its TSDB on a `proxmox-lvm` volume, which follows it between workers and is not backed up. [Storage](storage.md#infrastructure-storage) explains the trade-off.
+Prometheus runs two replicas, one per worker, that scrape the same targets separately. Each has a gap from its own node's reboots, so Grafana reads them through [Thanos Querier](../infrastructure/kube-prometheus-stack.md#thanos-querier), which merges both into one view.
+
+Each replica keeps its TSDB on its own `proxmox-lvm` volume, which is not backed up. [Storage](storage.md#infrastructure-storage) explains the trade-off.
 
 Blackbox `Probe` resources check trusted HTTPS against direct health endpoints, and the expected Authentik login redirect for protected routes ([ADR-022](../decisions/022-synthetic-monitoring-and-delivery.md)). A redirect proves that DNS, TLS, the Gateway and the outpost work, not that the backend is healthy, so application and workload metrics stay alongside it.
 
@@ -102,7 +106,7 @@ Each instance streams the logs of pods on its own node through the Kubernetes AP
 
 ## Alerting
 
-Prometheus rules and Loki's LogQL rules both go to Alertmanager, which routes to a Slack `#alerts` channel. It runs two replicas, one per worker, that share silences, so rebooting a node does not stop alerts. Alertmanager also sends a Watchdog heartbeat to an external service, which raises an alarm if the heartbeat stops. [Alerting](../infrastructure/alerting.md) lists the custom rules.
+Prometheus rules and Loki's LogQL rules both go to Alertmanager, which routes to a Slack `#alerts` channel. Prometheus and Alertmanager each run two replicas, one per worker, so rebooting a node does not stop metric alerts. Both Prometheus replicas send every alert, and Alertmanager drops the duplicates. Loki runs one replica, so its log alerts pause while it moves. Alertmanager also sends a Watchdog heartbeat to an external service, which raises an alarm if the heartbeat stops. [Alerting](../infrastructure/alerting.md) lists the custom rules.
 
 ## Kubernetes Audit Logging
 
@@ -145,7 +149,7 @@ In Grafana Explore, query Loki with:
 
 ## Grafana
 
-Grafana has Prometheus and Loki provisioned as data sources, so metrics and logs can be explored side by side. Its dashboards are the chart's built-in ones, two capacity dashboards ([kube-prometheus-stack](../infrastructure/kube-prometheus-stack.md#custom-dashboards)) and the network dashboards that ship with [unpoller](../infrastructure/unpoller.md#dashboards).
+Grafana has Prometheus (through Thanos Querier) and Loki provisioned as data sources, so metrics and logs can be explored side by side. Its dashboards are the chart's built-in ones, two capacity dashboards ([kube-prometheus-stack](../infrastructure/kube-prometheus-stack.md#custom-dashboards)) and the network dashboards that ship with [unpoller](../infrastructure/unpoller.md#dashboards).
 
 ## Capacity Planning
 

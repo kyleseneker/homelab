@@ -1,6 +1,6 @@
 # kube-prometheus-stack
 
-kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, kube-state-metrics and the Prometheus Operator into one Helm release. How the monitoring pieces fit together is in [Monitoring & Observability](../architecture/monitoring.md).
+kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, kube-state-metrics and the Prometheus Operator into one Helm release. Thanos Querier runs beside it from a plain manifest. How the monitoring pieces fit together is in [Monitoring & Observability](../architecture/monitoring.md).
 
 ## Details
 
@@ -15,12 +15,22 @@ kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, 
 
 ### Prometheus
 
+- **Replicas**: Two, one on each worker (`podAntiAffinity: hard`). Each scrapes every target, evaluates every rule and sends its alerts to Alertmanager, so alerts keep working while a node reboots. A drained node's replica waits for the node to return.
 - **Retention**: 30 days or 18GB of persisted blocks, whichever comes first. The WAL and head need space beyond that.
-- **Storage**: 25Gi `proxmox-lvm` PVC, leaving room above the retention size for the WAL, the head and compaction
+- **Storage**: 25Gi `proxmox-lvm` PVC per replica, leaving room above the retention size for the WAL, the head and compaction
 - **Resources**: Requests 200m CPU and 512Mi memory, limits 1 CPU and 2Gi memory
-- **Route**: `prometheus.home.seneker.io`, behind the Authentik proxy outpost
+- **Route**: `prometheus.home.seneker.io`, behind the Authentik proxy outpost. The Service uses `ClientIP` session affinity, so the UI stays on one replica.
 - **Service discovery**: `serviceMonitorSelectorNilUsesHelmValues` and `podMonitorSelectorNilUsesHelmValues` are `false`, so Prometheus picks up every ServiceMonitor and PodMonitor in every namespace. `Probe` and `ScrapeConfig` resources use the chart's default selector and need the `release: kube-prometheus-stack` label.
 - **Rules**: `ruleSelectorNilUsesHelmValues: false`, so every `PrometheusRule` in the cluster is loaded. The homelab rules and the other apps' rules are listed in [Alerting](alerting.md).
+
+### Thanos Querier
+
+The replicas scrape separately, so each has a gap from its own node's reboots. Thanos Querier (`thanos-query.yml`) reads both and returns one merged result, and Grafana queries it instead of Prometheus.
+
+- **Sidecar**: `prometheusSpec.thanos` adds a Thanos container to each Prometheus pod, and `thanosService` is the headless Service the Querier finds them through.
+- **Deduplication**: `prometheus_replica` and `prometheus` are both replica labels, so results carry the same labels as a direct Prometheus query.
+- **Scope**: No object storage, store gateway or compactor. The Querier keeps no data, and alerts do not pass through it.
+- **Version**: The Querier's image is pinned in its manifest. The sidecar's comes from the chart.
 
 ### Grafana
 
@@ -29,7 +39,7 @@ kube-prometheus-stack bundles Prometheus, Grafana, Alertmanager, Node Exporter, 
 - **Storage**: 2Gi PVC on `nfs-client`
 - **Route**: `grafana.home.seneker.io`
 - **Security context**: Runs as UID/GID 472
-- **Data sources**: Prometheus, and Loki at `http://loki.monitoring.svc.cluster.local:3100`
+- **Data sources**: Prometheus through Thanos Querier at `http://thanos-query.monitoring.svc.cluster.local:9090`, and Loki at `http://loki.monitoring.svc.cluster.local:3100`
 - **Unified storage**: `grafana.ini` sets `unified_storage.migration_parquet_buffer`, so Grafana's migration into unified storage stages through Parquet and avoids SQLite lock contention on the NFS volume
 
 ### Alertmanager

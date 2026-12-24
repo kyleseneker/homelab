@@ -5,7 +5,23 @@ customRules:
   AlertmanagerClusterFailedPeers:
     for: 30m
 prometheus:
+  service:
+    sessionAffinity: ClientIP
+  thanosService:
+    enabled: true
+  thanosServiceMonitor:
+    enabled: true
   prometheusSpec:
+    replicas: 2
+    podAntiAffinity: hard
+    thanos:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
     retention: 30d
     # Leaves room on the 25Gi volume for the WAL, the head and compaction,
     # which writes a merged block before deleting its sources.
@@ -56,6 +72,8 @@ grafana:
     unified_storage:
       migration_parquet_buffer: true
   sidecar:
+    datasources:
+      url: http://thanos-query.monitoring.svc.cluster.local:9090
     resources:
       requests:
         cpu: 10m
