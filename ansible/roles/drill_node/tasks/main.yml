@@ -43,21 +43,40 @@
     replace: '\1 --node-ip={{ k8s_node_address }}\2'
   when: k8s_node_address is defined
 
-- name: Create the timesyncd drop-in directory
-  ansible.builtin.file:
-    path: /etc/systemd/timesyncd.conf.d
-    state: directory
-    mode: "0755"
+- name: Check whether chrony keeps the time
+  ansible.builtin.stat:
+    path: /usr/sbin/chronyd
+  register: drill_node_chrony
 
-- name: Use the fence's time server
+# This replaces Ubuntu's authenticated pools: while any is configured, chrony
+# will not set the clock from the fence's unauthenticated server alone.
+- name: Use the fence's time server in chrony
   ansible.builtin.copy:
-    dest: /etc/systemd/timesyncd.conf.d/drill.conf
+    dest: /etc/chrony/sources.d/ubuntu-ntp-pools.sources
     content: |
-      [Time]
-      NTP={{ drill_node_fence }}
-      FallbackNTP=
+      server {{ drill_node_fence }} iburst
     mode: "0644"
-  notify: Restart timesyncd
+  when: drill_node_chrony.stat.exists
+  notify: Restart chrony
+
+- name: Use the fence's time server in timesyncd
+  when: not drill_node_chrony.stat.exists
+  block:
+    - name: Create the timesyncd drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/timesyncd.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Point timesyncd at the fence
+      ansible.builtin.copy:
+        dest: /etc/systemd/timesyncd.conf.d/drill.conf
+        content: |
+          [Time]
+          NTP={{ drill_node_fence }}
+          FallbackNTP=
+        mode: "0644"
+      notify: Restart timesyncd
 
 - name: Send apt through the fence's proxy
   ansible.builtin.copy:

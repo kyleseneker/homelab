@@ -1,11 +1,15 @@
 ---
+- name: Install the generic kernel
+  ansible.builtin.apt:
+    name: linux-image-generic
+    state: present
+
+# Ubuntu's 7.0 kernels ship i915 in linux-modules and have no extra package.
 - name: Install kernel extra modules for i915
   ansible.builtin.apt:
-    name:
-      - linux-image-generic
-      - "linux-modules-extra-{{ ansible_kernel }}"
+    name: "linux-modules-extra-{{ ansible_kernel }}"
     state: present
-  register: igpu_kernel_modules_install
+  when: ansible_kernel is version('7.0', '<')
 
 - name: Load i915 module
   community.general.modprobe:
