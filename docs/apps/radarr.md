@@ -27,7 +27,7 @@ Velero skips `data`.
 
 | | CPU | Memory |
 |---|-----|--------|
-| Requests | 250m | 512Mi |
+| Requests | 100m | 512Mi |
 | Limits | 500m | 1Gi |
 
 ## Key Configuration

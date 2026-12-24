@@ -33,7 +33,7 @@ controllers:
               - FOWNER
         resources:
           requests:
-            cpu: 500m
+            cpu: 200m
             memory: 1Gi
             ephemeral-storage: 1Gi
           limits:

@@ -30,7 +30,7 @@ Velero skips `data` and `dri`.
 
 | | CPU | Memory | Ephemeral storage |
 |---|-----|--------|-------------------|
-| Requests | 500m | 1Gi | 1Gi |
+| Requests | 200m | 1Gi | 1Gi |
 | Limits | 3000m | 4Gi | 4Gi |
 
 The ephemeral-storage limit bounds what Tdarr can write to the node's root disk. Without it, an
