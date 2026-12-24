@@ -1,12 +1,25 @@
-# Homelab
+<h1 align="center">Homelab</h1>
 
-[![validate](https://github.com/kyleseneker/homelab/actions/workflows/validate.yml/badge.svg)](https://github.com/kyleseneker/homelab/actions/workflows/validate.yml)
-[![docs](https://github.com/kyleseneker/homelab/actions/workflows/docs.yml/badge.svg)](https://github.com/kyleseneker/homelab/actions/workflows/docs.yml)
-[![license](https://img.shields.io/github/license/kyleseneker/homelab)](LICENSE)
+<p align="center">
+  Infrastructure-as-code for my homelab.
+</p>
 
-Infrastructure-as-code for my homelab. Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisions VMs, Ansible bootstraps Kubernetes clusters, and Argo CD manages workloads via GitOps.
+<p align="center">
+  <a href="https://github.com/kyleseneker/homelab/actions/workflows/validate.yml"><img src="https://github.com/kyleseneker/homelab/actions/workflows/validate.yml/badge.svg" alt="validate"></a>
+  <a href="https://github.com/kyleseneker/homelab/actions/workflows/docs.yml"><img src="https://github.com/kyleseneker/homelab/actions/workflows/docs.yml/badge.svg" alt="docs"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kyleseneker/homelab" alt="license"></a>
+</p>
 
-**[Read the full documentation](https://kyle.seneker.io/homelab/)**, or run `make docs-serve` to browse locally.
+<p align="center">
+  <a href="https://kyle.seneker.io/homelab/">Documentation</a> ·
+  <a href="docs/getting-started/quick-start.md">Quick Start</a> ·
+  <a href="docs/architecture/overview.md">Architecture</a> ·
+  <a href="docs/runbooks/disaster-recovery.md">Runbooks</a>
+</p>
+
+---
+
+Ansible configures Proxmox hosts, Packer builds VM templates, Terraform provisions VMs, Ansible bootstraps Kubernetes clusters, and Argo CD manages workloads via GitOps.
 
 ## At a Glance
 
@@ -90,8 +103,8 @@ See the [full quick start guide](docs/getting-started/quick-start.md) for config
 
 ## Documentation
 
-| Section | Description |
-|---------|-------------|
+| Document | Description |
+|----------|-------------|
 | [Getting Started](docs/getting-started/quick-start.md) | Prerequisites, deployment walkthrough, configuration reference |
 | [Architecture](docs/architecture/overview.md) | System design, GitOps flow, networking, storage, monitoring |
 | [Apps](docs/apps/index.md) | Per-app details for the media stack, Arrchitect, Home Assistant, Homepage and Uptime Kuma |
@@ -100,3 +113,11 @@ See the [full quick start guide](docs/getting-started/quick-start.md) for config
 | [Decisions](docs/decisions/001-kubeadm-cluster-bootstrap.md) | Architecture decision records |
 | [Roadmap](docs/roadmap/index.md) | Assessment of known gaps and the phased plan to close them |
 | [Reference](docs/reference/commands.md) | Makefile commands, service URLs, repo layout, hardware inventory |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
