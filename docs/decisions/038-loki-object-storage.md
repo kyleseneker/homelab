@@ -23,7 +23,7 @@ The cluster already keeps SQLite databases and Prometheus's TSDB off NFS for the
 Follow Grafana's production layout: chunks and the index in object storage, the write-ahead log on local disk.
 
 - **Object storage**: Loki stores chunks, the TSDB index and delete requests in a dedicated `loki` bucket in Garage. Its access key works only on that bucket, and a bucket quota keeps logs from crowding out the Velero backups that share Garage.
-- **Local disk**: the write-ahead log and Loki's working directories (the TSDB head and cache, and the compactor's scratch space) live on a Proxmox disk ([ADR-040](040-proxmox-csi-volumes.md)). Loki stays one replica, as Prometheus does.
+- **Local disk**: the write-ahead log and Loki's working directories (the TSDB head and cache, and the compactor's scratch space) live on a Proxmox disk ([ADR-040](040-proxmox-csi-volumes.md)). Loki stays one replica.
 - **Retention**: 7 days, enforced by the compactor against the bucket.
 - **Alerts**: `AlloyLogsDropped` covers ingestion loss. `LokiChunkFlushFailures` covers failed chunk flushes, which is also how a full bucket shows up, and `LokiCompactorStalled` a compactor that stops completing runs.
 
