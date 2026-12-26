@@ -4,7 +4,7 @@ controllers:
       main:
         image:
           repository: lscr.io/linuxserver/radarr
-          tag: 7.0.3
+          tag: 7.1.2
         envFrom:
           - configMapRef:
               name: media-env
