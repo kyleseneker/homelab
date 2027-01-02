@@ -5,7 +5,7 @@ controllers:
       gluetun-servers:
         image:
           repository: qmcgaw/gluetun
-          tag: v3.41.3
+          tag: v3.41.4
         command:
           - /bin/sh
           - -c
@@ -32,14 +32,14 @@ controllers:
         restartPolicy: Always
         image:
           repository: qmcgaw/gluetun
-          tag: v3.41.3
+          tag: v3.41.4
         env:
           VPN_SERVICE_PROVIDER: private internet access
           SERVER_REGIONS: CA Montreal
           UPDATER_PERIOD: 24h
           VPN_PORT_FORWARDING: 'on'
           FIREWALL_INPUT_PORTS: '8080'
-          DOT: 'off'
+          BLOCK_MALICIOUS: 'off'
         envFrom:
           - secretRef:
               name: vpn-credentials
@@ -244,6 +244,11 @@ persistence:
           - path: /data/torrents
             subPath: torrents
 defaultPodOptions:
+  # Gluetun's firewall blocks cluster DNS, and the cluster's search suffixes stall its startup check.
+  dnsPolicy: None
+  dnsConfig:
+    nameservers:
+      - 1.1.1.1
   annotations:
     reloader.stakater.com/auto: 'true'
     backup.velero.io/backup-volumes-excludes: data
