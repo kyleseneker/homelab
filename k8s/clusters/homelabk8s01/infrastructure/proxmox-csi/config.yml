@@ -3,7 +3,7 @@ namespace: proxmox-csi
 sourceType: helm
 chartRepo: ghcr.io/sergelogvinov/charts
 chartName: proxmox-csi-plugin
-chartVersion: 0.5.17
+chartVersion: 0.5.19
 createNamespace: true
 hasResources: true
 syncOptions:
