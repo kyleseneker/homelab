@@ -26,7 +26,7 @@ pve_drill_fence_registries:
   - name: lscr.io
     upstream: https://lscr.io
     port: 5005
-    probe: linuxserver/prowlarr:3.1.0
+    probe: linuxserver/prowlarr:3.2.1
   - name: reg.kyverno.io
     upstream: https://reg.kyverno.io
     port: 5006

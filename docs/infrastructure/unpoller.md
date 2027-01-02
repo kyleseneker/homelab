@@ -8,8 +8,8 @@ Reads the UniFi Network API on the Dream Router every 30 seconds and exports Wi-
 |-------|-------|
 | Chart | `app-template` |
 | Repository | <https://bjw-s-labs.github.io/helm-charts> |
-| Version | 5.4.0 |
-| Image | `ghcr.io/unpoller/unpoller:v5.12.0` |
+| Version | 5.5.2 |
+| Image | `ghcr.io/unpoller/unpoller:v5.16.1` |
 | Namespace | `monitoring` |
 | Port | 9130 |
 | Controller | `https://192.168.10.1`, TCP 443 |

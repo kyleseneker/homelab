@@ -706,7 +706,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "unpoller_site_intenet_drops_total{site_name=~\"$Site\",subsystem=~\"$Subsystem\"}",
+              "expr": "unpoller_site_internet_drops_total{site_name=~\"$Site\",subsystem=~\"$Subsystem\"}",
               "interval": "$Smooth",
               "legendFormat": "{{subsystem}} Drops",
               "refId": "H"
