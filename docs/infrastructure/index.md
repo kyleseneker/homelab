@@ -27,7 +27,7 @@ This section documents the infrastructure layer of the homelab Kubernetes cluste
 | kube-prometheus-stack | monitoring | helm | kube-prometheus-stack | 97.3.1 |
 | Loki | monitoring | helm | loki | 22.8.4 |
 | Alloy | monitoring | helm | alloy | 1.17.0 |
-| Blackbox Exporter | monitoring | helm | prometheus-blackbox-exporter | 12.1.1 |
+| Blackbox Exporter | monitoring | helm | prometheus-blackbox-exporter | 13.0.1 |
 | NUT Exporter | monitoring | helm | app-template | 5.5.2 |
 | SNMP Exporter | monitoring | helm | prometheus-snmp-exporter | 9.22.2 |
 | unpoller | monitoring | helm | app-template | 5.5.2 |
