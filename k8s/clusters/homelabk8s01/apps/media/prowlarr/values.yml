@@ -26,6 +26,7 @@ controllers:
             add:
               - SETUID
               - SETGID
+              - CHOWN
         resources:
           requests:
             cpu: 50m
