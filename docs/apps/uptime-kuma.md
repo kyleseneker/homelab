@@ -26,7 +26,7 @@ Uptime Kuma runs synthetic HTTP, TCP and DNS checks against services and serves 
 | | CPU | Memory |
 |---|-----|--------|
 | Requests | 25m | 128Mi |
-| Limits | 50m | 256Mi |
+| Limits | 500m | 256Mi |
 
 ## Key Configuration
 

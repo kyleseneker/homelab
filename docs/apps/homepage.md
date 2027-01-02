@@ -26,7 +26,7 @@ Homepage is a dashboard that gathers the homelab's services on one page, with st
 | | CPU | Memory |
 |---|-----|--------|
 | Requests | 25m | 64Mi |
-| Limits | 50m | 256Mi |
+| Limits | 500m | 256Mi |
 
 ## Key Configuration
 
