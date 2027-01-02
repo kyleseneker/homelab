@@ -39,7 +39,6 @@ controllers:
           UPDATER_PERIOD: 24h
           VPN_PORT_FORWARDING: 'on'
           FIREWALL_INPUT_PORTS: '8080'
-          BLOCK_MALICIOUS: 'off'
         envFrom:
           - secretRef:
               name: vpn-credentials
